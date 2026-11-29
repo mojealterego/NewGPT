@@ -143,3 +143,12 @@ Only concepts supported by those supplied materials were carried into the Androi
 ## Verification boundary
 
 The repository contains CI configuration for debug assembly and unit tests. Local APK compilation still needs to be executed in an Android/Gradle environment because the ChatGPT execution environment cannot resolve GitHub dependency hosts. No successful build result is claimed without an actual build.
+
+## Neuromorphic vARCH in NewGPT
+
+The existing System screen now executes a bounded software LIF network (16 inputs,
+36 output dimensions) with independent P/E worker queues, a scoped cache, deadline
+checks and no access to chat data or API credentials. These are software abstractions,
+not additional CPU/NPU cores or verified graphics acceleration. The JUnit contracts
+cover scope/epoch isolation, finite outputs, and rejection of invalid telemetry.
+This integration has not been built or benchmarked on an Android device.

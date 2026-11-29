@@ -1,5 +1,6 @@
 package com.mojealterego.newgpt.presentation.system
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,14 +15,26 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SettingsSuggest
+import androidx.compose.material3.Button
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.mojealterego.newgpt.domain.neuromorphic.NewGptNeuroKernel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
 import com.mojealterego.newgpt.presentation.theme.GoldCard
 import com.mojealterego.newgpt.presentation.theme.PremiumScaffold
 
@@ -107,9 +120,10 @@ fun SystemOverviewScreen(onBack: () -> Unit) {
                     }
                 }
             }
+            item { NeuroDiagnosticCard() }
             items(domains, key = { it.id }) { domain ->
                 GoldCard(
-                    title = "\${domain.id} · \${domain.name}",
+                    title = "${domain.id} · ${domain.name}",
                     icon = when {
                         domain.name.contains("Memory") -> Icons.Default.Memory
                         domain.name.contains("Security") -> Icons.Default.Security
@@ -125,5 +139,42 @@ fun SystemOverviewScreen(onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NeuroDiagnosticCard() {
+    val kernel = remember { NewGptNeuroKernel(2.0) }
+    DisposableEffect(kernel) { onDispose { kernel.close() } }
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var output by remember { mutableStateOf("Gotowy do diagnostyki.") }
+    GoldCard(title = "OMEGA-X NEUROMORPHIC · SNN", icon = Icons.Default.Memory) {
+        Text("LIF 16→36 · P/E software lanes · R3Mem · bez odczytu rozmów ani kluczy API.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(enabled = !busy, onClick = {
+            if (!busy) {
+                busy = true
+                scope.launch {
+                    try {
+                        val receipt = withContext(Dispatchers.IO) {
+                            val rt = Runtime.getRuntime()
+                            val usage = ((rt.totalMemory()-rt.freeMemory()).toDouble() /
+                                rt.totalMemory().coerceAtLeast(1)).coerceIn(0.0,1.0)
+                            val cpu = (rt.availableProcessors()/16.0).coerceIn(0.0,1.0)
+                            val input = DoubleArray(16) { i -> if(i%2==0)usage else cpu }
+                            kernel.submit(NewGptNeuroKernel.Lane.P_CRITICAL,input,
+                                "newgpt:system:diagnostic",0,0.75,3.2,0.8)
+                                .get(5,TimeUnit.SECONDS)
+                        }
+                        output = "${receipt.status} · ${receipt.elapsedMs} ms · " +
+                            "R3Mem ${receipt.entries} · trafienia ${receipt.cacheHits}"
+                    } catch(e:Exception) {
+                        output = "Diagnostyka: ${e.message ?: e.javaClass.simpleName}"
+                    } finally { busy = false }
+                }
+            }
+        }) { Text(if(busy) "Obliczanie..." else "Uruchom klatkę SNN") }
+        Text(output, style = MaterialTheme.typography.bodySmall)
     }
 }
