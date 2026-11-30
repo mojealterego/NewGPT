@@ -43,4 +43,34 @@ class AgentDagSchedulerTest {
         }
         assertTrue(rejected)
     }
+
+    @Test
+    fun prioritizesDownstreamCriticalPathWithoutInspectingPrompt(): Unit = runBlocking {
+        val scheduler = AgentDagScheduler()
+        val isolated = AgentExecutionNode(id = "isolated", agentId = "writer", input = "unrelated")
+        val root = AgentExecutionNode(id = "root", agentId = "researcher", input = "private prompt")
+        val middle = AgentExecutionNode(id = "middle", agentId = "architect", dependsOn = listOf("root"), input = "hidden")
+        val leaf = AgentExecutionNode(id = "leaf", agentId = "coder", dependsOn = listOf("middle"), input = "hidden")
+        val order = mutableListOf<String>()
+        val report = scheduler.execute(AgentExecutionPlan(nodes = listOf(isolated, root, middle, leaf)), maxParallel = 1) { node, _ ->
+            order += node.id
+            AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED)
+        }
+        assertTrue(report.success)
+        assertEquals(listOf("root", "middle", "leaf", "isolated"), order)
+    }
+
+    @Test
+    fun preservesStableOrderForEqualPriority(): Unit = runBlocking {
+        val scheduler = AgentDagScheduler()
+        val a = AgentExecutionNode(id = "a", agentId = "writer", input = "a")
+        val b = AgentExecutionNode(id = "b", agentId = "coder", input = "b")
+        val order = mutableListOf<String>()
+        scheduler.execute(AgentExecutionPlan(nodes = listOf(b, a)), maxParallel = 1) { node, _ ->
+            order += node.id
+            AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED)
+        }
+        assertEquals(listOf("b", "a"), order)
+    }
+
 }
