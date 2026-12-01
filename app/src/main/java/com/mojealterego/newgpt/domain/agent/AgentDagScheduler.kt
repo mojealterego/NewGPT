@@ -1,15 +1,19 @@
 package com.mojealterego.newgpt.domain.agent
 
 import com.mojealterego.newgpt.domain.neuromorphic.OmegaXAgentDeadlinePolicy
-
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.selects.select
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Bounded, dependency-aware agent scheduler. Virtual deadlines are soft admission priorities;
+ * neither the application nor the SNN performs hardware preemption.
+ * Only topology metadata is passed to the admission policy (never prompts or memory contents).
+ */
 @Singleton
 class AgentDagScheduler @Inject constructor() {
     suspend fun execute(
@@ -17,127 +21,171 @@ class AgentDagScheduler @Inject constructor() {
         maxParallel: Int = 4,
         executor: suspend (AgentExecutionNode, Map<String, AgentNodeResult>) -> AgentNodeResult
     ): ExecutionReport = coroutineScope {
-        require(plan.nodes.isNotEmpty()) { "Execution plan is empty." }
         require(maxParallel in 1..16) { "maxParallel must be 1..16." }
-        validate(plan)
-        // Only graph topology is scheduled: no prompts, response bodies or user memories.
-        val byId = plan.nodes.associateBy { it.id }
-        val dependents = plan.nodes.flatMap { node ->
-            node.dependsOn.map { dependency -> dependency to node.id }
-        }.groupBy({ it.first }, { it.second })
-        val depths = mutableMapOf<String, Int>()
-        fun downstreamDepth(id: String): Int = depths.getOrPut(id) {
-            dependents[id]?.maxOfOrNull { child -> 1 + downstreamDepth(child) } ?: 0
-        }
-        plan.nodes.forEach { downstreamDepth(it.id) }
-        val maximumDepth = depths.values.maxOrNull() ?: 0
-        val inputOrder = plan.nodes.withIndex().associate { (index, node) -> node.id to index }
-        val deadlines = byId.mapValues { (id, node) ->
-            OmegaXAgentDeadlinePolicy.deadlineForDagNode(
-                node.dependsOn.size, depths.getValue(id), maximumDepth
-            )
-        }
-
+        val deadlines = calculateDeadlines(plan)
+        val originalOrder = plan.nodes.withIndex().associate { it.value.id to it.index }
+        val results = linkedMapOf<String, AgentNodeResult>()
+        val pending = plan.nodes.associateByTo(linkedMapOf()) { it.id }
+        val running = linkedMapOf<String, Deferred<AgentNodeResult>>()
         val started = System.currentTimeMillis()
-        val results = ConcurrentHashMap<String, AgentNodeResult>()
-        val pending = plan.nodes.associateBy { it.id }.toMutableMap()
-        val running = mutableSetOf<String>()
 
-        while (pending.isNotEmpty()) {
-            val ready = pending.values.filter { node ->
-                node.dependsOn.all { dependency ->
-                    results[dependency]?.status == AgentNodeStatus.SUCCEEDED
+        while (pending.isNotEmpty() || running.isNotEmpty()) {
+            // Fail-closed transitive propagation. A->B->C with failed A must not stall at C.
+            var propagated: Boolean
+            do {
+                val blocked = pending.values.filter { node ->
+                    node.dependsOn.any { dependency ->
+                        val status = results[dependency]?.status
+                        status == AgentNodeStatus.FAILED || status == AgentNodeStatus.BLOCKED ||
+                            status == AgentNodeStatus.CANCELLED
+                    }
+                }
+                blocked.forEach { node ->
+                    pending.remove(node.id)
+                    results[node.id] = AgentNodeResult(
+                        nodeId = node.id,
+                        agentId = node.agentId,
+                        status = AgentNodeStatus.BLOCKED,
+                        error = "Dependency failed, was cancelled or was blocked."
+                    )
+                }
+                propagated = blocked.isNotEmpty()
+            } while (propagated)
+
+            val available = (maxParallel - running.size).coerceAtLeast(0)
+            if (available > 0) {
+                pending.values.filter { node ->
+                    node.dependsOn.all { dep -> results[dep]?.status == AgentNodeStatus.SUCCEEDED }
+                }.sortedWith(
+                    compareBy<AgentExecutionNode> { deadlines.getValue(it.id) }
+                        .thenBy { originalOrder.getValue(it.id) }
+                ).take(available).forEach { node ->
+                    pending.remove(node.id)
+                    // Each running task receives a snapshot of *completed* prerequisite outputs.
+                    val completed = results.toMap()
+                    running[node.id] = async { runWithRetry(node, completed, executor) }
                 }
             }
-            val blocked = pending.values.filter { node ->
-                node.dependsOn.any { dependency ->
-                    results[dependency]?.status == AgentNodeStatus.FAILED ||
-                    results[dependency]?.status == AgentNodeStatus.BLOCKED ||
-                    results[dependency]?.status == AgentNodeStatus.CANCELLED
-                }
-            }
-            blocked.forEach { node ->
-                results[node.id] = AgentNodeResult(
-                    nodeId = node.id, agentId = node.agentId,
-                    status = AgentNodeStatus.BLOCKED,
-                    error = "Dependency failed or was blocked."
-                )
-                pending.remove(node.id)
-            }
-            if (ready.isEmpty()) {
-                if (pending.isNotEmpty()) throw IllegalStateException("DAG stalled: unresolved dependency.")
+
+            if (running.isEmpty()) {
+                if (pending.isNotEmpty()) error("DAG stalled: unresolved dependency.")
                 break
             }
-            val batch = ready.filter { it.id !in running }
-                .sortedWith(compareBy<AgentExecutionNode> { deadlines.getValue(it.id) }
-                    .thenBy { inputOrder.getValue(it.id) })
-                .take(maxParallel)
-            if (batch.isEmpty()) throw IllegalStateException("DAG scheduler made no progress.")
-            batch.forEach { running += it.id }
-            val batchResults = batch.map { node ->
-                async { runWithRetry(node, results.toMap(), executor) }
-            }.awaitAll()
-            batchResults.forEach {
-                results[it.nodeId] = it
-                running.remove(it.nodeId)
-                pending.remove(it.nodeId)
+            // Start the next ready node as soon as any slot opens (no batch head-of-line blocking).
+            val (completedId, result) = select<Pair<String, AgentNodeResult>> {
+                running.forEach { (id, task) -> task.onAwait { id to it } }
             }
+            running.remove(completedId)
+            results[completedId] = result
         }
-        val ordered = plan.nodes.mapNotNull { results[it.id] }
-        ExecutionReport(plan, ordered, ordered.all { it.status == AgentNodeStatus.SUCCEEDED },
-            System.currentTimeMillis() - started)
+        val ordered = plan.nodes.map { results.getValue(it.id) }
+        ExecutionReport(
+            plan = plan,
+            results = ordered,
+            success = ordered.all { it.status == AgentNodeStatus.SUCCEEDED },
+            durationMs = System.currentTimeMillis() - started
+        )
     }
 
     private suspend fun runWithRetry(
         node: AgentExecutionNode,
-        results: Map<String, AgentNodeResult>,
+        completed: Map<String, AgentNodeResult>,
         executor: suspend (AgentExecutionNode, Map<String, AgentNodeResult>) -> AgentNodeResult
     ): AgentNodeResult {
         var attempts = 0
-        var lastError: Throwable? = null
+        var firstStartedAt: Long? = null
+        var lastFailure = "Execution failed."
         while (attempts <= node.maxRetries) {
             attempts++
-            val start = System.currentTimeMillis()
+            if (firstStartedAt == null) firstStartedAt = System.currentTimeMillis()
             try {
-                val result = executor(node, results)
-                return result.copy(
-                    attempts = attempts,
-                    startedAt = result.startedAt ?: start,
-                    finishedAt = result.finishedAt ?: System.currentTimeMillis()
-                )
+                val receipt = executor(node, completed)
+                // A faulty or hostile adapter cannot forge another DAG node's identity.
+                if (receipt.nodeId != node.id || receipt.agentId != node.agentId) {
+                    return AgentNodeResult(
+                        nodeId = node.id, agentId = node.agentId,
+                        status = AgentNodeStatus.FAILED, error = "Executor returned incorrect node identity.",
+                        attempts = attempts, startedAt = firstStartedAt,
+                        finishedAt = System.currentTimeMillis()
+                    )
+                }
+                when (receipt.status) {
+                    AgentNodeStatus.SUCCEEDED, AgentNodeStatus.CANCELLED -> return receipt.copy(
+                        attempts = attempts,
+                        startedAt = receipt.startedAt ?: firstStartedAt,
+                        finishedAt = receipt.finishedAt ?: System.currentTimeMillis()
+                    )
+                    AgentNodeStatus.FAILED -> lastFailure = receipt.error ?: "Executor reported failure."
+                    AgentNodeStatus.BLOCKED, AgentNodeStatus.PENDING, AgentNodeStatus.RUNNING -> {
+                        return AgentNodeResult(
+                            nodeId = node.id, agentId = node.agentId,
+                            status = AgentNodeStatus.FAILED,
+                            error = "Executor returned a non-executable or non-terminal status.",
+                            attempts = attempts, startedAt = firstStartedAt,
+                            finishedAt = System.currentTimeMillis()
+                        )
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (error: Throwable) {
-                lastError = error
+            } catch (failure: Exception) {
+                // Do not swallow VM errors or structured coroutine cancellation.
+                lastFailure = failure.message ?: failure.javaClass.simpleName
             }
         }
         return AgentNodeResult(
             nodeId = node.id, agentId = node.agentId,
-            status = AgentNodeStatus.FAILED,
-            error = lastError?.message ?: "Unknown execution error",
-            attempts = attempts
+            status = AgentNodeStatus.FAILED, error = lastFailure,
+            attempts = attempts, startedAt = firstStartedAt,
+            finishedAt = System.currentTimeMillis()
         )
     }
 
-    private fun validate(plan: AgentExecutionPlan) {
-        val ids = plan.nodes.map { it.id }
-        require(ids.distinct().size == ids.size) { "Duplicate node id." }
-        val known = ids.toSet()
-        plan.nodes.forEach { node ->
-            require(node.agentId.isNotBlank()) { "Agent id is blank." }
-            require(node.dependsOn.all { it in known }) { "Unknown dependency." }
-            require(node.id !in node.dependsOn) { "Self dependency." }
+    private fun calculateDeadlines(plan: AgentExecutionPlan): Map<String, Long> {
+        require(plan.nodes.isNotEmpty() && plan.nodes.size <= 1024) {
+            "Execution plan must contain 1..1024 nodes."
         }
-        val visiting = mutableSetOf<String>()
-        val visited = mutableSetOf<String>()
         val byId = plan.nodes.associateBy { it.id }
-        fun dfs(id: String) {
-            if (id in visiting) error("Cycle detected.")
-            if (!visited.add(id)) return
-            visiting.add(id)
-            byId.getValue(id).dependsOn.forEach(::dfs)
-            visiting.remove(id)
+        require(byId.size == plan.nodes.size) { "Duplicate node id." }
+        val indegrees = linkedMapOf<String, Int>()
+        val successors = mutableMapOf<String, MutableList<String>>()
+        plan.nodes.forEach { node ->
+            require(node.id.isNotBlank() && node.id.length <= 128) { "Invalid node id." }
+            require(node.agentId.isNotBlank()) { "Agent id is blank." }
+            require(node.maxRetries in 0..5) { "maxRetries must be 0..5." }
+            require(node.dependsOn.size <= 64 && node.dependsOn.distinct().size == node.dependsOn.size) {
+                "Too many or duplicate dependencies."
+            }
+            require(node.id !in node.dependsOn) { "Self dependency." }
+            require(node.dependsOn.all { it in byId }) { "Unknown dependency." }
+            indegrees[node.id] = node.dependsOn.size
+            node.dependsOn.forEach { dependency ->
+                successors.getOrPut(dependency) { mutableListOf() }.add(node.id)
+            }
         }
-        plan.nodes.forEach { dfs(it.id) }
+        // Kahn topological traversal avoids unbounded recursive DFS stack consumption.
+        val ready = java.util.ArrayDeque<String>(
+            plan.nodes.filter { indegrees.getValue(it.id) == 0 }.map { it.id }
+        )
+        val order = ArrayList<String>(plan.nodes.size)
+        while (ready.isNotEmpty()) {
+            val id = ready.removeFirst()
+            order += id
+            successors[id].orEmpty().forEach { child ->
+                indegrees[child] = indegrees.getValue(child) - 1
+                if (indegrees.getValue(child) == 0) ready.add(child)
+            }
+        }
+        check(order.size == plan.nodes.size) { "Cycle detected." }
+        val depth = mutableMapOf<String, Int>()
+        order.asReversed().forEach { id ->
+            depth[id] = successors[id].orEmpty().maxOfOrNull { child -> depth.getValue(child) + 1 } ?: 0
+        }
+        val maximumDepth = depth.values.maxOrNull() ?: 0
+        return plan.nodes.associate { node ->
+            node.id to OmegaXAgentDeadlinePolicy.deadlineForDagNode(
+                node.dependsOn.size, depth.getValue(node.id), maximumDepth
+            )
+        }
     }
 }

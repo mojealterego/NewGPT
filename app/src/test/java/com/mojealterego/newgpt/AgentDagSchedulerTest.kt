@@ -6,6 +6,11 @@ import com.mojealterego.newgpt.domain.agent.AgentExecutionPlan
 import com.mojealterego.newgpt.domain.agent.AgentNodeResult
 import com.mojealterego.newgpt.domain.agent.AgentNodeStatus
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,6 +76,85 @@ class AgentDagSchedulerTest {
             AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED)
         }
         assertEquals(listOf("b", "a"), order)
+    }
+
+
+    @Test
+    fun failedNodeBlocksEntireDescendantChainWithoutStalling(): Unit = runBlocking {
+        val plan = AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "failure", agentId = "a", input = ""),
+            AgentExecutionNode(id = "child", agentId = "b", dependsOn = listOf("failure"), input = ""),
+            AgentExecutionNode(id = "grandchild", agentId = "c", dependsOn = listOf("child"), input = ""),
+            AgentExecutionNode(id = "independent", agentId = "d", input = "")
+        ))
+        val report = AgentDagScheduler().execute(plan, maxParallel = 2) { node, _ ->
+            AgentNodeResult(node.id, node.agentId,
+                if (node.id == "failure") AgentNodeStatus.FAILED else AgentNodeStatus.SUCCEEDED)
+        }
+        assertFalse(report.success)
+        assertEquals(AgentNodeStatus.BLOCKED, report.results[1].status)
+        assertEquals(AgentNodeStatus.BLOCKED, report.results[2].status)
+        assertEquals(AgentNodeStatus.SUCCEEDED, report.results[3].status)
+        assertEquals(4, report.results.size)
+    }
+
+    @Test
+    fun wrongExecutorResultIdentityCannotSpoofAnotherNode(): Unit = runBlocking {
+        val report = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "actual", agentId = "approved", input = "")
+        ))) { _, _ ->
+            AgentNodeResult("forged", "approved", AgentNodeStatus.SUCCEEDED, output = "untrusted")
+        }
+        assertFalse(report.success)
+        assertEquals("actual", report.results.single().nodeId)
+        assertEquals(AgentNodeStatus.FAILED, report.results.single().status)
+        assertEquals("", report.results.single().output)
+    }
+
+    @Test
+    fun releasingOneSlotStartsNewlyReadyNodeBeforeUnrelatedWorkEnds(): Unit = runBlocking {
+        coroutineScope {
+            val releaseBackground = CompletableDeferred<Unit>()
+            val dependentStarted = CompletableDeferred<Unit>()
+            val plan = AgentExecutionPlan(nodes = listOf(
+                AgentExecutionNode(id = "slow", agentId = "a", input = ""),
+                AgentExecutionNode(id = "root", agentId = "b", input = ""),
+                AgentExecutionNode(id = "dependent", agentId = "c", input = "", dependsOn = listOf("root"))
+            ))
+            val job = async {
+                AgentDagScheduler().execute(plan, maxParallel = 2) { node, _ ->
+                    if (node.id == "slow") releaseBackground.await()
+                    if (node.id == "dependent") dependentStarted.complete(Unit)
+                    AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED)
+                }
+            }
+            try {
+                withTimeout(1500) { dependentStarted.await() }
+                assertFalse(releaseBackground.isCompleted)
+            } finally {
+                releaseBackground.complete(Unit)
+            }
+            assertTrue(job.await().success)
+        }
+    }
+
+    @Test
+    fun failedReceiptIsRetriedButNonterminalReceiptFailsClosed(): Unit = runBlocking {
+        var attempts = 0
+        val recovered = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "retry", agentId = "a", input = "", maxRetries = 2)
+        ))) { node, _ ->
+            attempts++
+            AgentNodeResult(node.id, node.agentId,
+                if (attempts == 3) AgentNodeStatus.SUCCEEDED else AgentNodeStatus.FAILED)
+        }
+        assertTrue(recovered.success)
+        assertEquals(3, recovered.results.single().attempts)
+        val notTerminal = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "still-running", agentId = "a", input = "")
+        ))) { node, _ -> AgentNodeResult(node.id, node.agentId, AgentNodeStatus.RUNNING) }
+        assertFalse(notTerminal.success)
+        assertEquals(AgentNodeStatus.FAILED, notTerminal.results.single().status)
     }
 
 }
