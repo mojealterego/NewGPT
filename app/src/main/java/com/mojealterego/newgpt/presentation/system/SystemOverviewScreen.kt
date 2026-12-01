@@ -30,7 +30,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.mojealterego.newgpt.domain.neuromorphic.NewGptNeuroKernel
+import com.mojealterego.newgpt.domain.neuromorphic.OmegaXNeuromorphicVArch
+import com.mojealterego.newgpt.domain.neuromorphic.VirtualDeadlineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,37 +145,68 @@ fun SystemOverviewScreen(onBack: () -> Unit) {
 
 @Composable
 private fun NeuroDiagnosticCard() {
-    val kernel = remember { NewGptNeuroKernel(2.0) }
-    DisposableEffect(kernel) { onDispose { kernel.close() } }
-    val scope = rememberCoroutineScope()
+    val engine = remember {
+        OmegaXNeuromorphicVArch(
+            200.0, 256, 0.05, OmegaXNeuromorphicVArch.Mode.STATELESS_FRAME
+        )
+    }
+    val dispatcher = remember { VirtualDeadlineDispatcher(16) }
+    DisposableEffect(dispatcher) {
+        onDispose { dispatcher.close() }
+    }
+    val coroutineScope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var output by remember { mutableStateOf("Gotowy do diagnostyki.") }
-    GoldCard(title = "OMEGA-X NEUROMORPHIC · SNN", icon = Icons.Default.Memory) {
-        Text("LIF 16→36 · P/E software lanes · R3Mem · bez odczytu rozmów ani kluczy API.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    var output by remember { mutableStateOf("Gotowy do diagnostyki vARCH.") }
+    GoldCard(title = "OMEGA-X NEUROMORPHIC · vARCH", icon = Icons.Default.Memory) {
+        Text(
+            "SNN LIF 16→36 · 6 podsieci P/E/Sparse · R3Mem · kolejka P/E. " +
+                "Diagnostyka bez promptów, kluczy API i dokumentów.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Button(enabled = !busy, onClick = {
             if (!busy) {
                 busy = true
-                scope.launch {
+                coroutineScope.launch {
                     try {
                         val receipt = withContext(Dispatchers.IO) {
-                            val rt = Runtime.getRuntime()
-                            val usage = ((rt.totalMemory()-rt.freeMemory()).toDouble() /
-                                rt.totalMemory().coerceAtLeast(1)).coerceIn(0.0,1.0)
-                            val cpu = (rt.availableProcessors()/16.0).coerceIn(0.0,1.0)
-                            val input = DoubleArray(16) { i -> if(i%2==0)usage else cpu }
-                            kernel.submit(NewGptNeuroKernel.Lane.P_CRITICAL,input,
-                                "newgpt:system:diagnostic",0,0.75,3.2,0.8)
-                                .get(5,TimeUnit.SECONDS)
+                            val runtime = Runtime.getRuntime()
+                            val memory = (
+                                (runtime.totalMemory() - runtime.freeMemory()).toDouble() /
+                                    runtime.totalMemory().coerceAtLeast(1)
+                                ).coerceIn(0.0, 1.0)
+                            val cpu = (runtime.availableProcessors() / 16.0).coerceIn(0.0, 1.0)
+                            val signals = DoubleArray(16) { i -> if (i % 2 == 0) memory else cpu }
+                            dispatcher.submit(
+                                VirtualDeadlineDispatcher.Lane.P_CRITICAL,
+                                100L,
+                                750.0
+                            ) {
+                                engine.execute(
+                                    signals,
+                                    OmegaXNeuromorphicVArch.Telemetry(0.75, 3.2, 0.8),
+                                    "newgpt:system:diagnostic", 0L
+                                )
+                            }.get(2, TimeUnit.SECONDS)
                         }
-                        output = "${receipt.status} · ${receipt.elapsedMs} ms · " +
-                            "R3Mem ${receipt.entries} · trafienia ${receipt.cacheHits}"
-                    } catch(e:Exception) {
-                        output = "Diagnostyka: ${e.message ?: e.javaClass.simpleName}"
-                    } finally { busy = false }
+                        val frame = receipt.value
+                        output = if (receipt.outcome != VirtualDeadlineDispatcher.Outcome.COMPLETE ||
+                            frame == null) {
+                            "Wynik odrzucony: ${receipt.outcome}"
+                        } else {
+                            "${frame.status} · ${frame.elapsedMs} ms · " +
+                                "36 wartości · energia ${frame.energy} · " +
+                                "R3Mem ${frame.cacheEntries} · trafienia ${frame.hits}"
+                        }
+                    } catch (error: Exception) {
+                        output = "Diagnostyka: ${error.message ?: error.javaClass.simpleName}"
+                    } finally {
+                        busy = false
+                    }
                 }
             }
-        }) { Text(if(busy) "Obliczanie..." else "Uruchom klatkę SNN") }
+        }) {
+            Text(if (busy) "Obliczanie..." else "Uruchom klatkę vARCH")
+        }
         Text(output, style = MaterialTheme.typography.bodySmall)
     }
 }
