@@ -99,6 +99,12 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
             pending.decrementAndGet();
             throw new RejectedExecutionException("Dispatcher rejected the job");
         }
+        item.result.whenComplete((receipt, failure) -> {
+            if (item.result.isCancelled()) {
+                PriorityBlockingQueue<Work<?>> queue = lane == Lane.P_CRITICAL ? pQueue : eQueue;
+                if (queue.remove(item)) pending.decrementAndGet();
+            }
+        });
         return item.result;
     }
 
