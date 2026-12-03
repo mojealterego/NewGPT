@@ -21,17 +21,17 @@ public class DispatcherCancellationTest {
 
 
  @Test public void cancelledRunningJobNeverPublishesLateValue() throws Exception {
-  CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+  CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1), finished = new CountDownLatch(1);
   try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(2)) {
    CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> running =
     d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 10000, () -> {
      started.countDown();
-     release.await();
-     return 42;
+     try { release.await(); return 42; } finally { finished.countDown(); }
     });
    assertTrue(started.await(5, TimeUnit.SECONDS));
    assertTrue(running.cancel(false));
    release.countDown();
+   assertTrue(finished.await(5, TimeUnit.SECONDS));
    assertTrue(running.isCancelled());
    assertEquals(0, d.pendingJobs());
   } finally { release.countDown(); }
