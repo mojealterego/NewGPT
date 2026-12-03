@@ -18,4 +18,42 @@ public class DispatcherCancellationTest {
    assertEquals(Integer.valueOf(3), replacement.get(5, TimeUnit.SECONDS).value);
   } finally { release.countDown(); }
  }
-}
+
+
+ @Test public void cancelledRunningJobNeverPublishesLateValue() throws Exception {
+  CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(2)) {
+   CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> running =
+    d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 10000, () -> {
+     started.countDown();
+     release.await();
+     return 42;
+    });
+   assertTrue(started.await(5, TimeUnit.SECONDS));
+   assertTrue(running.cancel(false));
+   release.countDown();
+   assertTrue(running.isCancelled());
+   assertEquals(0, d.pendingJobs());
+  } finally { release.countDown(); }
+ }
+
+ @Test public void closeCompletesRunningJobAsCancelled() throws Exception {
+  CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+  VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(2);
+  CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> running =
+   d.submit(VirtualDeadlineDispatcher.Lane.E_BACKGROUND, 0, 10000, () -> {
+    started.countDown();
+    release.await();
+    return 7;
+   });
+  try {
+   assertTrue(started.await(5, TimeUnit.SECONDS));
+   d.close();
+   assertEquals(VirtualDeadlineDispatcher.Outcome.CANCELLED,
+    running.get(5, TimeUnit.SECONDS).outcome);
+  } finally {
+   release.countDown();
+   d.close();
+  }
+ }
+\n}\n
