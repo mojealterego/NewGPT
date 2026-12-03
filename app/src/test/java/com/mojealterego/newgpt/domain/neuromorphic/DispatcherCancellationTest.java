@@ -57,4 +57,26 @@ public class DispatcherCancellationTest {
   }
  }
 
+
+ @Test public void taskFailureDoesNotKillWorkerOrLeakCapacity() throws Exception {
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(1)) {
+   CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> failed =
+    d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 1000, () -> {
+     throw new IllegalStateException("simulated task failure");
+    });
+   try {
+    failed.get(5, TimeUnit.SECONDS);
+    fail("task exception must propagate through the future");
+   } catch (ExecutionException expected) {
+    assertTrue(expected.getCause() instanceof IllegalStateException);
+   }
+   assertEquals(0, d.pendingJobs());
+   CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> recovered =
+    d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 1, 1000, () -> 9);
+   VirtualDeadlineDispatcher.Receipt<Integer> receipt = recovered.get(5, TimeUnit.SECONDS);
+   assertEquals(Integer.valueOf(9), receipt.value);
+   assertEquals(VirtualDeadlineDispatcher.Outcome.COMPLETE, receipt.outcome);
+  }
+ }
+
 }
