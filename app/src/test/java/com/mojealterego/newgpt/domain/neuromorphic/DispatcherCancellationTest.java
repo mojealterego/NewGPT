@@ -56,5 +56,5 @@ public class DispatcherCancellationTest {
    d.close();
   }
  }
-\
+
 }
