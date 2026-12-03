@@ -79,4 +79,37 @@ public class DispatcherCancellationTest {
   }
  }
 
+
+ @Test public void backgroundLaneProgressesWhileCriticalLaneIsBlocked() throws Exception {
+  CountDownLatch criticalStarted = new CountDownLatch(1), releaseCritical = new CountDownLatch(1);
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(2)) {
+   CompletableFuture<?> blocked = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 10000, () -> {
+    criticalStarted.countDown(); releaseCritical.await(); return 1;
+   });
+   assertTrue(criticalStarted.await(5, TimeUnit.SECONDS));
+   CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> background =
+    d.submit(VirtualDeadlineDispatcher.Lane.E_BACKGROUND, 1, 10000, () -> 5);
+   assertEquals(Integer.valueOf(5), background.get(5, TimeUnit.SECONDS).value);
+   releaseCritical.countDown();
+   assertEquals(Integer.valueOf(1), blocked.get(5, TimeUnit.SECONDS).value);
+  } finally { releaseCritical.countDown(); }
+ }
+
+ @Test public void invalidCapacityAndBudgetAreRejected() {
+  try {
+   new VirtualDeadlineDispatcher(0);
+   fail("zero capacity must be rejected");
+  } catch (IllegalArgumentException expected) { }
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(1)) {
+   try {
+    d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, -1, 10, () -> 1);
+    fail("negative deadline must be rejected");
+   } catch (IllegalArgumentException expected) { }
+   try {
+    d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, Double.NaN, () -> 1);
+    fail("non-finite budget must be rejected");
+   } catch (IllegalArgumentException expected) { }
+  }
+ }
+
 }
