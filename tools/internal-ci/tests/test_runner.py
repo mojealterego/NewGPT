@@ -22,7 +22,7 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(failure["exit_code"], 7)
 
     def test_invalid_argv_is_reported_instead_of_crashing_runner(self):
-        result = runner.execute(self.action(["python3", "\\x00"]))
+        result = runner.execute(self.action(["python3", "\x00"]))
         self.assertEqual(result["status"], "FAIL")
         self.assertEqual(result["classification"], "EXECUTION_ERROR")
 
