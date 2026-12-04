@@ -19,6 +19,11 @@ or user memory.
 - Budget is a soft execution budget from 1 ms through 120 seconds. It is not a realtime
   preemption guarantee; adapters must cooperate with cancellation.
 - Retry attempts are bounded to 1..5 and are supplied explicitly.
+- `WorkloadRetryExecutor` owns the attempt loop: the first delegate call counts as attempt 1,
+  only `retryable=true` failures are retried, and exponential backoff is capped and
+  cancellation-aware. Each delegate call receives the request's soft budget; total wall time
+  can therefore exceed one budget when multiple attempts are allowed. A caller that needs a
+  whole-operation deadline must wrap the retry executor in a separate outer timeout.
 - STATELESS work may not persist scoped mutable state. STATEFUL_SCOPED work must
   isolate writes and checkpoints by scope and epoch.
 
