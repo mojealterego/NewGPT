@@ -1,5 +1,7 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -131,6 +133,18 @@ class OcafWorkloadAdapterTest {
         assertTrue(first is WorkloadResult.Success)
         assertEquals(WorkloadFailure.CONFLICT, conflict.reason)
         assertFalse(conflict.retryable)
+        assertEquals(1, calls)
+    }
+
+    @Test fun concurrentReplayExecutesTaskExactlyOnce() = runBlocking {
+        var calls = 0
+        val adapter = OcafWorkloadAdapter(
+            OcafTaskPort { _, _, _, _, _ -> calls++; delay(25); "single-commit" }, Ledger()
+        )
+        val token = WorkloadCancellation { false }
+        val results = (1..12).map { async { adapter.execute(request(), token) } }.awaitAll()
+        assertTrue(results.all { it is WorkloadResult.Success })
+        assertTrue(results.all { it == results.first() })
         assertEquals(1, calls)
     }
 }
