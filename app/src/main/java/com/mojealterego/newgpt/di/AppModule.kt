@@ -5,9 +5,11 @@ import androidx.room.Room
 import com.mojealterego.newgpt.data.local.AgentStore
 import com.mojealterego.newgpt.data.local.ChatDatabase
 import com.mojealterego.newgpt.data.local.MessageDao
+import com.mojealterego.newgpt.data.local.RoomWorkloadIdempotencyLedger
 import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.data.repository.ChatRepositoryImpl
 import com.mojealterego.newgpt.domain.agent.AgentRepository
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadIdempotencyLedger
 import com.mojealterego.newgpt.domain.repository.ChatRepository
 import dagger.Module
 import dagger.Provides
@@ -31,9 +33,16 @@ object AppModule {
 
     @Provides @Singleton
     fun provideDatabase(@ApplicationContext context: Context): ChatDatabase =
-        Room.databaseBuilder(context, ChatDatabase::class.java, "newgpt.db").build()
+        Room.databaseBuilder(context, ChatDatabase::class.java, "newgpt.db")
+            .addMigrations(ChatDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides fun provideDao(db: ChatDatabase): MessageDao = db.messageDao()
+
+    @Provides @Singleton
+    fun provideWorkloadIdempotencyLedger(
+        implementation: RoomWorkloadIdempotencyLedger
+    ): WorkloadIdempotencyLedger = implementation
 
     @Provides @Singleton
     fun provideRepository(impl: ChatRepositoryImpl): ChatRepository = impl
