@@ -108,6 +108,7 @@ def main() -> int:
         print(f"CI configuration error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
+    pipeline_started_at = dt.datetime.now(dt.timezone.utc).isoformat()
     results = []
     failed = False
     for action in actions:
