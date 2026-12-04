@@ -216,4 +216,22 @@ public class DispatcherCancellationTest {
   } finally { release.countDown(); d.close(); }
  }
 
+
+ @Test public void cancellingRunningCancellableTaskSignalsCooperativeStop() throws Exception {
+  CountDownLatch started = new CountDownLatch(1), observed = new CountDownLatch(1);
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(2)) {
+   CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> running =
+    d.submitCancellable(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 10000, cancellation -> {
+     started.countDown();
+     while (!cancellation.isCancellationRequested()) Thread.sleep(2);
+     observed.countDown();
+     return 17;
+    });
+   assertTrue(started.await(5, TimeUnit.SECONDS));
+   assertTrue(running.cancel(false));
+   assertTrue("task must observe cancellation without relying on thread interruption",
+    observed.await(5, TimeUnit.SECONDS));
+   assertTrue(running.isCancelled());
+  }
+ }
 }
