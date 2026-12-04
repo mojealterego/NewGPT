@@ -39,7 +39,8 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
         final long order;
         final long deadline;
         final long budgetNs;
-        final Callable<T> task;
+        final CancellableTask<T> task;
+        final AtomicBoolean cancellationRequested = new AtomicBoolean(false);
         final CompletableFuture<Receipt<T>> result = new CompletableFuture<>();
         Work(Lane lane, long order, long deadline, long budgetNs, CancellableTask<T> task) {
             this.lane = lane;
@@ -107,6 +108,7 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
         }
         item.result.whenComplete((receipt, failure) -> {
             if (item.result.isCancelled()) {
+                item.cancellationRequested.set(true);
                 PriorityBlockingQueue<Work<?>> queue = lane == Lane.P_CRITICAL ? pQueue : eQueue;
                 if (queue.remove(item)) pending.decrementAndGet();
             }
