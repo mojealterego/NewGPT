@@ -109,6 +109,25 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
     }
 
 
+def git_metadata() -> dict[str, str | bool | None]:
+    def git_value(*args: str) -> str | None:
+        try:
+            proc = subprocess.run(
+                ["git", *args], cwd=ROOT, stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                text=True, encoding="utf-8", errors="replace", timeout=3,
+                check=False, shell=False,
+            )
+            return proc.stdout.strip() if proc.returncode == 0 else None
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+    revision = git_value("rev-parse", "HEAD")
+    branch = git_value("branch", "--show-current")
+    dirty = git_value("status", "--porcelain")
+    return {"revision": revision, "branch": branch, "working_tree_dirty": bool(dirty) if dirty is not None else None}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="NewGPT internal CI/CD action runner")
     parser.add_argument("--config", default="tools/internal-ci/actions.json")
@@ -145,6 +164,7 @@ def main() -> int:
         "pipeline": "NewGPT Internal CI",
         "started_at_utc": pipeline_started_at,
         "host": {"os": platform.system(), "python": platform.python_version()},
+        "git": git_metadata(),
         "summary": {
             "total": len(results),
             "passed": sum(x["status"] == "PASS" for x in results),
