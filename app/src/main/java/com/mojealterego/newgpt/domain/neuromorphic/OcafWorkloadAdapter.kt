@@ -62,7 +62,7 @@ class OcafWorkloadAdapter(
     }
 
     private fun fingerprint(type: String, payload: String): String =
-        MessageDigest.getInstance("SHA-256").digest((type + "\\u0000" + payload).toByteArray(Charsets.UTF_8))
+        MessageDigest.getInstance("SHA-256").digest((type + "\u0000" + payload).toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
     private fun truncateUtf8(value: String, maximumBytes: Int): String {
