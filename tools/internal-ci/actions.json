@@ -1,0 +1,22 @@
+{
+  "actions": [
+    {
+      "id": "runner-contract-tests",
+      "name": "Internal CI runner unit tests",
+      "command": ["python3", "-m", "unittest", "discover", "-s", "tools/internal-ci/tests", "-v"],
+      "timeout_seconds": 120
+    },
+    {
+      "id": "android-jvm-tests",
+      "name": "Android JVM and domain contract tests",
+      "command": ["gradle", "--no-daemon", "--stacktrace", "testDebugUnitTest"],
+      "timeout_seconds": 2400
+    },
+    {
+      "id": "debug-build",
+      "name": "Android debug build",
+      "command": ["gradle", "--no-daemon", "--stacktrace", "assembleDebug"],
+      "timeout_seconds": 2400
+    }
+  ]
+}
