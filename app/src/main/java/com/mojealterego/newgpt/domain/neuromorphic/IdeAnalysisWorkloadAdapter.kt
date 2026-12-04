@@ -6,6 +6,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -51,6 +52,8 @@ class IdeAnalysisWorkloadAdapter(
         } catch (cancelled: java.util.concurrent.CancellationException) {
             currentCoroutineContext().ensureActive()
             return failure(WorkloadFailure.CANCELLED, "IDE analysis cancelled.", false, started)
+        } catch (invalid: SerializationException) {
+            return failure(WorkloadFailure.INVALID_INPUT, "IDE workload rejected.", false, started)
         } catch (invalid: IllegalArgumentException) {
             return failure(WorkloadFailure.INVALID_INPUT, "IDE workload rejected.", false, started)
         } catch (backend: IdeAdapterException) {
