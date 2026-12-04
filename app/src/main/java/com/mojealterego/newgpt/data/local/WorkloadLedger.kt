@@ -3,8 +3,8 @@ package com.mojealterego.newgpt.data.local
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
+import androidx.room.Index
 import androidx.room.OnConflictStrategy
-import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.withTransaction
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadFailure
@@ -17,7 +17,8 @@ import javax.inject.Singleton
 
 @Entity(
     tableName = "workload_idempotency",
-    primaryKeys = ["scopeId", "epoch", "idempotencyKey"]
+    primaryKeys = ["scopeId", "epoch", "idempotencyKey"],
+    indices = [Index(value = ["updatedAtEpochMs"])]
 )
 data class WorkloadLedgerEntity(
     val scopeId: String,
