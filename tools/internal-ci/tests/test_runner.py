@@ -13,6 +13,14 @@ class RunnerContractTests(unittest.TestCase):
         return {"id": "test-action", "command": command, "_resolved_cwd": runner.ROOT,
                 "timeout_seconds": 3, **extra}
 
+    def test_device_deployment_requires_opt_in_and_all_checks_pass(self):
+        action = {"id": "device", "opt_in_flag": "deploy-device", "requires_success": True}
+        passed = [{"status": "PASS"}]
+        failed = [{"status": "FAIL"}]
+        self.assertEqual(runner.skip_reason(action, False, passed), "OPT_IN_REQUIRED")
+        self.assertEqual(runner.skip_reason(action, True, failed), "UPSTREAM_ACTION_FAILED")
+        self.assertIsNone(runner.skip_reason(action, True, passed))
+
     def test_command_success_and_failure_are_reported(self):
         success = runner.execute(self.action(["python3", "-c", "print('ok')"]))
         failure = runner.execute(self.action(["python3", "-c", "raise SystemExit(7)"]))
