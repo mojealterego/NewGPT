@@ -73,7 +73,7 @@ class IdeAnalysisWorkloadAdapter(
     }
 
     private fun fingerprint(path: String, source: String): String {
-        val bytes = (path + "\\u0000" + source).toByteArray(Charsets.UTF_8)
+        val bytes = (path + "\u0000" + source).toByteArray(Charsets.UTF_8)
         return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 
