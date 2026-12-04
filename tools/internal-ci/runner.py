@@ -100,6 +100,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="NewGPT internal CI/CD action runner")
     parser.add_argument("--config", default="tools/internal-ci/actions.json")
     parser.add_argument("--report-dir", default=".internal-ci/reports")
+    parser.add_argument("--deploy-device", action="store_true", help="opt in to installing the verified debug APK on a connected Android device")
     args = parser.parse_args()
     config_path = (ROOT / args.config).resolve()
     if ROOT not in config_path.parents:
@@ -114,12 +115,18 @@ def main() -> int:
     results = []
     failed = False
     for action in actions:
-        result = execute(action)
+        gate = action.get("opt_in_flag")
+        if gate and not getattr(args, gate.replace("-", "_"), False):
+            result = {"id": action["id"], "name": action.get("name", action["id"]), "status": "SKIPPED", "classification": "OPT_IN_REQUIRED", "exit_code": None, "duration_seconds": 0.0, "output": "Not run; pass --deploy-device to opt in."}
+        elif action.get("requires_success") and any(item["status"] != "PASS" for item in results):
+            result = {"id": action["id"], "name": action.get("name", action["id"]), "status": "SKIPPED", "classification": "UPSTREAM_ACTION_FAILED", "exit_code": None, "duration_seconds": 0.0, "output": "Not run because an earlier validation action did not pass."}
+        else:
+            result = execute(action)
         results.append(result)
         print(f"[{result['status']}] {result['id']} ({result['duration_seconds']}s)")
         if result["output"]:
             print(result["output"])
-        failed |= result["status"] != "PASS"
+        failed |= result["status"] in ("FAIL", "BLOCKED")
 
     report = {
         "schema_version": 1,
@@ -131,6 +138,7 @@ def main() -> int:
             "passed": sum(x["status"] == "PASS" for x in results),
             "failed": sum(x["status"] == "FAIL" for x in results),
             "blocked": sum(x["status"] == "BLOCKED" for x in results),
+            "skipped": sum(x["status"] == "SKIPPED" for x in results),
         },
         "actions": results,
     }
