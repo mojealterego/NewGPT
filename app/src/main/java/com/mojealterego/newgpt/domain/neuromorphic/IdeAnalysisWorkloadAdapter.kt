@@ -51,8 +51,12 @@ class IdeAnalysisWorkloadAdapter(
         } catch (cancelled: java.util.concurrent.CancellationException) {
             currentCoroutineContext().ensureActive()
             return failure(WorkloadFailure.CANCELLED, "IDE analysis cancelled.", false, started)
-        } catch (invalid: Exception) {
+        } catch (invalid: IllegalArgumentException) {
             return failure(WorkloadFailure.INVALID_INPUT, "IDE workload rejected.", false, started)
+        } catch (backend: IdeAdapterException) {
+            return failure(backend.reason, backend.safeMessage, backend.retryable, started)
+        } catch (backend: Exception) {
+            return failure(WorkloadFailure.TRANSIENT, "IDE analysis backend failed.", true, started)
         }
     }
 
@@ -87,5 +91,13 @@ class IdeAnalysisWorkloadAdapter(
 
     companion object {
         private val ALLOWED_EXTENSIONS = setOf("kt", "java", "kts", "gradle", "py", "js", "jsx", "ts", "tsx", "json", "xml", "md", "txt", "yaml", "yml", "c", "h", "cpp", "hpp", "rs", "go", "swift")
+    }
+}
+
+class IdeAdapterException(val reason: WorkloadFailure, val safeMessage: String, val retryable: Boolean) : Exception(safeMessage) {
+    init {
+        require(safeMessage.length <= 256)
+        require(reason != WorkloadFailure.CANCELLED || !retryable)
+        require(reason != WorkloadFailure.INVALID_INPUT && reason != WorkloadFailure.PERMISSION_DENIED || !retryable)
     }
 }
