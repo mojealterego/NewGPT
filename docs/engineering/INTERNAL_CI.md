@@ -32,6 +32,7 @@ other test results.
 - `PASS`: command completed with exit code 0.
 - `FAIL`: test/build failure, timeout, or execution error.
 - `BLOCKED`: required executable is absent from the local environment.
+- `SKIPPED`: opt-in was not given or a prerequisite failed; this is never reported as a pass.
 
 This is a local validation path, not a substitute for release signing, device E2E,
 or an external runner. It never deploys or publishes an APK automatically.
