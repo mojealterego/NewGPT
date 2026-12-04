@@ -16,6 +16,16 @@ class RunnerContractTests(unittest.TestCase):
         return {"id": "test-action", "command": command, "_resolved_cwd": runner.ROOT,
                 "timeout_seconds": 3, **extra}
 
+    def test_summary_has_machine_readable_overall_result(self):
+        passed = runner.summarize([{"status": "PASS"}, {"status": "SKIPPED"}])
+        self.assertEqual(passed, {
+            "result": "PASS", "total": 2, "passed": 1,
+            "failed": 0, "blocked": 0, "skipped": 1,
+        })
+        failed = runner.summarize([{"status": "PASS"}, {"status": "BLOCKED"}])
+        self.assertEqual(failed["result"], "FAIL")
+        self.assertEqual(failed["blocked"], 1)
+
     def test_atomic_report_persistence_is_safe_for_concurrent_writers(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             report_dir = Path(temp)
