@@ -26,6 +26,11 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(failed["result"], "FAIL")
         self.assertEqual(failed["blocked"], 1)
 
+    def test_empty_pipeline_fails_closed(self):
+        summary = runner.summarize([])
+        self.assertEqual(summary["result"], "FAIL")
+        self.assertEqual(summary["total"], 0)
+
     def test_unknown_action_status_fails_closed(self):
         summary = runner.summarize([{"status": "PASS"}, {"status": "SUCCEEDED"}])
         self.assertEqual(summary["result"], "FAIL")
