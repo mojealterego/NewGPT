@@ -25,8 +25,8 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
                      and v and len(v) >= 4), key=len, reverse=True)
     for value in values:
         text = text.replace(value, "[REDACTED]")
-    text = re.sub(r"(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+", r"\\1[REDACTED]", text)
-    text = re.sub(r"(?i)((?:api[_-]?key|token|password|secret)\\s*[=:]\\s*)[^\\s,;]+", r"\\1[REDACTED]", text)
+    text = re.sub(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+", r"\1[REDACTED]", text)
+    text = re.sub(r"(?i)((?:api[_-]?key|token|password|secret)\s*[=:]\s*)[^\s,;]+", r"\1[REDACTED]", text)
     return text[-MAX_LOG_CHARS:]
 
 
@@ -83,7 +83,7 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
         raw = exc.stdout or b""
         if isinstance(raw, bytes):
             raw = raw.decode("utf-8", errors="replace")
-        output = redact(str(raw) + "\\nAction exceeded its timeout.", base)
+        output = redact(str(raw) + "\nAction exceeded its timeout.", base)
     except OSError as exc:
         code, status, classification = 126, "FAIL", "EXECUTION_ERROR"
         output = redact(f"Execution error: {type(exc).__name__}", base)
@@ -121,7 +121,7 @@ def main() -> int:
     report = {
         "schema_version": 1,
         "pipeline": "NewGPT Internal CI",
-        "started_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "started_at_utc": pipeline_started_at,
         "host": {"os": platform.system(), "python": platform.python_version()},
         "summary": {
             "total": len(results),
@@ -139,7 +139,7 @@ def main() -> int:
         report_dir.mkdir(parents=True, exist_ok=True)
         target = report_dir / "latest.json"
         temporary = target.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         temporary.replace(target)
         print(f"Report: {target.relative_to(ROOT)}")
     except OSError as exc:
