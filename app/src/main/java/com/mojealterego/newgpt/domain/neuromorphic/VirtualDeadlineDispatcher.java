@@ -10,7 +10,8 @@ import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;\nimport java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Two bounded admission domains (P-critical and E-background), each with an independent worker.
@@ -19,7 +20,11 @@ import java.util.concurrent.atomic.AtomicLong;\nimport java.util.concurrent.atom
  */
 public final class VirtualDeadlineDispatcher implements AutoCloseable {
     public enum Lane { P_CRITICAL, E_BACKGROUND }
-    public enum Outcome { COMPLETE, LATE, CANCELLED }\n\n    /** Cooperative cancellation signal for work that can stop before publishing side effects. */\n    @FunctionalInterface public interface CancellationSignal { boolean isCancellationRequested(); }\n    @FunctionalInterface public interface CancellableTask<T> { T call(CancellationSignal cancellation) throws Exception; }
+    public enum Outcome { COMPLETE, LATE, CANCELLED }
+
+    /** Cooperative cancellation signal for work that can stop before publishing side effects. */
+    @FunctionalInterface public interface CancellationSignal { boolean isCancellationRequested(); }
+    @FunctionalInterface public interface CancellableTask<T> { T call(CancellationSignal cancellation) throws Exception; }
 
     public static final class Receipt<T> {
         public final Outcome outcome;
@@ -139,7 +144,8 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
     }
 
     private static <T> void cancelInFlight(Work<T> item) {
-        item.cancellationRequested.set(true);\n        item.result.complete(new Receipt<>(Outcome.CANCELLED, null, 0.0, item.deadline));
+        item.cancellationRequested.set(true);
+        item.result.complete(new Receipt<>(Outcome.CANCELLED, null, 0.0, item.deadline));
     }
 
     private <T> void runItem(Work<T> item) {
