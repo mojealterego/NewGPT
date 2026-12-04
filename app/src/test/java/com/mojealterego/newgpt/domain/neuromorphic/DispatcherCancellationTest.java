@@ -151,4 +151,69 @@ public class DispatcherCancellationTest {
   } finally { releaseFirst.countDown(); }
  }
 
+
+ @Test public void equalDeadlinesPreserveSubmissionOrder() throws Exception {
+  CountDownLatch runningStarted = new CountDownLatch(1), releaseRunning = new CountDownLatch(1);
+  java.util.List<Integer> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(3)) {
+   CompletableFuture<?> running = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 10000, () -> {
+    runningStarted.countDown(); releaseRunning.await(); order.add(0); return 0;
+   });
+   assertTrue(runningStarted.await(5, TimeUnit.SECONDS));
+   CompletableFuture<?> first = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 55, 10000, () -> { order.add(1); return 1; });
+   CompletableFuture<?> second = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 55, 10000, () -> { order.add(2); return 2; });
+   CompletableFuture<?> third = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 55, 10000, () -> { order.add(3); return 3; });
+   releaseRunning.countDown();
+   running.get(5, TimeUnit.SECONDS); first.get(5, TimeUnit.SECONDS);
+   second.get(5, TimeUnit.SECONDS); third.get(5, TimeUnit.SECONDS);
+   assertEquals(java.util.Arrays.asList(0, 1, 2, 3), order);
+  } finally { releaseRunning.countDown(); }
+ }
+
+ @Test public void queueLimitRejectsOverflowAndCancellationReopensSlot() throws Exception {
+  CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(2)) {
+   CompletableFuture<?> running = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 10000, () -> {
+    started.countDown(); release.await(); return 0;
+   });
+   assertTrue(started.await(5, TimeUnit.SECONDS));
+   CompletableFuture<?> queued1 = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 1, 10000, () -> 1);
+   CompletableFuture<?> queued2 = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 2, 10000, () -> 2);
+   try {
+    d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 3, 10000, () -> 3);
+    fail("queue overflow must be rejected");
+   } catch (RejectedExecutionException expected) { }
+   assertTrue(queued1.cancel(false));
+   CompletableFuture<?> replacement = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 4, 10000, () -> 4);
+   release.countDown();
+   running.get(5, TimeUnit.SECONDS); queued2.get(5, TimeUnit.SECONDS);
+   replacement.get(5, TimeUnit.SECONDS);
+   assertEquals(0, d.pendingJobs());
+  } finally { release.countDown(); }
+ }
+
+ @Test public void closeRejectsQueuedWorkAndFutureSubmissions() throws Exception {
+  CountDownLatch started = new CountDownLatch(1), release = new CountDownLatch(1);
+  VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(2);
+  try {
+   d.submit(VirtualDeadlineDispatcher.Lane.E_BACKGROUND, 0, 10000, () -> {
+    started.countDown(); release.await(); return 0;
+   });
+   assertTrue(started.await(5, TimeUnit.SECONDS));
+   CompletableFuture<?> queued = d.submit(VirtualDeadlineDispatcher.Lane.E_BACKGROUND, 1, 10000, () -> 1);
+   d.close();
+   try {
+    queued.get(5, TimeUnit.SECONDS);
+    fail("queued work must be rejected when closed");
+   } catch (ExecutionException expected) {
+    assertTrue(expected.getCause() instanceof RejectedExecutionException);
+   }
+   try {
+    d.submit(VirtualDeadlineDispatcher.Lane.E_BACKGROUND, 2, 10000, () -> 2);
+    fail("closed dispatcher must reject submissions");
+   } catch (RejectedExecutionException expected) { }
+   assertEquals(0, d.pendingJobs());
+  } finally { release.countDown(); d.close(); }
+ }
+
 }
