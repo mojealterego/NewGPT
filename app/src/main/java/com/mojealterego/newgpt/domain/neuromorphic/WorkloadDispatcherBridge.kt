@@ -65,6 +65,18 @@ class WorkloadDispatcherBridge(
                     )
                 )
                 return@suspendCancellableCoroutine
+            } catch (policyFailure: RuntimeException) {
+                // A policy callback is application code; never leak its exception across
+                // the suspend boundary or expose its message (which may contain input data).
+                continuation.resume(
+                    WorkloadResult.Failure(
+                        WorkloadFailure.TRANSIENT,
+                        "Workload dispatch policy failed.",
+                        true,
+                        0L
+                    )
+                )
+                return@suspendCancellableCoroutine
             }
 
             futureRef.set(future)
