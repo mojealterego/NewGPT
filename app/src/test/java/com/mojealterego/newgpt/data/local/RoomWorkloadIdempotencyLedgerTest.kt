@@ -1,6 +1,8 @@
 package com.mojealterego.newgpt.data.local
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +38,47 @@ class RoomWorkloadIdempotencyLedgerTest {
     fun closeAndDeleteDatabase() {
         database?.close()
         context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun migrationFromVersionTwoPreservesLedgerAndAddsSafeMessage() = runBlocking {
+        val legacy = object : SQLiteOpenHelper(context, databaseName, null, 2) {
+            override fun onCreate(db: SQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE messages (id TEXT NOT NULL PRIMARY KEY, " +
+                        "conversationId TEXT NOT NULL, content TEXT NOT NULL, " +
+                        "isUser INTEGER NOT NULL, timestamp INTEGER NOT NULL, " +
+                        "isPending INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE workload_idempotency (" +
+                        "scopeId TEXT NOT NULL, epoch INTEGER NOT NULL, " +
+                        "idempotencyKey TEXT NOT NULL, fingerprint TEXT NOT NULL, " +
+                        "resultType TEXT NOT NULL, resultPayload TEXT NOT NULL, " +
+                        "elapsedMs INTEGER NOT NULL, updatedAtEpochMs INTEGER NOT NULL, " +
+                        "PRIMARY KEY(scopeId, epoch, idempotencyKey))"
+                )
+                db.execSQL(
+                    "CREATE INDEX index_workload_idempotency_updatedAtEpochMs " +
+                        "ON workload_idempotency(updatedAtEpochMs)"
+                )
+                db.execSQL(
+                    "INSERT INTO workload_idempotency VALUES " +
+                        "('legacy-scope', 4, 'legacy-key', 'legacy-fp', " +
+                        "'failure', 'PERMISSION_DENIED', 23, 1000)"
+                )
+            }
+
+            override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        legacy.writableDatabase.close()
+        legacy.close()
+
+        val migrated = openDatabase()
+        val row = migrated.workloadLedgerDao().find("legacy-scope", 4, "legacy-key")
+        assertEquals("Previously completed workload.", row?.safeMessage)
+        assertEquals("legacy-fp", row?.fingerprint)
+        assertEquals(23L, row?.elapsedMs)
     }
 
     @Test
