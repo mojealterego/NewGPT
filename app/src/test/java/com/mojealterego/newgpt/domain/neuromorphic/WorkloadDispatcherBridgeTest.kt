@@ -1,0 +1,99 @@
+package com.mojealterego.newgpt.domain.neuromorphic
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+class WorkloadDispatcherBridgeTest {
+    private fun request() = WorkloadRequest(
+        workloadId = "bridge-test",
+        idempotencyKey = "bridge-key",
+        kind = WorkloadKind.IDE_ANALYSIS,
+        scopeId = "workspace-test",
+        epoch = 0L,
+        mode = WorkloadExecutionMode.STATELESS,
+        payloadUtf8 = "{\"workspaceId\":\"workspace-test\",\"relativePath\":\"src/Test.kt\",\"sourceUtf8\":\"class Test\"}",
+        budgetMs = 1000L,
+        maxAttempts = 1
+    )
+
+    @Test
+    fun successfulPipelineResultIsReturned() = runBlocking {
+        VirtualDeadlineDispatcher(2).use { dispatcher ->
+            val bridge = WorkloadDispatcherBridge(
+                dispatcher,
+                WorkloadExecutor { _, _ -> WorkloadResult.Success("analysis", 4L) },
+                { VirtualDeadlineDispatcher.Lane.P_CRITICAL }
+            )
+            assertEquals(WorkloadResult.Success("analysis", 4L), bridge.execute(request()))
+        }
+    }
+
+    @Test
+    fun dispatcherLateOutcomeMapsToTimeoutWithoutOutput() = runBlocking {
+        VirtualDeadlineDispatcher(1).use { dispatcher ->
+            val bridge = WorkloadDispatcherBridge(
+                dispatcher,
+                WorkloadExecutor { _, _ ->
+                    Thread.sleep(12)
+                    WorkloadResult.Success("must-not-escape", 12L)
+                },
+                { VirtualDeadlineDispatcher.Lane.P_CRITICAL },
+                dispatchBudgetMs = { 0.05 }
+            )
+            val result = bridge.execute(request())
+            assertTrue(result is WorkloadResult.Failure)
+            assertEquals(WorkloadFailure.TIMEOUT, (result as WorkloadResult.Failure).reason)
+        }
+    }
+
+    @Test
+    fun callerCancellationSignalsPipelineAndCancelsAwaitingResult() = runBlocking {
+        val dispatcher = VirtualDeadlineDispatcher(1)
+        val started = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        try {
+            val bridge = WorkloadDispatcherBridge(
+                dispatcher,
+                WorkloadExecutor { _, cancellation ->
+                    started.countDown()
+                    try {
+                        while (!cancellation.isCancellationRequested()) delay(3)
+                        cancellation.throwIfCancelled()
+                        WorkloadResult.Success("unexpected", 0L)
+                    } finally {
+                        stopped.countDown()
+                    }
+                },
+                { VirtualDeadlineDispatcher.Lane.E_BACKGROUND }
+            )
+            val job = launch { bridge.execute(request()) }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            job.cancel()
+            job.join()
+            withTimeout(5000) { while (stopped.count != 0L) delay(5) }
+            assertEquals(0, dispatcher.pendingJobs())
+        } finally {
+            dispatcher.close()
+        }
+    }
+
+    @Test
+    fun closedDispatcherReturnsSafeOfflineFailure() = runBlocking {
+        val dispatcher = VirtualDeadlineDispatcher(1)
+        dispatcher.close()
+        val bridge = WorkloadDispatcherBridge(
+            dispatcher,
+            WorkloadExecutor { _, _ -> WorkloadResult.Success("unused", 0L) },
+            { VirtualDeadlineDispatcher.Lane.P_CRITICAL }
+        )
+        val result = bridge.execute(request())
+        assertEquals(WorkloadFailure.OFFLINE, (result as WorkloadResult.Failure).reason)
+    }
+}
