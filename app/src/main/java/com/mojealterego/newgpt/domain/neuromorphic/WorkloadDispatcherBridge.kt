@@ -1,0 +1,87 @@
+package com.mojealterego.newgpt.domain.neuromorphic
+
+import java.util.concurrent.CompletionException
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/**
+ * Bridges the Java P/E dispatcher to the suspendable domain pipeline.
+ *
+ * The dispatcher owns a dedicated worker per lane; runBlocking is confined to that
+ * worker and never invoked from the Android main thread. Cancellation remains
+ * cooperative: the pipeline and its ports must observe WorkloadCancellation.
+ */
+class WorkloadDispatcherBridge(
+    private val dispatcher: VirtualDeadlineDispatcher,
+    private val executor: WorkloadExecutor,
+    private val laneFor: (WorkloadRequest) -> VirtualDeadlineDispatcher.Lane,
+    private val virtualDeadlineUs: (WorkloadRequest) -> Long = { 0L },
+    private val dispatchBudgetMs: (WorkloadRequest) -> Double = { it.budgetMs.toDouble() }
+) {
+    suspend fun execute(request: WorkloadRequest): WorkloadResult =
+        suspendCancellableCoroutine { continuation ->
+            val futureRef = AtomicReference<java.util.concurrent.CompletableFuture<VirtualDeadlineDispatcher.Receipt<WorkloadResult>>?>()
+            val future = try {
+                dispatcher.submitCancellable(
+                    laneFor(request),
+                    virtualDeadlineUs(request),
+                    dispatchBudgetMs(request)
+                ) { signal ->
+                    val cancellation = WorkloadCancellation { signal.isCancellationRequested() }
+                    runBlocking {
+                        executor.execute(request, cancellation)
+                    }
+                }
+            } catch (rejected: java.util.concurrent.RejectedExecutionException) {
+                continuation.resume(
+                    WorkloadResult.Failure(
+                        WorkloadFailure.OFFLINE,
+                        "Workload dispatcher is unavailable.",
+                        true,
+                        0L
+                    )
+                )
+                return@suspendCancellableCoroutine
+            } catch (invalid: IllegalArgumentException) {
+                continuation.resume(
+                    WorkloadResult.Failure(
+                        WorkloadFailure.INVALID_INPUT,
+                        "Workload dispatch policy rejected the request.",
+                        false,
+                        0L
+                    )
+                )
+                return@suspendCancellableCoroutine
+            }
+
+            futureRef.set(future)
+            if (!continuation.isActive) future.cancel(false)
+            continuation.invokeOnCancellation {
+                futureRef.get()?.cancel(false)
+            }
+            future.whenComplete { receipt, failure ->
+                if (!continuation.isActive) return@whenComplete
+                val result = when {
+                    failure != null -> {
+                        val cause = (failure as? CompletionException)?.cause ?: failure
+                        if (cause is CancellationException) {
+                            WorkloadResult.Failure(WorkloadFailure.CANCELLED, "Workload cancelled.", false, 0L)
+                        } else {
+                            WorkloadResult.Failure(WorkloadFailure.TRANSIENT, "Dispatcher task failed.", true, 0L)
+                        }
+                    }
+                    receipt == null -> WorkloadResult.Failure(WorkloadFailure.TRANSIENT, "Dispatcher returned no receipt.", true, 0L)
+                    receipt.outcome == VirtualDeadlineDispatcher.Outcome.LATE ->
+                        WorkloadResult.Failure(WorkloadFailure.TIMEOUT, "Dispatcher execution budget exceeded.", true, receipt.elapsedMs.toLong().coerceAtLeast(0L))
+                    receipt.outcome == VirtualDeadlineDispatcher.Outcome.CANCELLED ->
+                        WorkloadResult.Failure(WorkloadFailure.CANCELLED, "Workload cancelled.", false, receipt.elapsedMs.toLong().coerceAtLeast(0L))
+                    receipt.value != null -> receipt.value
+                    else -> WorkloadResult.Failure(WorkloadFailure.TRANSIENT, "Dispatcher returned an invalid result.", true, 0L)
+                }
+                continuation.resume(result)
+            }
+        }
+}
