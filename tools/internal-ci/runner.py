@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Offline-first repository CI orchestrator; standard-library only."""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import time
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+REPORT_DIR = ROOT / ".internal-ci" / "reports"
+MAX_LOG_CHARS = 12_000
+
+
+def redact(text: str, env: dict[str, str] | None = None) -> str:
+    values = sorted((v for k, v in (env or os.environ).items()
+                     if any(s in k.upper() for s in ("TOKEN", "PASSWORD", "SECRET", "API_KEY", "PRIVATE_KEY"))
+                     and v and len(v) >= 4), key=len, reverse=True)
+    for value in values:
+        text = text.replace(value, "[REDACTED]")
+    text = re.sub(r"(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+", r"\\1[REDACTED]", text)
+    text = re.sub(r"(?i)((?:api[_-]?key|token|password|secret)\\s*[=:]\\s*)[^\\s,;]+", r"\\1[REDACTED]", text)
+    return text[-MAX_LOG_CHARS:]
+
+
+def load_config(path: Path) -> list[dict[str, Any]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    actions = data.get("actions")
+    if not isinstance(actions, list) or not actions:
+        raise ValueError("config must contain a non-empty actions array")
+    ids: set[str] = set()
+    for action in actions:
+        if not isinstance(action, dict):
+            raise ValueError("each action must be an object")
+        action_id = action.get("id")
+        command = action.get("command")
+        timeout = action.get("timeout_seconds", 900)
+        if not isinstance(action_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", action_id):
+            raise ValueError("invalid action id")
+        if action_id in ids:
+            raise ValueError(f"duplicate action id: {action_id}")
+        ids.add(action_id)
+        if not isinstance(command, list) or not command or not all(isinstance(x, str) and x for x in command):
+            raise ValueError(f"{action_id}: command must be a non-empty string array")
+        if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 7200:
+            raise ValueError(f"{action_id}: timeout_seconds must be 1..7200")
+        cwd = action.get("cwd", ".")
+        if not isinstance(cwd, str):
+            raise ValueError(f"{action_id}: cwd must be a string")
+        resolved = (ROOT / cwd).resolve()
+        if resolved != ROOT and ROOT not in resolved.parents:
+            raise ValueError(f"{action_id}: cwd escapes repository")
+        action["_resolved_cwd"] = resolved
+    return actions
+
+
+def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[str, Any]:
+    started = time.monotonic()
+    base = env if env is not None else os.environ.copy()
+    try:
+        proc = subprocess.run(
+            action["command"], cwd=action["_resolved_cwd"], env=base,
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding="utf-8", errors="replace",
+            timeout=action.get("timeout_seconds", 900), check=False, shell=False,
+        )
+        code = proc.returncode
+        status = "PASS" if code == 0 else "FAIL"
+        classification = None if code == 0 else "COMMAND_FAILURE"
+        output = redact(proc.stdout, base)
+    except FileNotFoundError as exc:
+        code, status, classification = 127, "BLOCKED", "TOOL_UNAVAILABLE"
+        output = redact(f"Executable unavailable: {Path(str(exc.filename)).name}", base)
+    except subprocess.TimeoutExpired as exc:
+        code, status, classification = 124, "FAIL", "TIMEOUT"
+        raw = exc.stdout or b""
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", errors="replace")
+        output = redact(str(raw) + "\\nAction exceeded its timeout.", base)
+    except OSError as exc:
+        code, status, classification = 126, "FAIL", "EXECUTION_ERROR"
+        output = redact(f"Execution error: {type(exc).__name__}", base)
+    return {
+        "id": action["id"], "name": action.get("name", action["id"]),
+        "status": status, "classification": classification, "exit_code": code,
+        "duration_seconds": round(time.monotonic() - started, 3), "output": output,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="NewGPT internal CI/CD action runner")
+    parser.add_argument("--config", default="tools/internal-ci/actions.json")
+    parser.add_argument("--report-dir", default=".internal-ci/reports")
+    args = parser.parse_args()
+    config_path = (ROOT / args.config).resolve()
+    if ROOT not in config_path.parents:
+        parser.error("--config must remain inside repository")
+    try:
+        actions = load_config(config_path)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"CI configuration error: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
+
+    results = []
+    failed = False
+    for action in actions:
+        result = execute(action)
+        results.append(result)
+        print(f"[{result['status']}] {result['id']} ({result['duration_seconds']}s)")
+        if result["output"]:
+            print(result["output"])
+        failed |= result["status"] != "PASS"
+
+    report = {
+        "schema_version": 1,
+        "pipeline": "NewGPT Internal CI",
+        "started_at_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "host": {"os": platform.system(), "python": platform.python_version()},
+        "summary": {
+            "total": len(results),
+            "passed": sum(x["status"] == "PASS" for x in results),
+            "failed": sum(x["status"] == "FAIL" for x in results),
+            "blocked": sum(x["status"] == "BLOCKED" for x in results),
+        },
+        "actions": results,
+    }
+    report_dir = (ROOT / args.report_dir).resolve()
+    if report_dir != ROOT and ROOT not in report_dir.parents:
+        print("CI report directory escapes repository", file=sys.stderr)
+        return 2
+    try:
+        report_dir.mkdir(parents=True, exist_ok=True)
+        target = report_dir / "latest.json"
+        temporary = target.with_suffix(".json.tmp")
+        temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+        temporary.replace(target)
+        print(f"Report: {target.relative_to(ROOT)}")
+    except OSError as exc:
+        print(f"Report persistence failed: {type(exc).__name__}", file=sys.stderr)
+        failed = True
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
