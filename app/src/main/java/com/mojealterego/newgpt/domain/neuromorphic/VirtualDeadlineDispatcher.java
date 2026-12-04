@@ -10,7 +10,7 @@ import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicLong;\nimport java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Two bounded admission domains (P-critical and E-background), each with an independent worker.
@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class VirtualDeadlineDispatcher implements AutoCloseable {
     public enum Lane { P_CRITICAL, E_BACKGROUND }
-    public enum Outcome { COMPLETE, LATE, CANCELLED }
+    public enum Outcome { COMPLETE, LATE, CANCELLED }\n\n    /** Cooperative cancellation signal for work that can stop before publishing side effects. */\n    @FunctionalInterface public interface CancellationSignal { boolean isCancellationRequested(); }\n    @FunctionalInterface public interface CancellableTask<T> { T call(CancellationSignal cancellation) throws Exception; }
 
     public static final class Receipt<T> {
         public final Outcome outcome;
@@ -41,7 +41,7 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
         final long budgetNs;
         final Callable<T> task;
         final CompletableFuture<Receipt<T>> result = new CompletableFuture<>();
-        Work(Lane lane, long order, long deadline, long budgetNs, Callable<T> task) {
+        Work(Lane lane, long order, long deadline, long budgetNs, CancellableTask<T> task) {
             this.lane = lane;
             this.order = order;
             this.deadline = deadline;
@@ -75,8 +75,14 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
         backgroundWorker.start();
     }
 
-    public synchronized <T> CompletableFuture<Receipt<T>> submit(
+    public <T> CompletableFuture<Receipt<T>> submit(
             Lane lane, long virtualDeadlineUs, double budgetMs, Callable<T> task) {
+        Objects.requireNonNull(task, "task");
+        return submitCancellable(lane, virtualDeadlineUs, budgetMs, ignored -> task.call());
+    }
+
+    public synchronized <T> CompletableFuture<Receipt<T>> submitCancellable(
+            Lane lane, long virtualDeadlineUs, double budgetMs, CancellableTask<T> task) {
         Objects.requireNonNull(lane, "lane");
         Objects.requireNonNull(task, "task");
         if (virtualDeadlineUs < 0 || !Double.isFinite(budgetMs) ||
@@ -131,14 +137,14 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
     }
 
     private static <T> void cancelInFlight(Work<T> item) {
-        item.result.complete(new Receipt<>(Outcome.CANCELLED, null, 0.0, item.deadline));
+        item.cancellationRequested.set(true);\n        item.result.complete(new Receipt<>(Outcome.CANCELLED, null, 0.0, item.deadline));
     }
 
     private <T> void runItem(Work<T> item) {
         if (item.result.isCancelled()) return;
         long started = System.nanoTime();
         try {
-            T value = item.task.call();
+            T value = item.task.call(() -> item.cancellationRequested.get() || closed || item.result.isCancelled());
             long elapsed = System.nanoTime() - started;
             boolean cancelled = closed || item.result.isCancelled();
             item.result.complete(new Receipt<>(
