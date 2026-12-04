@@ -17,3 +17,6 @@ captures/
 .env
 *.keystore
 *.jks
+
+# Internal CI reports and transient runner files
+.internal-ci/reports/
