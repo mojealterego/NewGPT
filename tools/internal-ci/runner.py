@@ -18,6 +18,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 REPORT_DIR = ROOT / ".internal-ci" / "reports"
 MAX_LOG_CHARS = 12_000
+VALID_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "SKIPPED"})
 
 
 def redact(text: str, env: dict[str, str] | None = None) -> str:
@@ -136,14 +137,17 @@ def persist_report(report_dir: Path, report: dict[str, Any]) -> Path:
 
 
 def summarize(results: list[dict[str, Any]]) -> dict[str, int | str]:
-    failed = any(item["status"] in ("FAIL", "BLOCKED") for item in results)
+    statuses = [item.get("status") for item in results]
+    invalid = sum(status not in VALID_STATUSES for status in statuses)
+    failed = any(status in ("FAIL", "BLOCKED") or status not in VALID_STATUSES for status in statuses)
     return {
         "result": "FAIL" if failed else "PASS",
         "total": len(results),
-        "passed": sum(item["status"] == "PASS" for item in results),
-        "failed": sum(item["status"] == "FAIL" for item in results),
-        "blocked": sum(item["status"] == "BLOCKED" for item in results),
-        "skipped": sum(item["status"] == "SKIPPED" for item in results),
+        "passed": sum(status == "PASS" for status in statuses),
+        "failed": sum(status == "FAIL" or status not in VALID_STATUSES for status in statuses),
+        "blocked": sum(status == "BLOCKED" for status in statuses),
+        "skipped": sum(status == "SKIPPED" for status in statuses),
+        "invalid": invalid,
     }
 
 
