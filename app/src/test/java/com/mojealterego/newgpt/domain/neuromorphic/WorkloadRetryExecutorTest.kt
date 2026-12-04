@@ -1,6 +1,8 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -84,7 +86,10 @@ class WorkloadRetryExecutorTest {
 
     @Test fun callerCancellationIsPropagatedNotConvertedToFailure() = runBlocking {
         val retry = WorkloadRetryExecutor(
-            WorkloadExecutor { _, _ -> throw CancellationException("caller cancelled") },
+            WorkloadExecutor { _, _ ->
+                currentCoroutineContext().cancel(CancellationException("caller cancelled"))
+                WorkloadResult.Success("unreachable", 0)
+            },
             wait = { fail("cancellation must not retry") }
         )
 
