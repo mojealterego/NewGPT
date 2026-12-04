@@ -135,6 +135,18 @@ def persist_report(report_dir: Path, report: dict[str, Any]) -> Path:
             temporary.unlink(missing_ok=True)
 
 
+def summarize(results: list[dict[str, Any]]) -> dict[str, int | str]:
+    failed = any(item["status"] in ("FAIL", "BLOCKED") for item in results)
+    return {
+        "result": "FAIL" if failed else "PASS",
+        "total": len(results),
+        "passed": sum(item["status"] == "PASS" for item in results),
+        "failed": sum(item["status"] == "FAIL" for item in results),
+        "blocked": sum(item["status"] == "BLOCKED" for item in results),
+        "skipped": sum(item["status"] == "SKIPPED" for item in results),
+    }
+
+
 def git_metadata() -> dict[str, str | bool | None]:
     def git_value(*args: str) -> str | None:
         try:
@@ -191,13 +203,7 @@ def main() -> int:
         "started_at_utc": pipeline_started_at,
         "host": {"os": platform.system(), "python": platform.python_version()},
         "git": git_metadata(),
-        "summary": {
-            "total": len(results),
-            "passed": sum(x["status"] == "PASS" for x in results),
-            "failed": sum(x["status"] == "FAIL" for x in results),
-            "blocked": sum(x["status"] == "BLOCKED" for x in results),
-            "skipped": sum(x["status"] == "SKIPPED" for x in results),
-        },
+        "summary": summarize(results),
         "actions": results,
     }
     report_dir = (ROOT / args.report_dir).resolve()
