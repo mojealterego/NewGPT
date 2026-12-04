@@ -117,4 +117,20 @@ class WorkloadDispatcherBridgeTest {
         }
     }
 
+    @Test
+    fun runtimeFailureInDispatchPolicyIsMappedToSafeTransientResult() = runBlocking {
+        VirtualDeadlineDispatcher(1).use { dispatcher ->
+            val bridge = WorkloadDispatcherBridge(
+                dispatcher,
+                WorkloadExecutor { _, _ -> WorkloadResult.Success("must-not-run", 0L) },
+                { throw IllegalStateException("private policy detail") }
+            )
+            val result = bridge.execute(request())
+            assertTrue(result is WorkloadResult.Failure)
+            assertEquals(WorkloadFailure.TRANSIENT, (result as WorkloadResult.Failure).reason)
+            assertTrue(result.retryable)
+            assertEquals(0, dispatcher.pendingJobs())
+        }
+    }
+
 }
