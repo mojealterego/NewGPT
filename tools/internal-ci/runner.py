@@ -11,6 +11,7 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from typing import Any
 
@@ -184,9 +185,21 @@ def main() -> int:
     try:
         report_dir.mkdir(parents=True, exist_ok=True)
         target = report_dir / "latest.json"
-        temporary = target.with_suffix(".json.tmp")
-        temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        temporary.replace(target)
+        payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+        # Unique same-directory temp files prevent parallel runs from sharing a
+        # staging path; replace remains atomic on the target filesystem.
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=report_dir,
+            prefix=".latest-", suffix=".json.tmp", delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.replace(temporary, target)
+        finally:
+            temporary.unlink(missing_ok=True)
         print(f"Report: {target.relative_to(ROOT)}")
     except OSError as exc:
         print(f"Report persistence failed: {type(exc).__name__}", file=sys.stderr)
