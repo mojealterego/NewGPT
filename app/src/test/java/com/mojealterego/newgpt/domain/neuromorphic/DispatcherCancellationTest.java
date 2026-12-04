@@ -112,4 +112,43 @@ public class DispatcherCancellationTest {
   }
  }
 
+ @Test public void overBudgetTaskReturnsLateWithoutValue() throws Exception {
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(1)) {
+   CompletableFuture<VirtualDeadlineDispatcher.Receipt<Integer>> future =
+    d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 7, 0.05, () -> {
+     Thread.sleep(15);
+     return 99;
+    });
+   VirtualDeadlineDispatcher.Receipt<Integer> receipt = future.get(5, TimeUnit.SECONDS);
+   assertEquals(VirtualDeadlineDispatcher.Outcome.LATE, receipt.outcome);
+   assertNull("late value must not be published", receipt.value);
+   assertTrue("elapsed time must exceed the configured budget", receipt.elapsedMs > 0.05);
+  }
+ }
+
+ @Test public void queuedJobsRunByEarliestVirtualDeadline() throws Exception {
+  CountDownLatch firstStarted = new CountDownLatch(1), releaseFirst = new CountDownLatch(1);
+  java.util.List<Integer> executionOrder = new java.util.concurrent.CopyOnWriteArrayList<>();
+  try (VirtualDeadlineDispatcher d = new VirtualDeadlineDispatcher(3)) {
+   CompletableFuture<?> first = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 0, 10000, () -> {
+    executionOrder.add(0);
+    firstStarted.countDown();
+    releaseFirst.await();
+    return 0;
+   });
+   assertTrue(firstStarted.await(5, TimeUnit.SECONDS));
+   CompletableFuture<?> later = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 20, 10000, () -> {
+    executionOrder.add(20); return 20;
+   });
+   CompletableFuture<?> earlier = d.submit(VirtualDeadlineDispatcher.Lane.P_CRITICAL, 10, 10000, () -> {
+    executionOrder.add(10); return 10;
+   });
+   releaseFirst.countDown();
+   first.get(5, TimeUnit.SECONDS);
+   earlier.get(5, TimeUnit.SECONDS);
+   later.get(5, TimeUnit.SECONDS);
+   assertEquals(java.util.Arrays.asList(0, 10, 20), executionOrder);
+  } finally { releaseFirst.countDown(); }
+ }
+
 }
