@@ -139,7 +139,8 @@ def persist_report(report_dir: Path, report: dict[str, Any]) -> Path:
 def summarize(results: list[dict[str, Any]]) -> dict[str, int | str]:
     statuses = [item.get("status") for item in results]
     invalid = sum(status not in VALID_STATUSES for status in statuses)
-    failed = any(status in ("FAIL", "BLOCKED") or status not in VALID_STATUSES for status in statuses)
+    empty_pipeline = not statuses
+    failed = empty_pipeline or any(status in ("FAIL", "BLOCKED") or status not in VALID_STATUSES for status in statuses)
     return {
         "result": "FAIL" if failed else "PASS",
         "total": len(results),
