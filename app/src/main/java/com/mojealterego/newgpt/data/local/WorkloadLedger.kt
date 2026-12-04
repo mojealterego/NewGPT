@@ -120,11 +120,11 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
     ): WorkloadLedgerEntity = when (this) {
         is WorkloadResult.Success -> WorkloadLedgerEntity(
             scopeId, epoch, key, fingerprint, "success", outputUtf8,
-            elapsedMs, System.currentTimeMillis()
+            "Workload completed.", elapsedMs, System.currentTimeMillis()
         )
         is WorkloadResult.Failure -> WorkloadLedgerEntity(
             scopeId, epoch, key, fingerprint, "failure", reason.name,
-            elapsedMs, System.currentTimeMillis()
+            safeMessage, elapsedMs, System.currentTimeMillis()
         )
     }
 }
