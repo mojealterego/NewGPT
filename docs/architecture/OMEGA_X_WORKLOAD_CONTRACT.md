@@ -3,8 +3,9 @@
 ## Scope and trust boundary
 
 The contract is the domain boundary for HyperRAG indexing, IDE analysis and OCAF tasks.
-It does not register adapters or dispatch work yet; integration is gated on contract tests
-and adapter simulation acceptance.
+The domain pipeline is connected to the Java P/E scheduler by WorkloadDispatcherBridge.
+This bridge is not yet registered in Hilt/application entry points; production integration
+remains gated on contract tests and adapter/provider simulation acceptance.
 
 WorkloadRequest carries an opaque UTF-8 payload. Admission and deadline ranking must
 use metadata only and must not inspect prompts, documents, source code, outputs, credentials
@@ -26,8 +27,10 @@ or user memory.
   The outer deadline bounds retries and waits as a whole; the adapter's `budgetMs` remains
   the per-attempt limit. The whole-operation deadline is supplied by trusted application
   policy, not derived from payload text. Caller coroutine cancellation remains cancellation.
-- The pipeline is a domain composition seam, not yet registered with a production dispatcher
-  or concrete provider ports. Production wiring remains gated on adapter/provider acceptance.
+- WorkloadDispatcherBridge maps dispatch receipts to typed results and propagates caller
+  cancellation through a cooperative token. It confines runBlocking to a dedicated scheduler
+  worker, never the Android main thread. Concrete provider ports and Hilt/application
+  registration remain separate acceptance gates.
 - STATELESS work may not persist scoped mutable state. STATEFUL_SCOPED work must
   isolate writes and checkpoints by scope and epoch.
 
@@ -46,8 +49,10 @@ suite before scheduler integration.
 
 ## Cancellation and observability
 
-Every adapter checks the cancellation port before work, between bounded units, and before
-committing a result. Cancellation is propagated as cancellation, not converted into a
+The dispatcher bridge cancels the submitted future when its caller coroutine is cancelled.
+Running work receives a cooperative signal; code that ignores it can continue occupying its
+worker, but cancelled and over-budget values are not published. Every adapter checks the
+cancellation port before work, between bounded units, and before committing a result. Cancellation is propagated as cancellation, not converted into a
 retryable exception.
 
 Telemetry may include workload kind, bounded IDs, attempt, outcome, duration and queue
