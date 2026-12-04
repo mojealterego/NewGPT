@@ -145,6 +145,20 @@ class IdeAnalysisWorkloadAdapterTest {
         assertEquals(1, calls)
     }
 
+    @Test fun sameIdempotencyKeyWithDifferentExecutionModeReturnsConflict() = runBlocking {
+        var calls = 0
+        val adapter = IdeAnalysisWorkloadAdapter(
+            IdeAnalysisPort { _, _, _, _, _ -> calls++; "mode-result" }, Ledger()
+        )
+        val token = WorkloadCancellation { false }
+        val first = adapter.execute(request(), token)
+        val changedMode = adapter.execute(request().copy(mode = WorkloadExecutionMode.STATELESS), token)
+        assertTrue(first is WorkloadResult.Success)
+        assertEquals(WorkloadFailure.CONFLICT, (changedMode as WorkloadResult.Failure).reason)
+        assertFalse(changedMode.retryable)
+        assertEquals(1, calls)
+    }
+
     @Test fun outputTruncationPreservesUtf8AndContractByteLimit() = runBlocking {
         val oversizedUnicode = "😀".repeat(WorkloadRequest.MAX_OUTPUT_BYTES / 4 + 8)
         val adapter = IdeAnalysisWorkloadAdapter(
