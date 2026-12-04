@@ -128,4 +128,30 @@ class IdeAnalysisWorkloadAdapterTest {
         assertEquals(WorkloadFailure.INVALID_INPUT, (result as WorkloadResult.Failure).reason)
         assertEquals(0, calls)
     }
+
+    @Test fun sameIdempotencyKeyWithDifferentSourceReturnsConflict() = runBlocking {
+        var calls = 0
+        val adapter = IdeAnalysisWorkloadAdapter(
+            IdeAnalysisPort { _, _, _, _, _ -> calls++; "result-$calls" }, Ledger()
+        )
+        val token = WorkloadCancellation { false }
+        val first = adapter.execute(request(payload(source = "val x = 1")), token)
+        val conflict = adapter.execute(request(payload(source = "val x = 2")), token) as WorkloadResult.Failure
+        assertTrue(first is WorkloadResult.Success)
+        assertEquals(WorkloadFailure.CONFLICT, conflict.reason)
+        assertFalse(conflict.retryable)
+        assertEquals(1, calls)
+    }
+
+    @Test fun outputTruncationPreservesUtf8AndContractByteLimit() = runBlocking {
+        val oversizedUnicode = "😀".repeat(WorkloadRequest.MAX_OUTPUT_BYTES / 4 + 8)
+        val adapter = IdeAnalysisWorkloadAdapter(
+            IdeAnalysisPort { _, _, _, _, _ -> oversizedUnicode }, Ledger()
+        )
+        val result = adapter.execute(request(), WorkloadCancellation { false }) as WorkloadResult.Success
+        val bytes = result.outputUtf8.toByteArray(Charsets.UTF_8)
+        assertTrue(bytes.size <= WorkloadRequest.MAX_OUTPUT_BYTES)
+        assertEquals(0, bytes.size % 4)
+        assertEquals(bytes.size / 4, result.outputUtf8.codePointCount(0, result.outputUtf8.length))
+    }
 }
