@@ -113,6 +113,28 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
     }
 
 
+def persist_report(report_dir: Path, report: dict[str, Any]) -> Path:
+    """Atomically publish a JSON report, safe for concurrent runner processes."""
+    report_dir.mkdir(parents=True, exist_ok=True)
+    target = report_dir / "latest.json"
+    payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=report_dir,
+            prefix=".latest-", suffix=".json.tmp", delete=False,
+        ) as stream:
+            temporary = Path(stream.name)
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+        return target
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def git_metadata() -> dict[str, str | bool | None]:
     def git_value(*args: str) -> str | None:
         try:
@@ -183,23 +205,7 @@ def main() -> int:
         print("CI report directory escapes repository", file=sys.stderr)
         return 2
     try:
-        report_dir.mkdir(parents=True, exist_ok=True)
-        target = report_dir / "latest.json"
-        payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
-        # Unique same-directory temp files prevent parallel runs from sharing a
-        # staging path; replace remains atomic on the target filesystem.
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=report_dir,
-            prefix=".latest-", suffix=".json.tmp", delete=False,
-        ) as stream:
-            temporary = Path(stream.name)
-            stream.write(payload)
-            stream.flush()
-            os.fsync(stream.fileno())
-        try:
-            os.replace(temporary, target)
-        finally:
-            temporary.unlink(missing_ok=True)
+        target = persist_report(report_dir, report)
         print(f"Report: {target.relative_to(ROOT)}")
     except OSError as exc:
         print(f"Report persistence failed: {type(exc).__name__}", file=sys.stderr)
