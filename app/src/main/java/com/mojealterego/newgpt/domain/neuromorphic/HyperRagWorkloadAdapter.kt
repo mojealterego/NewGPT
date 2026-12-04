@@ -93,12 +93,15 @@ class HyperRagWorkloadAdapter(
 
     private fun truncateUtf8(value: String, maximumBytes: Int): String {
         val result = StringBuilder()
+        var offset = 0
         var used = 0
-        for (character in value) {
-            val bytes = character.toString().toByteArray(Charsets.UTF_8).size
+        while (offset < value.length) {
+            val codePoint = value.codePointAt(offset)
+            val bytes = String(Character.toChars(codePoint)).toByteArray(Charsets.UTF_8).size
             if (used + bytes > maximumBytes) break
-            result.append(character)
+            result.appendCodePoint(codePoint)
             used += bytes
+            offset += Character.charCount(codePoint)
         }
         return result.toString()
     }
