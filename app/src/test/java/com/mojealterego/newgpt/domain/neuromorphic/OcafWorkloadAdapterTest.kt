@@ -119,4 +119,18 @@ class OcafWorkloadAdapterTest {
         adapter.execute(request().copy(epoch = 13), WorkloadCancellation { false })
         assertEquals(2, calls)
     }
+
+    @Test fun sameIdempotencyKeyWithDifferentTaskPayloadReturnsConflict() = runBlocking {
+        var calls = 0
+        val adapter = OcafWorkloadAdapter(
+            OcafTaskPort { _, _, _, _, _ -> calls++; "result-$calls" }, Ledger()
+        )
+        val token = WorkloadCancellation { false }
+        val first = adapter.execute(request(payload(data = "{\\"revision\\":2}")), token)
+        val conflict = adapter.execute(request(payload(data = "{\\"revision\\":3}")), token) as WorkloadResult.Failure
+        assertTrue(first is WorkloadResult.Success)
+        assertEquals(WorkloadFailure.CONFLICT, conflict.reason)
+        assertFalse(conflict.retryable)
+        assertEquals(1, calls)
+    }
 }
