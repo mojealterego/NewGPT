@@ -126,8 +126,8 @@ class OcafWorkloadAdapterTest {
             OcafTaskPort { _, _, _, _, _ -> calls++; "result-$calls" }, Ledger()
         )
         val token = WorkloadCancellation { false }
-        val first = adapter.execute(request(payload(data = "{\\"revision\\":2}")), token)
-        val conflict = adapter.execute(request(payload(data = "{\\"revision\\":3}")), token) as WorkloadResult.Failure
+        val first = adapter.execute(request(payload(data = JsonObject(mapOf("revision" to JsonPrimitive(2))).toString())), token)
+        val conflict = adapter.execute(request(payload(data = JsonObject(mapOf("revision" to JsonPrimitive(3))).toString())), token) as WorkloadResult.Failure
         assertTrue(first is WorkloadResult.Success)
         assertEquals(WorkloadFailure.CONFLICT, conflict.reason)
         assertFalse(conflict.retryable)
