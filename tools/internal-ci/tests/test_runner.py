@@ -1,0 +1,61 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+import runner
+
+
+class RunnerContractTests(unittest.TestCase):
+    def action(self, command, **extra):
+        return {"id": "test-action", "command": command, "_resolved_cwd": runner.ROOT,
+                "timeout_seconds": 3, **extra}
+
+    def test_command_success_and_failure_are_reported(self):
+        success = runner.execute(self.action(["python3", "-c", "print('ok')"]))
+        failure = runner.execute(self.action(["python3", "-c", "raise SystemExit(7)"]))
+        self.assertEqual(success["status"], "PASS")
+        self.assertEqual(success["output"].strip(), "ok")
+        self.assertEqual(failure["status"], "FAIL")
+        self.assertEqual(failure["exit_code"], 7)
+
+    def test_missing_executable_is_blocked_not_crashed(self):
+        result = runner.execute(self.action(["newgpt-command-that-does-not-exist"]))
+        self.assertEqual(result["status"], "BLOCKED")
+        self.assertEqual(result["classification"], "TOOL_UNAVAILABLE")
+
+    def test_timeout_is_terminal_and_reportable(self):
+        result = runner.execute(self.action(["python3", "-c", "import time; time.sleep(5)"]))
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["classification"], "TIMEOUT")
+        self.assertEqual(result["exit_code"], 124)
+
+    def test_sensitive_environment_values_are_redacted(self):
+        secret = "CI_SECRET_VALUE_93"
+        output = runner.redact("credential=" + secret, {"MY_SECRET": secret})
+        self.assertNotIn(secret, output)
+        self.assertIn("[REDACTED]", output)
+
+    def test_config_rejects_shell_string_and_path_escape(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            config = Path(temp) / "actions.json"
+            config.write_text('{"actions":[{"id":"unsafe","command":"echo unsafe"}]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+            config.write_text('{"actions":[{"id":"escape","command":["python3"],"cwd":"../../"}]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+
+    def test_duplicate_ids_and_invalid_timeout_are_rejected(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            config = Path(temp) / "actions.json"
+            config.write_text('{"actions":[{"id":"same","command":["python3"]},{"id":"same","command":["python3"]}]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+            config.write_text('{"actions":[{"id":"too-long","command":["python3"],"timeout_seconds":99999}]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+
+
+if __name__ == "__main__":
+    unittest.main()
