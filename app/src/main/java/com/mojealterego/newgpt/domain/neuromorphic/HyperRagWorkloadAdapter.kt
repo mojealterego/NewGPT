@@ -1,6 +1,10 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
 import java.security.MessageDigest
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeout
 
 /** Narrow capability boundary: this adapter can index only HyperRAG documents. */
 fun interface HyperRagIndexPort {
@@ -43,24 +47,29 @@ class HyperRagWorkloadAdapter(
             }
             cancellation.throwIfCancelled()
             val fingerprint = fingerprint(request)
-            return ledger.executeOnce(
-                request.scopeId,
-                request.epoch,
-                request.idempotencyKey,
-                fingerprint
-            ) {
-                cancellation.throwIfCancelled()
-                val output = index.index(
+            return withTimeout(request.budgetMs) {
+                ledger.executeOnce(
                     request.scopeId,
                     request.epoch,
-                    request.payloadUtf8,
-                    cancellation
-                )
-                cancellation.throwIfCancelled()
-                val bounded = output.take(WorkloadRequest.MAX_OUTPUT_BYTES)
-                WorkloadResult.Success(bounded, elapsedMs(started))
+                    request.idempotencyKey,
+                    fingerprint
+                ) {
+                    cancellation.throwIfCancelled()
+                    val output = index.index(
+                        request.scopeId,
+                        request.epoch,
+                        request.payloadUtf8,
+                        cancellation
+                    )
+                    cancellation.throwIfCancelled()
+                    WorkloadResult.Success(truncateUtf8(output, WorkloadRequest.MAX_OUTPUT_BYTES), elapsedMs(started))
+                }
             }
+        } catch (timeout: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            return failure(WorkloadFailure.TIMEOUT, "HyperRAG workload timed out.", true, started)
         } catch (cancelled: java.util.concurrent.CancellationException) {
+            currentCoroutineContext().ensureActive()
             return failure(WorkloadFailure.CANCELLED, "Workload cancelled.", false, started)
         } catch (invalid: IllegalArgumentException) {
             return failure(WorkloadFailure.INVALID_INPUT, "Workload request rejected.", false, started)
@@ -81,6 +90,18 @@ class HyperRagWorkloadAdapter(
 
     private fun elapsedMs(started: Long): Long =
         ((System.nanoTime() - started).coerceAtLeast(0L) / 1_000_000L)
+
+    private fun truncateUtf8(value: String, maximumBytes: Int): String {
+        val result = StringBuilder()
+        var used = 0
+        for (character in value) {
+            val bytes = character.toString().toByteArray(Charsets.UTF_8).size
+            if (used + bytes > maximumBytes) break
+            result.append(character)
+            used += bytes
+        }
+        return result.toString()
+    }
 
     private fun fingerprint(request: WorkloadRequest): String {
         val canonical = listOf(
