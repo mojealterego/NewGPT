@@ -96,4 +96,25 @@ class WorkloadDispatcherBridgeTest {
         val result = bridge.execute(request())
         assertEquals(WorkloadFailure.OFFLINE, (result as WorkloadResult.Failure).reason)
     }
+
+    @Test
+    fun invalidRequestIsRejectedBeforeSchedulerPolicyRuns() = runBlocking {
+        VirtualDeadlineDispatcher(1).use { dispatcher ->
+            var policyInvoked = false
+            val bridge = WorkloadDispatcherBridge(
+                dispatcher,
+                WorkloadExecutor { _, _ -> WorkloadResult.Success("must-not-run", 0L) },
+                {
+                    policyInvoked = true
+                    VirtualDeadlineDispatcher.Lane.P_CRITICAL
+                }
+            )
+            val invalid = request().copy(workloadId = "../invalid")
+            val result = bridge.execute(invalid)
+            assertEquals(WorkloadFailure.INVALID_INPUT, (result as WorkloadResult.Failure).reason)
+            assertTrue("scheduler policy must not inspect invalid request", !policyInvoked)
+            assertEquals(0, dispatcher.pendingJobs())
+        }
+    }
+
 }
