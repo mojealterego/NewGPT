@@ -53,6 +53,11 @@ def load_config(path: Path) -> list[dict[str, Any]]:
             raise ValueError(f"{action_id}: command must be a non-empty string array")
         if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 7200:
             raise ValueError(f"{action_id}: timeout_seconds must be 1..7200")
+        gate = action.get("opt_in_flag")
+        if gate not in (None, "deploy-device"):
+            raise ValueError(f"{action_id}: unsupported opt_in_flag")
+        if "requires_success" in action and not isinstance(action["requires_success"], bool):
+            raise ValueError(f"{action_id}: requires_success must be boolean")
         cwd = action.get("cwd", ".")
         if not isinstance(cwd, str):
             raise ValueError(f"{action_id}: cwd must be a string")
@@ -61,6 +66,14 @@ def load_config(path: Path) -> list[dict[str, Any]]:
             raise ValueError(f"{action_id}: cwd escapes repository")
         action["_resolved_cwd"] = resolved
     return actions
+
+
+def skip_reason(action: dict[str, Any], deploy_device: bool, results: list[dict[str, Any]]) -> str | None:
+    if action.get("opt_in_flag") == "deploy-device" and not deploy_device:
+        return "OPT_IN_REQUIRED"
+    if action.get("requires_success") and any(item["status"] != "PASS" for item in results):
+        return "UPSTREAM_ACTION_FAILED"
+    return None
 
 
 def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[str, Any]:
@@ -115,11 +128,10 @@ def main() -> int:
     results = []
     failed = False
     for action in actions:
-        gate = action.get("opt_in_flag")
-        if gate and not getattr(args, gate.replace("-", "_"), False):
-            result = {"id": action["id"], "name": action.get("name", action["id"]), "status": "SKIPPED", "classification": "OPT_IN_REQUIRED", "exit_code": None, "duration_seconds": 0.0, "output": "Not run; pass --deploy-device to opt in."}
-        elif action.get("requires_success") and any(item["status"] != "PASS" for item in results):
-            result = {"id": action["id"], "name": action.get("name", action["id"]), "status": "SKIPPED", "classification": "UPSTREAM_ACTION_FAILED", "exit_code": None, "duration_seconds": 0.0, "output": "Not run because an earlier validation action did not pass."}
+        reason = skip_reason(action, args.deploy_device, results)
+        if reason:
+            explanation = "Not run; pass --deploy-device to opt in." if reason == "OPT_IN_REQUIRED" else "Not run because an earlier validation action did not pass."
+            result = {"id": action["id"], "name": action.get("name", action["id"]), "status": "SKIPPED", "classification": reason, "exit_code": None, "duration_seconds": 0.0, "output": explanation}
         else:
             result = execute(action)
         results.append(result)
