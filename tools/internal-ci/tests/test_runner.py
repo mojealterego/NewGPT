@@ -13,6 +13,14 @@ class RunnerContractTests(unittest.TestCase):
         return {"id": "test-action", "command": command, "_resolved_cwd": runner.ROOT,
                 "timeout_seconds": 3, **extra}
 
+    def test_repository_pipeline_configuration_is_valid_and_fail_closed(self):
+        actions = runner.load_config(runner.ROOT / "tools/internal-ci/actions.json")
+        action_ids = [action["id"] for action in actions]
+        self.assertEqual(action_ids[:3], ["runner-contract-tests", "android-jvm-tests", "debug-build"])
+        deployment = actions[-1]
+        self.assertEqual(deployment["opt_in_flag"], "deploy-device")
+        self.assertTrue(deployment["requires_success"])
+
     def test_device_deployment_requires_opt_in_and_all_checks_pass(self):
         action = {"id": "device", "opt_in_flag": "deploy-device", "requires_success": True}
         passed = [{"status": "PASS"}]
