@@ -21,8 +21,18 @@ class WorkloadDispatcherBridge(
     private val virtualDeadlineUs: (WorkloadRequest) -> Long = { 0L },
     private val dispatchBudgetMs: (WorkloadRequest) -> Double = { it.budgetMs.toDouble() }
 ) {
-    suspend fun execute(request: WorkloadRequest): WorkloadResult =
-        suspendCancellableCoroutine { continuation ->
+    suspend fun execute(request: WorkloadRequest): WorkloadResult {
+        try {
+            request.validate()
+        } catch (invalid: IllegalArgumentException) {
+            return WorkloadResult.Failure(
+                WorkloadFailure.INVALID_INPUT,
+                "Workload request rejected.",
+                false,
+                0L
+            )
+        }
+        return suspendCancellableCoroutine { continuation ->
             val futureRef = AtomicReference<java.util.concurrent.CompletableFuture<VirtualDeadlineDispatcher.Receipt<WorkloadResult>>?>()
             val future = try {
                 dispatcher.submitCancellable(
@@ -84,4 +94,5 @@ class WorkloadDispatcherBridge(
                 continuation.resume(result)
             }
         }
+    }
 }
