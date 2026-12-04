@@ -15,12 +15,14 @@ tasks.register<Exec>("internalCi") {
     group = "verification"
     description = "Run NewGPT's independent local CI pipeline and persist its report."
     workingDir = rootDir
-    commandLine("python3", "tools/internal-ci/runner.py")
+    val python = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "python" else "python3"
+    commandLine(python, "tools/internal-ci/runner.py")
 }
 
 tasks.register<Exec>("internalCiDeploy") {
     group = "verification"
     description = "Run internal CI and explicitly install the passing debug build on a connected device."
     workingDir = rootDir
-    commandLine("python3", "tools/internal-ci/runner.py", "--deploy-device")
+    val python = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "python" else "python3"
+    commandLine(python, "tools/internal-ci/runner.py", "--deploy-device")
 }
