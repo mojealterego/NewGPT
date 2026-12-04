@@ -32,6 +32,8 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
 
 def load_config(path: Path) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("config root must be a JSON object")
     actions = data.get("actions")
     if not isinstance(actions, list) or not actions:
         raise ValueError("config must contain a non-empty actions array")
@@ -84,7 +86,7 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
         if isinstance(raw, bytes):
             raw = raw.decode("utf-8", errors="replace")
         output = redact(str(raw) + "\nAction exceeded its timeout.", base)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         code, status, classification = 126, "FAIL", "EXECUTION_ERROR"
         output = redact(f"Execution error: {type(exc).__name__}", base)
     return {
@@ -133,7 +135,7 @@ def main() -> int:
         "actions": results,
     }
     report_dir = (ROOT / args.report_dir).resolve()
-    if report_dir != ROOT and ROOT not in report_dir.parents:
+    if report_dir == ROOT or ROOT not in report_dir.parents:
         print("CI report directory escapes repository", file=sys.stderr)
         return 2
     try:
