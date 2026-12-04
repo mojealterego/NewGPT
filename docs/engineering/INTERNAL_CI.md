@@ -9,12 +9,16 @@ a deterministic action list executed locally with Python 3's standard library.
 python3 tools/internal-ci/runner.py
 # Or invoke the Gradle entrypoint:
 gradle internalCi
+# Explicit opt-in: rerun CI, then install the debug APK on a connected device/emulator
+gradle internalCiDeploy
+# Or run the runner directly with deployment consent:
+python3 tools/internal-ci/runner.py --deploy-device
 ```
 
 The pipeline executes:
 1. Internal runner contract tests (offline, no third-party Python packages).
 2. Android JVM/domain/contract tests via Gradle.
-3. Debug APK build via Gradle.
+3. Debug APK build via Gradle.\n4. Optional, explicit device deployment using `adb install -r`; skipped by default and only runs after every validation action passes.
 
 A JSON report is atomically written to `.internal-ci/reports/latest.json`.
 Generated reports are ignored by Git. Each action has a bounded timeout, argv-only
