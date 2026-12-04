@@ -17,8 +17,9 @@ or user memory.
 - A request is scoped by scopeId + epoch; a stale epoch must not mutate current state.
 - Payload size is bounded by UTF-8 bytes (256 KiB), not Kotlin character count.
 - Output is bounded to 1 MiB.
-- Budget is a soft execution budget from 1 ms through 120 seconds. It is not a realtime
-  preemption guarantee; adapters must cooperate with cancellation.
+- Budget is a soft execution budget from 1 ms through 120 seconds. The Java dispatcher
+  accepts the same 120-second ceiling so a valid request is not rejected at the bridge.
+  It is not a realtime preemption guarantee; adapters must cooperate with cancellation.
 - Retry attempts are bounded to 1..5 and are supplied explicitly.
 - `WorkloadRetryExecutor` owns the attempt loop: the first delegate call counts as attempt 1,
   only `retryable=true` failures are retried, and exponential backoff is capped and
