@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 import sys
 
@@ -12,6 +13,11 @@ class RunnerContractTests(unittest.TestCase):
     def action(self, command, **extra):
         return {"id": "test-action", "command": command, "_resolved_cwd": runner.ROOT,
                 "timeout_seconds": 3, **extra}
+
+    def test_git_metadata_is_safe_when_git_is_unavailable(self):
+        with patch.object(runner.subprocess, "run", side_effect=FileNotFoundError):
+            metadata = runner.git_metadata()
+        self.assertEqual(metadata, {"revision": None, "branch": None, "working_tree_dirty": None})
 
     def test_repository_pipeline_configuration_is_valid_and_fail_closed(self):
         actions = runner.load_config(runner.ROOT / "tools/internal-ci/actions.json")
