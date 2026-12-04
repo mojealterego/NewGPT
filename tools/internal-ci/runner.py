@@ -79,9 +79,12 @@ def skip_reason(action: dict[str, Any], deploy_device: bool, results: list[dict[
 def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[str, Any]:
     started = time.monotonic()
     base = env if env is not None else os.environ.copy()
+    command = list(action["command"])
+    if command[0] in ("python", "python3"):
+        command[0] = sys.executable
     try:
         proc = subprocess.run(
-            action["command"], cwd=action["_resolved_cwd"], env=base,
+            command, cwd=action["_resolved_cwd"], env=base,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace",
             timeout=action.get("timeout_seconds", 900), check=False, shell=False,
