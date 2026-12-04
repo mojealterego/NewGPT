@@ -1,5 +1,7 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -153,5 +155,35 @@ class IdeAnalysisWorkloadAdapterTest {
         assertTrue(bytes.size <= WorkloadRequest.MAX_OUTPUT_BYTES)
         assertEquals(0, bytes.size % 4)
         assertEquals(bytes.size / 4, result.outputUtf8.codePointCount(0, result.outputUtf8.length))
+    }
+
+    @Test fun concurrentReplayExecutesBackendExactlyOnce() = runBlocking {
+        var calls = 0
+        val adapter = IdeAnalysisWorkloadAdapter(
+            IdeAnalysisPort { _, _, _, _, _ -> calls++; delay(25); "single-result" }, Ledger()
+        )
+        val token = WorkloadCancellation { false }
+        val results = (1..12).map { async { adapter.execute(request(), token) } }.awaitAll()
+        assertTrue(results.all { it is WorkloadResult.Success })
+        assertTrue(results.all { it == results.first() })
+        assertEquals(1, calls)
+    }
+
+    @Test fun transientFailureIsNotCachedAndCanSucceedOnRetry() = runBlocking {
+        var calls = 0
+        val adapter = IdeAnalysisWorkloadAdapter(
+            IdeAnalysisPort { _, _, _, _, _ ->
+                calls++
+                if (calls == 1) throw IllegalStateException("temporary backend failure")
+                "recovered"
+            }, Ledger()
+        )
+        val token = WorkloadCancellation { false }
+        val first = adapter.execute(request(), token) as WorkloadResult.Failure
+        val second = adapter.execute(request(), token) as WorkloadResult.Success
+        assertEquals(WorkloadFailure.TRANSIENT, first.reason)
+        assertTrue(first.retryable)
+        assertEquals("recovered", second.outputUtf8)
+        assertEquals(2, calls)
     }
 }
