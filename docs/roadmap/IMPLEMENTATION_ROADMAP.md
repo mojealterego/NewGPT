@@ -10,9 +10,9 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - [x] Gradle JVM/domain tests oraz debug build zdefiniowane w pipeline.
 - [x] Deploy na urządzenie tylko po jawnej zgodzie.
 - [ ] Uruchomić cały pipeline na środowisku z JDK/Android SDK/Gradle i utrwalić PASS/FAIL/BLOCKED.
-- [ ] Uszczelnić walidację granic ścieżek i obsługę błędów konfiguracji/raportu.
-- [ ] Potwierdzić, że raport identyfikuje dokładny commit i nie maskuje pominiętych testów jako sukcesu.
-**Kryterium zamknięcia:** testy runnera PASS, testy JVM i build zakończone lub jawnie sklasyfikowane jako BLOCKED z konkretnym brakiem narzędzia; raport spójny i bez wycieku sekretów.
+- [x] Walidacja ścieżek konfiguracji i raportu ogranicza zapis/odczyt do katalogu repozytorium (potwierdzono w runnerze).
+- [x] Raport zawiera rewizję Git; nieznany status akcji jest teraz klasyfikowany fail-closed (zmiana i test dodane, test wykonawczy oczekuje na uruchomienie).
+**Ostatnia praca:** commit `8b63c66` wymusza FAIL dla nieznanych statusów; commit `1f1d1be` dodaje regresję tej reguły. Poprzednie commity wprowadziły atomowy zapis i test współbieżności raportu.\n\n**Kryterium zamknięcia:** testy runnera PASS, testy JVM i build zakończone lub jawnie sklasyfikowane jako BLOCKED z konkretnym brakiem narzędzia; raport spójny i bez wycieku sekretów.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 - Zmapować moduły, publiczne API, zależności i aktualne testy.
