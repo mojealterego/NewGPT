@@ -117,6 +117,20 @@ class WorkloadDispatcherBridgeTest {
         }
     }
 
+
+    @Test
+    fun requestAtMaximumContractBudgetIsAdmittedByDispatcher() = runBlocking {
+        VirtualDeadlineDispatcher(1).use { dispatcher ->
+            val bridge = WorkloadDispatcherBridge(
+                dispatcher,
+                WorkloadExecutor { _, _ -> WorkloadResult.Success("budget-boundary", 1L) },
+                { VirtualDeadlineDispatcher.Lane.P_CRITICAL }
+            )
+            val maximumBudgetRequest = request().copy(budgetMs = WorkloadRequest.MAX_BUDGET_MS)
+            assertEquals(WorkloadResult.Success("budget-boundary", 1L), bridge.execute(maximumBudgetRequest))
+        }
+    }
+
     @Test
     fun runtimeFailureInDispatchPolicyIsMappedToSafeTransientResult() = runBlocking {
         VirtualDeadlineDispatcher(1).use { dispatcher ->
