@@ -28,7 +28,7 @@ class RoomWorkloadIdempotencyLedgerTest {
 
     private fun openDatabase(): ChatDatabase =
         Room.databaseBuilder(context, ChatDatabase::class.java, databaseName)
-            .addMigrations(ChatDatabase.MIGRATION_1_2)
+            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3)
             .build()
             .also { database = it }
 
@@ -93,6 +93,29 @@ class RoomWorkloadIdempotencyLedgerTest {
 
         assertTrue(first is WorkloadResult.Failure)
         assertEquals(WorkloadResult.Success("recovered", 2), second)
+    }
+
+    @Test
+    fun terminalFailureMessageSurvivesRestart() = runBlocking {
+        val ledger = RoomWorkloadIdempotencyLedger(openDatabase())
+        val terminal = WorkloadResult.Failure(
+            WorkloadFailure.PERMISSION_DENIED,
+            "Access denied by local policy.",
+            false,
+            17
+        )
+        val first = ledger.executeOnce("scope", 3, "terminal-key", "fp") { terminal }
+        database?.close()
+        database = null
+
+        val replay = RoomWorkloadIdempotencyLedger(openDatabase()).executeOnce(
+            "scope", 3, "terminal-key", "fp"
+        ) {
+            fail("Terminal result must replay")
+            WorkloadResult.Success("unreachable", 0)
+        }
+
+        assertEquals(first, replay)
     }
 
     @Test
