@@ -1,6 +1,7 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -100,7 +101,7 @@ class WorkloadAdapterResilienceTest {
         }, SimulatedOfflineFirstLedger())
         val request = request(WorkloadKind.HYPERRAG_INDEX, hyperPayload, "cancel-resume")
         val cancellation = WorkloadCancellation { cancelled.get() }
-        val pending = kotlinx.coroutines.asyncTestHelper { adapter.execute(request, cancellation) }
+        val pending = async { adapter.execute(request, cancellation) }
         delay(2)
         cancelled.set(true)
         val result = pending.await()
