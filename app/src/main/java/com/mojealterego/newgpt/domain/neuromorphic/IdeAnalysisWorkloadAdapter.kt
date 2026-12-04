@@ -37,7 +37,7 @@ class IdeAnalysisWorkloadAdapter(
             require(workspace == request.scopeId) { "Workspace scope mismatch." }
             validateRelativePath(relativePath)
             require(source.toByteArray(Charsets.UTF_8).size <= WorkloadRequest.MAX_INPUT_BYTES) { "Source exceeds input limit." }
-            val fingerprint = fingerprint(relativePath, source)
+            val fingerprint = fingerprint(relativePath, source, request.mode)
             return withTimeout(request.budgetMs) {
                 ledger.executeOnce(request.scopeId, request.epoch, request.idempotencyKey, fingerprint) {
                     cancellation.throwIfCancelled()
@@ -72,8 +72,8 @@ class IdeAnalysisWorkloadAdapter(
         require(extension in ALLOWED_EXTENSIONS) { "Unsupported source extension." }
     }
 
-    private fun fingerprint(path: String, source: String): String {
-        val bytes = (path + "\u0000" + source).toByteArray(Charsets.UTF_8)
+    private fun fingerprint(path: String, source: String, mode: WorkloadExecutionMode): String {
+        val bytes = (mode.name + "\u0000" + path + "\u0000" + source).toByteArray(Charsets.UTF_8)
         return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 
