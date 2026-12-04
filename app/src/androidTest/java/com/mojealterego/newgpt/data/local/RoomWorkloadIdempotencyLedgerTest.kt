@@ -28,7 +28,7 @@ class RoomWorkloadIdempotencyLedgerTest {
 
     private fun openDatabase(): ChatDatabase =
         Room.databaseBuilder(context, ChatDatabase::class.java, databaseName)
-            .addMigrations(ChatDatabase.MIGRATION_1_2)
+            .addMigrations(ChatDatabase.MIGRATION_1_2, ChatDatabase.MIGRATION_2_3)
             .build()
             .also { database = it }
 
