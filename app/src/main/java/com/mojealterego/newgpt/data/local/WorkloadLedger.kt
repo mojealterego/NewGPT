@@ -1,6 +1,7 @@
 package com.mojealterego.newgpt.data.local
 
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.Index
@@ -27,6 +28,8 @@ data class WorkloadLedgerEntity(
     val fingerprint: String,
     val resultType: String,
     val resultPayload: String,
+    @ColumnInfo(defaultValue = "'Previously completed workload.'")
+    val safeMessage: String = "Previously completed workload.",
     val elapsedMs: Long,
     val updatedAtEpochMs: Long
 )
@@ -102,7 +105,7 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         "success" -> WorkloadResult.Success(resultPayload, elapsedMs)
         "failure" -> WorkloadResult.Failure(
             WorkloadFailure.valueOf(resultPayload),
-            "Previously completed workload.",
+            safeMessage,
             false,
             elapsedMs
         )
