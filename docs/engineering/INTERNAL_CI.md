@@ -21,7 +21,7 @@ The pipeline executes:
 3. Debug APK build via Gradle.
 4. Optional, explicit device deployment using `adb install -r`; skipped by default and only runs after every validation action passes.
 
-A JSON report is atomically written to `.internal-ci/reports/latest.json`.
+A JSON report is atomically written to `.internal-ci/reports/latest.json`; its `summary.result` field is `PASS` only when no action failed or was blocked.
 Generated reports are ignored by Git. Each action has a bounded timeout, argv-only
 execution (no shell), repository-contained working directory, and safe output
 redaction. Missing tools are reported as `BLOCKED/TOOL_UNAVAILABLE`, not silently
