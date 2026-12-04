@@ -39,6 +39,19 @@ class RunnerContractTests(unittest.TestCase):
             self.assertEqual(report["payload"], "complete")
             self.assertEqual(list(report_dir.glob(".latest-*.json.tmp")), [])
 
+    def test_report_replace_failure_preserves_previous_report_and_cleans_temp(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            report_dir = Path(temp)
+            target = report_dir / "latest.json"
+            target.write_text('{"previous": true}\\n', encoding="utf-8")
+
+            with patch.object(runner.os, "replace", side_effect=OSError("simulated filesystem failure")):
+                with self.assertRaises(OSError):
+                    runner.persist_report(report_dir, {"new": True})
+
+            self.assertEqual(target.read_text(encoding="utf-8"), '{"previous": true}\\n')
+            self.assertEqual(list(report_dir.glob(".latest-*.json.tmp")), [])
+
     def test_git_metadata_is_safe_when_git_is_unavailable(self):
         with patch.object(runner.subprocess, "run", side_effect=FileNotFoundError):
             metadata = runner.git_metadata()
