@@ -21,6 +21,11 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(failure["status"], "FAIL")
         self.assertEqual(failure["exit_code"], 7)
 
+    def test_invalid_argv_is_reported_instead_of_crashing_runner(self):
+        result = runner.execute(self.action(["python3", "\\x00"]))
+        self.assertEqual(result["status"], "FAIL")
+        self.assertEqual(result["classification"], "EXECUTION_ERROR")
+
     def test_missing_executable_is_blocked_not_crashed(self):
         result = runner.execute(self.action(["newgpt-command-that-does-not-exist"]))
         self.assertEqual(result["status"], "BLOCKED")
@@ -41,6 +46,9 @@ class RunnerContractTests(unittest.TestCase):
     def test_config_rejects_shell_string_and_path_escape(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             config = Path(temp) / "actions.json"
+            config.write_text("[]", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
             config.write_text('{"actions":[{"id":"unsafe","command":"echo unsafe"}]}', encoding="utf-8")
             with self.assertRaises(ValueError):
                 runner.load_config(config)
