@@ -20,11 +20,17 @@ class RunnerContractTests(unittest.TestCase):
         passed = runner.summarize([{"status": "PASS"}, {"status": "SKIPPED"}])
         self.assertEqual(passed, {
             "result": "PASS", "total": 2, "passed": 1,
-            "failed": 0, "blocked": 0, "skipped": 1,
+            "failed": 0, "blocked": 0, "skipped": 1, "invalid": 0,
         })
         failed = runner.summarize([{"status": "PASS"}, {"status": "BLOCKED"}])
         self.assertEqual(failed["result"], "FAIL")
         self.assertEqual(failed["blocked"], 1)
+
+    def test_unknown_action_status_fails_closed(self):
+        summary = runner.summarize([{"status": "PASS"}, {"status": "SUCCEEDED"}])
+        self.assertEqual(summary["result"], "FAIL")
+        self.assertEqual(summary["failed"], 1)
+        self.assertEqual(summary["invalid"], 1)
 
     def test_atomic_report_persistence_is_safe_for_concurrent_writers(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
