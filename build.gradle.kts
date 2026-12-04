@@ -17,3 +17,10 @@ tasks.register<Exec>("internalCi") {
     workingDir = rootDir
     commandLine("python3", "tools/internal-ci/runner.py")
 }
+
+tasks.register<Exec>("internalCiDeploy") {
+    group = "verification"
+    description = "Run internal CI and explicitly install the passing debug build on a connected device."
+    workingDir = rootDir
+    commandLine("python3", "tools/internal-ci/runner.py", "--deploy-device")
+}
