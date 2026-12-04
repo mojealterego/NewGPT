@@ -1,5 +1,7 @@
 import os
 import tempfile
+import threading
+import json
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -13,6 +15,29 @@ class RunnerContractTests(unittest.TestCase):
     def action(self, command, **extra):
         return {"id": "test-action", "command": command, "_resolved_cwd": runner.ROOT,
                 "timeout_seconds": 3, **extra}
+
+    def test_atomic_report_persistence_is_safe_for_concurrent_writers(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            report_dir = Path(temp)
+            failures = []
+
+            def write_report(index):
+                try:
+                    runner.persist_report(report_dir, {"writer": index, "payload": "complete"})
+                except Exception as exc:
+                    failures.append(exc)
+
+            threads = [threading.Thread(target=write_report, args=(i,)) for i in range(12)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+            self.assertEqual(failures, [])
+            report = json.loads((report_dir / "latest.json").read_text(encoding="utf-8"))
+            self.assertIn(report["writer"], range(12))
+            self.assertEqual(report["payload"], "complete")
+            self.assertEqual(list(report_dir.glob(".latest-*.json.tmp")), [])
 
     def test_git_metadata_is_safe_when_git_is_unavailable(self):
         with patch.object(runner.subprocess, "run", side_effect=FileNotFoundError):
