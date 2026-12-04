@@ -35,7 +35,7 @@ class OcafWorkloadAdapter(
             val payload = json.getValue("payloadUtf8").jsonPrimitive.content
             require(taskType.matches(TASK_TYPE_PATTERN)) { "Invalid task type." }
             require(payload.toByteArray(Charsets.UTF_8).size <= WorkloadRequest.MAX_INPUT_BYTES) { "OCAF payload exceeds input limit." }
-            val fingerprint = fingerprint(taskType, payload)
+            val fingerprint = fingerprint(taskType, payload, request.mode)
             return withTimeout(request.budgetMs) {
                 ledger.executeOnce(request.scopeId, request.epoch, request.idempotencyKey, fingerprint) {
                     cancellation.throwIfCancelled()
@@ -61,8 +61,8 @@ class OcafWorkloadAdapter(
         }
     }
 
-    private fun fingerprint(type: String, payload: String): String =
-        MessageDigest.getInstance("SHA-256").digest((type + "\u0000" + payload).toByteArray(Charsets.UTF_8))
+    private fun fingerprint(type: String, payload: String, mode: WorkloadExecutionMode): String =
+        MessageDigest.getInstance("SHA-256").digest((mode.name + "\u0000" + type + "\u0000" + payload).toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
     private fun truncateUtf8(value: String, maximumBytes: Int): String {
