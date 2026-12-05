@@ -75,6 +75,13 @@ class AgentGraphValidatorTest {
         assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
     }
 
+    @Test fun rejectsHugeWhitespaceFieldsBeforeBlankScanning() {
+        val malformedName = AgentDefinition("agent", " ".repeat(1_000_000), "description", "prompt")
+        val malformedPrompt = AgentDefinition("agent", "Agent", "description", " ".repeat(1_000_000))
+        assertFalse(AgentGraphValidator.validateGraph(listOf(malformedName)).valid)
+        assertFalse(AgentGraphValidator.validateGraph(listOf(malformedPrompt)).valid)
+    }
+
     @Test fun rejectsOversizedRegistryIdentityBeforeMapConstruction() {
         val malformed = AgentDefinition("x".repeat(1_000_000), "Agent", "Description", "prompt")
         assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
