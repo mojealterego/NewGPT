@@ -20,6 +20,17 @@ class ChatHistoryWindowTest {
     }
 
     @Test
+    fun refillsWindowPastOversizedNewestMessages() {
+        val history = (0 until 80).map { index ->
+            message(index, if (index >= 40) "x".repeat(ChatHistoryWindow.MAX_MESSAGE_BYTES + 1) else "small-$index")
+        }
+        val selected = ChatHistoryWindow.select(history)
+        assertEquals(40, selected.size)
+        assertEquals("id-0", selected.first().id)
+        assertEquals("id-39", selected.last().id)
+    }
+
+    @Test
     fun excludesPendingAndEmptyAssistantRows() {
         val history = listOf(
             Message("id-1", "conversation", "user request", true, 1L, false),
