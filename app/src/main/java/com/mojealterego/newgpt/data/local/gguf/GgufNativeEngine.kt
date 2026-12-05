@@ -51,14 +51,22 @@ class GgufNativeEngine @Inject constructor() {
     fun loadModel(path: String, gpuLayers: Int) {
         ensureNativeLoaded()
         if (contextPtr != 0L && loadedPath == path && loadedGpuLayers == gpuLayers) return
-        if (contextPtr != 0L) {
-            stopGenerationNative(contextPtr)
-            freeModelNative(contextPtr)
+        val effectiveGpuLayers = gpuLayers.coerceIn(0, 128)
+        val previousContext = contextPtr
+        if (previousContext != 0L) {
+            // Clear published state before native teardown: if freeing/loading fails,
+            // no caller can reuse a stale pointer as if it were a valid model.
+            contextPtr = 0L
+            loadedPath = null
+            loadedGpuLayers = Int.MIN_VALUE
+            stopGenerationNative(previousContext)
+            freeModelNative(previousContext)
         }
-        contextPtr = loadModelNative(path, gpuLayers.coerceIn(0, 128))
-        check(contextPtr != 0L) { "Nie można załadować modelu GGUF." }
+        val newContext = loadModelNative(path, effectiveGpuLayers)
+        check(newContext != 0L) { "Nie można załadować modelu GGUF." }
+        contextPtr = newContext
         loadedPath = path
-        loadedGpuLayers = gpuLayers
+        loadedGpuLayers = effectiveGpuLayers
     }
 
     @Synchronized
