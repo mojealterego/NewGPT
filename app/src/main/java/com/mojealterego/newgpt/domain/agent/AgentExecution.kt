@@ -24,7 +24,8 @@ data class AgentNodeResult(
     val error: String? = null,
     val attempts: Int = 0,
     val startedAt: Long? = null,
-    val finishedAt: Long? = null
+    val finishedAt: Long? = null,
+    val retryable: Boolean = true
 )
 
 @Serializable
