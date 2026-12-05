@@ -289,3 +289,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Agent validation CPU hardening:** malformed but under-count-limit tool/handoff values could still trigger repeated catalog/hash scans; validation now skips duplicate/catalog work unless every declaration is length/pattern-safe (`5d58de7`).
 
 **Agent graph test contract preservation:** aligned the cycle diagnostic with the existing regression's Polish `cykl` assertion (`cb1fdcd`).
+
+**HF repository/revision segment validation:** hardened path segments against `.`/`..` and non-alphanumeric-leading repository/revision components before URL encoding (`892af58`).
