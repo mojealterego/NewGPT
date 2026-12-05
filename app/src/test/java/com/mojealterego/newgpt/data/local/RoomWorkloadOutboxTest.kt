@@ -89,6 +89,17 @@ class RoomWorkloadOutboxTest {
     }
 
     @Test
+    fun expiredLeaseAtAttemptLimitMovesToDeadLetterWithoutAnotherExecution() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        outbox.enqueue(request(attempts = 1), 1_000)
+        val first = outbox.claimNext(1_000, 1_000)
+        assertNotNull(first)
+        assertNull(outbox.claimNext(2_000, 1_000))
+        assertEquals(0, outbox.queuedCount())
+        assertEquals(1, outbox.deadCount())
+    }
+
+    @Test
     fun replayCompletesSuccessfulWorkAndPersistsRetryUntilDeadLetter() = runBlocking {
         val db = openDatabase()
         val outbox = RoomWorkloadOutbox(db)
