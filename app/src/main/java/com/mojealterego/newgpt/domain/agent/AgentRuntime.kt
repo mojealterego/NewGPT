@@ -103,7 +103,7 @@ class AgentRuntime @Inject constructor(
             checkpoints.save(
                 ExecutionCheckpoint(
                     plan.id,
-                    "agent:" + node.agentId,
+                    "agent:" + node.agentId.take(58),
                     "accepted=" + verification.accepted + ";score=" + verification.score
                 )
             )
