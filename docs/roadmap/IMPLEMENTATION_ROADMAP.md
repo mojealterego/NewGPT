@@ -108,7 +108,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 3 — Runtime/agent orchestration
 
-**Agent pipeline retry identity:** `runPipeline` now accepts caller-owned bounded `operationId`, propagates it to `AgentExecutionPlan.id` and node checkpoint/memory/chat operation keys; omitted ID retains UUID one-shot behavior. Planner validates stable ID grammar and tests exact identity/invalid input (`fc0a296`, `b09184f`, `ea53bc5`, `fd66fa0`, `bba187a`).
+**Agent pipeline retry identity:** `runPipeline` now accepts caller-owned bounded `operationId`, propagates it to `AgentExecutionPlan.id` and node checkpoint/memory/chat operation keys; omitted ID retains UUID one-shot behavior. Planner validates stable ID grammar and tests exact identity/invalid input (`fc0a296`, `b09184f`, `ea53bc5`, `fd66fa0`, `bba187a`, `bb857da`, `7f5db2d`, `4c378bb`); node keys are SHA-256 bounded to 64 chars, keeping downstream memory idempotency suffixes within 256-char contract.
 
 **Agent input byte compatibility:** DAG node cap aligned to chat contract at 128 KiB UTF-8; AgentRuntime truncates constructed instruction to 32k chars (≤128KiB worst-case UTF-8) rather than producing a character-count-valid but byte-invalid prompt. Multibyte regression updated (`d0b5c73`, `2c4dbcf`, `f69d3b0`).
 
