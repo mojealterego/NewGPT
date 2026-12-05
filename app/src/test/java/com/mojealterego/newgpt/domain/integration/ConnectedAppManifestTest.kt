@@ -106,6 +106,15 @@ class ConnectedAppManifestTest {
     }
 
     @Test
+    fun legacyConnectedAppSearchIsBoundedAndCatalogOnly() {
+        assertTrue(
+            ConnectedAppRegistry.search("q".repeat(ConnectedAppRegistry.MAX_QUERY_CHARS + 1)).isEmpty()
+        )
+        assertTrue(ConnectedAppRegistry.search("github").isNotEmpty())
+        assertFalse(ConnectedAppRegistry.hasDeclaredActionContract("not-installed"))
+    }
+
+    @Test
     fun rejectsUnsupportedProtocol() {
         val manifest = ConnectedAppManifest(
             id = "bad-protocol",
