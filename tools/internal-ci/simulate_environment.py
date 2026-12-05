@@ -109,7 +109,7 @@ def simulate_secret_redaction() -> dict:
     require(boundary_secret[20:] not in boundary["output"],
             "environment secret leaked across log-tail boundary")
 
-    bearer = "b" * 140 + ".signature"
+    bearer = "b" * 70 + "_" + "c" * 70 + ".signature"
     bearer_code = (
         "import sys; sys.stdout.write('P'*"
         + str(runner.MAX_LOG_CHARS - 10)
