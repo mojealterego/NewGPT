@@ -34,6 +34,9 @@ class AgentRuntime @Inject constructor(
     ): AgentRunResult {
         val agent = agents.get(agentId) ?: error("Nie znaleziono agenta: " + agentId)
         check(agent.enabled) { "Agent jest wyłączony: " + agent.name }
+        require(operationId == null || operationId.matches(PIPELINE_OPERATION_ID_PATTERN)) {
+            "Agent operation ID is invalid."
+        }
         ChatRequestValidator.validate(conversationId, prompt, agent.systemPrompt)
 
         val cycle = cognition.decisionCycle(prompt)
