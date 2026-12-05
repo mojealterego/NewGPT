@@ -3,10 +3,8 @@ package com.mojealterego.newgpt.domain.neuromorphic
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import javax.inject.Inject
-
 /** Deterministic bounded replay policy; scheduling cadence belongs to the platform worker. */
-class WorkloadOutboxReplayer @Inject constructor(
+class WorkloadOutboxReplayer(
     private val outbox: WorkloadOutbox,
     private val executor: WorkloadExecutor
 ) {
