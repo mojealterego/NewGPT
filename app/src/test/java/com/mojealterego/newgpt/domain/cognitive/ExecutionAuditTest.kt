@@ -42,9 +42,9 @@ class ExecutionAuditTest {
                 decision = "OK"
             ))
         }
-        val events = audit.recent(ExecutionAudit.MAX_EVENTS)
-        assertEquals(ExecutionAudit.MAX_EVENTS, events.size)
-        assertEquals("event-1", events.first().executionId)
+        val events = audit.recent(10_000)
+        assertEquals(500, events.size) // public snapshot intentionally has a smaller read cap
+        assertEquals("event-1501", events.first().executionId)
         assertEquals("event-2000", events.last().executionId)
     }
 }
