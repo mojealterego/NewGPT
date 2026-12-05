@@ -4,7 +4,7 @@
 Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem następnego. Wszystkie zmiany wyłącznie na `main`. Zakaz tworzenia gałęzi i usuwania istniejących plików. Statusy oznaczają dowody w repozytorium, nie deklaracje.
 
 ## Punkt 1 — Powtarzalna, bezpieczna walidacja repozytorium
-**Status: w toku.** Repo zawiera lokalny runner CI (Python stdlib), konfigurację pipeline, regresje i atomowy raport JSON. GitHub Actions nie jest używany jako jedyna bramka, ponieważ dotychczasowe uruchomienia kończyły się przed udostępnieniem kroków/logów.
+**Status: w toku.** Repo zawiera lokalny runner CI (Python stdlib), konfigurację pipeline, regresje i atomowy raport JSON. GitHub Actions nie jest używany jako jedyna bramka: run #616 (commit `cb81ea4`) zakończył się failure po 4 s, job ma `runner_id=0`, `runner_name` pusty i `steps=[]`. To wskazuje na brak przydzielonego runnera, nie na rezultat testów; diagnostyka testów na tym jobie nie wystartowała.
 
 - [x] Runner niezależny od GitHub Actions.
 - [x] Kontrakt stanów PASS/FAIL/BLOCKED/SKIPPED oraz fail-closed dla statusów nieznanych i pustego pipeline.
