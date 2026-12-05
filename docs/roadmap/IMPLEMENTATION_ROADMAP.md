@@ -20,6 +20,9 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Ostatnie zmiany:** testy credential/timeout: `bff8161`; redakcja krótkich env secrets: `72db8d3`; test access credentials: `0d32883`; inline access-key: `58b30ae`; obsługa wartości JSON/Bearer i poprawne escapowanie regexów: `c5c79d7`; korekta składni quoting regexów: `8d4e292`; regresja JSON/Bearer: `b8d2a36`; zachowanie poprawnej struktury JSON w redagowanych logach i asercje parsowania: `af38dca`, `c34d0be`; test niezerowego exit code przy awarii zapisu raportu: `7b3dd9c`; preflight kompilacji runnera bez zapisu bytecode: `524058b`, kolejność pipeline potwierdzona testem: `33b9e12`; walidacja ścieżki raportu przed side-effectami i test regresji: `bde497d`, `44b9d72`; instrukcja uruchamiania i wymagania środowiska: `b05ca33`. Zmiany zapisano na `main` i potwierdzono odczytem; wykonanie pełnego suite pozostaje niepotwierdzone.
 
+
+**Bezpieczeństwo logów (kolejna regresja):** po inspekcji wzorca wykryto przypadek, w którym redakcja credentiali mogła uszkodzić końcowy delimiter JSON lub ponownie przetworzyć token Bearer. Zmieniono redakcję na pojedynczy wzorzec z zachowaniem cudzysłowów i schematu Bearer; rozszerzono nazwy pól o prefiksy (`client_secret`, `refresh_token`, `id_token`). Przykładowe przypadki odtworzono lokalnie i potwierdzono poprawne parsowanie JSON oraz usunięcie wartości. Pełny test repo nadal wymaga uruchomienia w środowisku repozytorium.
+
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
