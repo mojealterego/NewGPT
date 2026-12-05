@@ -201,6 +201,11 @@ def main() -> int:
         print(f"CI configuration error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
+    report_dir = (ROOT / args.report_dir).resolve()
+    if report_dir == ROOT or ROOT not in report_dir.parents:
+        print("CI report directory escapes repository", file=sys.stderr)
+        return 2
+
     pipeline_started_at = dt.datetime.now(dt.timezone.utc).isoformat()
     results = []
     failed = False
@@ -225,10 +230,6 @@ def main() -> int:
         "summary": summarize(results),
         "actions": results,
     }
-    report_dir = (ROOT / args.report_dir).resolve()
-    if report_dir == ROOT or ROOT not in report_dir.parents:
-        print("CI report directory escapes repository", file=sys.stderr)
-        return 2
     failed = report["summary"]["result"] != "PASS"
     try:
         target = persist_report(report_dir, report)
