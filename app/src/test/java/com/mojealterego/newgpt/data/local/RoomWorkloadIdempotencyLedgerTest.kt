@@ -225,6 +225,21 @@ class RoomWorkloadIdempotencyLedgerTest {
     }
 
     @Test
+    fun redactsCredentialValuesBeforePersistingFailureMessages() = runBlocking {
+        val db = openDatabase()
+        val message = "client_secret=\"quoted value with spaces\" Bearer live-token-value"
+        val first = RoomWorkloadIdempotencyLedger(db).executeOnce(
+            "redaction-scope", 1, "redaction-key", "fp"
+        ) {
+            WorkloadResult.Failure(WorkloadFailure.PERMISSION_DENIED, message, false, 1)
+        } as WorkloadResult.Failure
+
+        assertFalse(first.safeMessage.contains("quoted value with spaces"))
+        assertFalse(first.safeMessage.contains("live-token-value"))
+        assertTrue(first.safeMessage.contains("[REDACTED]"))
+    }
+
+    @Test
     fun concurrentDuplicateCallsExecuteOperationOnce() = runBlocking {
         val ledger = RoomWorkloadIdempotencyLedger(openDatabase())
         val calls = AtomicInteger()
