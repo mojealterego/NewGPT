@@ -127,13 +127,11 @@ class RoomWorkloadOutboxTest {
     fun leasesPreventConcurrentClaimsAndExpiredLeaseCanBeRecovered() = runBlocking {
         val outbox = RoomWorkloadOutbox(openDatabase())
         outbox.enqueue(request(), 10_000)
-        val first = outbox.claimNext(10_000, 1_000)
-        assertNotNull(first)
+        val first = requireNotNull(outbox.claimNext(10_000, 1_000))
         assertNull(outbox.claimNext(10_500, 1_000))
 
-        val recovered = outbox.claimNext(first!!.leaseUntilEpochMs, 1_000)
-        assertNotNull(recovered)
-        assertTrue(recovered!!.attempt > first.attempt)
+        val recovered = requireNotNull(outbox.claimNext(first.leaseUntilEpochMs, 1_000))
+        assertTrue(recovered.attempt > first.attempt)
         assertFalse(outbox.complete(first))
         assertTrue(outbox.complete(recovered))
         assertEquals(0, outbox.queuedCount())
@@ -143,9 +141,8 @@ class RoomWorkloadOutboxTest {
     fun expiredLeaseAtAttemptLimitMovesToDeadLetterWithoutAnotherExecution() = runBlocking {
         val outbox = RoomWorkloadOutbox(openDatabase())
         outbox.enqueue(request(attempts = 1), 1_000)
-        val first = outbox.claimNext(1_000, 1_000)
-        assertNotNull(first)
-        assertNull(outbox.claimNext(first!!.leaseUntilEpochMs - 1, 1_000))
+        val first = requireNotNull(outbox.claimNext(1_000, 1_000))
+        assertNull(outbox.claimNext(first.leaseUntilEpochMs - 1, 1_000))
         assertNull(outbox.claimNext(first.leaseUntilEpochMs, 1_000))
         assertEquals(0, outbox.queuedCount())
         assertEquals(1, outbox.deadCount())
