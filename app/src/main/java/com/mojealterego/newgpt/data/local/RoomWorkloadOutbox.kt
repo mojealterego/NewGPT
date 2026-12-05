@@ -158,7 +158,7 @@ class RoomWorkloadOutbox @Inject constructor(
                 }
                 val payloadBytes = com.mojealterego.newgpt.domain.util.Utf8ByteLength
                     .countUpTo(request.payloadUtf8, WorkloadRequest.MAX_INPUT_BYTES.toLong())
-                    ?: return@withTransaction WorkloadEnqueueResult.KEY_CONFLICT
+                    ?: throw IllegalArgumentException("Validated workload payload exceeded its byte limit.")
                 if (dao.queuedCount() >= MAX_QUEUED_ITEMS) {
                     return@withTransaction WorkloadEnqueueResult.CAPACITY_REACHED
                 }
