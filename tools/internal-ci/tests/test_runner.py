@@ -557,7 +557,7 @@ class RunnerContractTests(unittest.TestCase):
         self.assertLessEqual(len(result["output"]), runner.MAX_LOG_CHARS)
 
     def test_bearer_prefix_survives_log_tail_boundary(self):
-        token = "b" * 140 + ".signature"
+        token = "b" * 70 + "_" + "c" * 70 + ".signature"
         code = (
             "import sys; sys.stdout.write('P'*"
             + str(runner.MAX_LOG_CHARS - 10)
