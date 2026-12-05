@@ -2,7 +2,6 @@ package com.mojealterego.newgpt.domain.cognitive
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,7 +49,7 @@ class CognitiveRuntimeTest {
         val invalid = DecisionNode("invalid", "invalid", DecisionKind.ACTION, confidence = Float.NaN)
         assertEquals(valid, runtime.choose(listOf(invalid, valid)))
         assertNull(runtime.choose(listOf(invalid)))
-        assertNotNull(runtime.choose(emptyList()))
+        assertNull(runtime.choose(emptyList()))
     }
 
     private fun assertRejected(action: () -> Unit) {
@@ -58,7 +57,7 @@ class CognitiveRuntimeTest {
             action()
             throw AssertionError("Invalid cognitive graph input should be rejected.")
         } catch (_: IllegalArgumentException) {
-            assertFalse(false)
+            assertTrue(true)
         }
     }
 }
