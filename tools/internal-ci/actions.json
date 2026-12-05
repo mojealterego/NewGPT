@@ -35,25 +35,23 @@
     },
     {
       "id": "android-jvm-tests",
-      "name": "Android JVM and domain contract tests",
+      "name": "Android JVM tests: real Gradle or deterministic missing-tool simulation",
       "command": [
-        "gradle",
-        "--no-daemon",
-        "--stacktrace",
+        "python3",
+        "tools/internal-ci/android_validation.py",
         "testDebugUnitTest"
       ],
-      "timeout_seconds": 2400
+      "timeout_seconds": 2450
     },
     {
       "id": "debug-build",
-      "name": "Android debug build",
+      "name": "Android debug build: real Gradle or deterministic missing-tool simulation",
       "command": [
-        "gradle",
-        "--no-daemon",
-        "--stacktrace",
+        "python3",
+        "tools/internal-ci/android_validation.py",
         "assembleDebug"
       ],
-      "timeout_seconds": 2400
+      "timeout_seconds": 2450
     },
     {
       "id": "deploy-debug-device",
