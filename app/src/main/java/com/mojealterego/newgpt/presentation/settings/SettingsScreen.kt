@@ -38,7 +38,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     var hfToken by remember { mutableStateOf("") }
     var ragStatus by remember { mutableStateOf("") }
     var hfStatus by remember { mutableStateOf("") }
-    var ggufStatus by remember { mutableStateOf("") } }
+    var ggufStatus by remember { mutableStateOf("") }
 
     val ggufPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importGguf(uri) { ggufStatus = it }
