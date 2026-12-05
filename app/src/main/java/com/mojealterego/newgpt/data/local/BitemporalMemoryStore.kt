@@ -240,10 +240,10 @@ class BitemporalMemoryStore @Inject constructor(
     }
 
     private fun extractConcepts(text: String): List<String> =
-        text.take(MAX_QUERY_CHARS).lowercase(Locale.ROOT)
+        Utf8ByteLength.truncateToCodePoints(text, MAX_QUERY_CHARS).lowercase(Locale.ROOT)
             .split(Regex("""[^\p{L}\p{Nd}]+"""))
             .filter { it.length >= 4 }
-            .map { it.take(MAX_CONCEPT_CHARS) }
+            .map { Utf8ByteLength.truncateToCodePoints(it, MAX_CONCEPT_CHARS) }
             .distinct()
             .take(48)
 
