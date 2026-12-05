@@ -6,7 +6,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import sys
 import time
 import zipfile
@@ -79,37 +78,21 @@ def main() -> int:
         return 2
 
     started_ns = time.time_ns()
-    try:
-        build = subprocess.run(
-            [gradle, *GRADLE_TASK],
-            cwd=runner.ROOT,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=TIMEOUT_SECONDS,
-            check=False,
-            shell=False,
-            env=sdk_environment(sdk),
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    build = runner.execute({
+        "id": "deploy-real-assemble-debug",
+        "name": "Fresh real Gradle assembleDebug before device install",
+        "command": [gradle, *GRADLE_TASK],
+        "_resolved_cwd": runner.ROOT,
+        "timeout_seconds": TIMEOUT_SECONDS,
+    }, env=sdk_environment(sdk))
+    if build["status"] != "PASS":
         print(json.dumps({
             "deployment": "FAIL",
             "stage": "real_gradle_build",
-            "error": type(exc).__name__,
-            "apk_installed": False,
-        }))
-        return 1
-
-    build_output = runner.redact(build.stdout or "")
-    if build.returncode != 0:
-        print(json.dumps({
-            "deployment": "FAIL",
-            "stage": "real_gradle_build",
-            "exit_code": build.returncode,
-            "output": build_output,
+            "status": build["status"],
+            "classification": build["classification"],
+            "exit_code": build["exit_code"],
+            "output": build["output"],
             "apk_installed": False,
         }, ensure_ascii=False))
         return 1
@@ -123,38 +106,24 @@ def main() -> int:
         }))
         return 1
 
-    try:
-        install = subprocess.run(
-            [adb, "install", "-r", str(APK)],
-            cwd=runner.ROOT,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=180,
-            check=False,
-            shell=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        print(json.dumps({
-            "deployment": "FAIL",
-            "stage": "adb_install",
-            "error": type(exc).__name__,
-            "apk_installed": False,
-        }))
-        return 1
-
+    install = runner.execute({
+        "id": "deploy-adb-install-debug",
+        "name": "Install freshly built debug APK on explicitly opted-in device",
+        "command": [adb, "install", "-r", str(APK)],
+        "_resolved_cwd": runner.ROOT,
+        "timeout_seconds": 180,
+    })
     print(json.dumps({
-        "deployment": "PASS" if install.returncode == 0 else "FAIL",
+        "deployment": "PASS" if install["status"] == "PASS" else "FAIL",
         "stage": "adb_install",
-        "exit_code": install.returncode,
-        "output": runner.redact(install.stdout or ""),
-        "apk_installed": install.returncode == 0,
+        "status": install["status"],
+        "classification": install["classification"],
+        "exit_code": install["exit_code"],
+        "output": install["output"],
+        "apk_installed": install["status"] == "PASS",
         "apk": str(APK.relative_to(runner.ROOT)),
     }, ensure_ascii=False))
-    return 0 if install.returncode == 0 else 1
+    return 0 if install["status"] == "PASS" else 1
 
 
 if __name__ == "__main__":
