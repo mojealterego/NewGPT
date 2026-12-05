@@ -13,6 +13,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -150,6 +151,51 @@ def simulate_atomic_concurrent_report_writers(report_dir: Path) -> dict:
     return {"simulation": "atomic-concurrent-report-writers", "result": "PASS", "writers": 8}
 
 
+def simulate_unavailable_android_toolchain() -> dict:
+    """Verify deterministic Gradle task execution through a fake tool adapter.
+
+    This proves runner argv/timeout/report behavior when Gradle/SDK are absent;
+    it explicitly does not claim that Kotlin or Android sources were compiled.
+    """
+    actual_gradle = shutil.which("gradle")
+    sdk_root = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+    with tempfile.TemporaryDirectory(prefix=".newgpt-gradle-adapter-", dir=ROOT) as temp:
+        sandbox = Path(temp)
+        fake_gradle = sandbox / "gradle"
+        argv_log = sandbox / "gradle-argv.json"
+        fake_gradle.write_text(
+            "#!" + sys.executable + "\n"
+            "import json, os, sys\n"
+            "with open(os.environ['SIM_GRADLE_ARGV_LOG'], 'w', encoding='utf-8') as f: "
+            "json.dump(sys.argv[1:], f)\n"
+            "print('SIMULATED_GRADLE_TASK_OK')\n",
+            encoding="utf-8",
+        )
+        fake_gradle.chmod(0o700)
+        for task in ("testDebugUnitTest", "assembleDebug"):
+            action = {
+                "id": "sim-gradle-" + task,
+                "command": [str(fake_gradle), "--no-daemon", "--offline", task],
+                "_resolved_cwd": ROOT,
+                "timeout_seconds": 5,
+            }
+            env = dict(os.environ)
+            env["SIM_GRADLE_ARGV_LOG"] = str(argv_log)
+            result = runner.execute(action, env=env)
+            require(result["status"] == "PASS", f"fake Gradle adapter failed for {task}")
+            require("SIMULATED_GRADLE_TASK_OK" in result["output"], "simulation marker missing")
+            recorded = json.loads(argv_log.read_text(encoding="utf-8"))
+            require(recorded == ["--no-daemon", "--offline", task], "runner argv was altered")
+    return {
+        "simulation": "unavailable-gradle-android-sdk-adapter",
+        "result": "PASS",
+        "actual_gradle_available": actual_gradle is not None,
+        "android_sdk_configured": bool(sdk_root),
+        "actual_android_compile_performed": False,
+        "tasks_contract_checked": ["testDebugUnitTest", "assembleDebug"],
+    }
+
+
 def simulate_fail_closed() -> dict:
     cases = {
         "empty": [],
@@ -178,6 +224,7 @@ def main() -> int:
             simulate_secret_redaction(),
             simulate_pipeline_exit_and_report(),
             simulate_atomic_concurrent_report_writers(reports),
+            simulate_unavailable_android_toolchain(),
             simulate_fail_closed(),
         ]
     elapsed = round(time.monotonic() - started, 3)
