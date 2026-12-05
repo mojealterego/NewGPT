@@ -21,6 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Run internal CI runner contract tests
+        run: python3 -m unittest discover -s tools/internal-ci/tests -v
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
