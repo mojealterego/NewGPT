@@ -150,6 +150,21 @@ class AgentDagSchedulerTest {
         }
         assertTrue(recovered.success)
         assertEquals(3, recovered.results.single().attempts)
+
+        var permanentAttempts = 0
+        val permanent = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "permanent", agentId = "a", input = "", maxRetries = 4)
+        ))) { node, _ ->
+            permanentAttempts++
+            AgentNodeResult(
+                node.id, node.agentId, AgentNodeStatus.FAILED,
+                error = "secret must not be copied", retryable = false
+            )
+        }
+        assertFalse(permanent.success)
+        assertEquals(1, permanentAttempts)
+        assertFalse(permanent.results.single().error.orEmpty().contains("secret"))
+
         val notTerminal = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
             AgentExecutionNode(id = "still-running", agentId = "a", input = "")
         ))) { node, _ -> AgentNodeResult(node.id, node.agentId, AgentNodeStatus.RUNNING) }
