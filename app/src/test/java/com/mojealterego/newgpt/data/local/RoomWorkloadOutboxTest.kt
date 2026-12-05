@@ -66,7 +66,7 @@ class RoomWorkloadOutboxTest {
         val outbox = RoomWorkloadOutbox(db)
         assertEquals(WorkloadEnqueueResult.ENQUEUED, outbox.enqueue(request(), 1_000))
         assertEquals(7L, db.workloadOutboxDao().find("offline-scope", 1, "outbox-key")?.payloadBytes)
-        assertEquals(WorkloadEnqueueResult.ALREADY_EXISTS, outbox.enqueue(request(), 1_001))
+        assertEquals(WorkloadEnqueueResult.ALREADY_QUEUED, outbox.enqueue(request(), 1_001))
         assertEquals(
             WorkloadEnqueueResult.KEY_CONFLICT,
             outbox.enqueue(request(payload = "changed"), 1_002)
@@ -83,7 +83,7 @@ class RoomWorkloadOutboxTest {
         database = null
 
         val reopened = RoomWorkloadOutbox(openDatabase())
-        assertEquals(WorkloadEnqueueResult.ALREADY_EXISTS, reopened.enqueue(request(), 4_001))
+        assertEquals(WorkloadEnqueueResult.ALREADY_QUEUED, reopened.enqueue(request(), 4_001))
         val lease = reopened.claimNext(4_001, 5_000)
         assertNotNull(lease)
         assertEquals("payload", lease!!.request.payloadUtf8)
