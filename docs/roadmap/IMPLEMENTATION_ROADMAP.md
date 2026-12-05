@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**History refill semantics:** oversized recent rows są pomijane, a selector skanuje dalszą część pobranego bounded batch, aż zbierze 40 kwalifikujących się messages lub wyczerpie batch; regression test 40 oversized + 40 valid (`f81a5ca`, `5054691`).
+
 **Supervisor metadata cap:** rejection reasons are clipped to `AgentNodeResult.MAX_ERROR_CHARS` before construction, so malicious/large verification output cannot trigger a second constructor failure/retry (`3c1c172`).
 
 **Historia timestamp collision:** recent SQL sort doprecyzowano o `rowid DESC`, aby dwie wiadomości o tym samym millisecond timestamp nie były zwracane w losowej kolejności; test wstawia kolidujące timestampy i sprawdza insertion order (`b6f9979`, `9f66f1a`).
