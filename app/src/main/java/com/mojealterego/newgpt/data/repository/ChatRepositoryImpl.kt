@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 
@@ -37,6 +39,12 @@ class ChatRepositoryImpl @Inject constructor(
     private val web: WebAccessService,
     private val preferences: AppPreferencesStore
 ) : ChatRepository {
+    // Bounded lock stripes prevent concurrent sends from reading the same stale
+    // history snapshot or interleaving assistant token updates for one conversation.
+    private val conversationLocks = Array(32) { Mutex() }
+
+    private fun lockFor(conversationId: String): Mutex =
+        conversationLocks[Math.floorMod(conversationId.hashCode(), conversationLocks.size)]
 
     override fun observeMessages(conversationId: String): Flow<List<Message>> =
         dao.observe(conversationId).map { list ->
@@ -44,14 +52,18 @@ class ChatRepositoryImpl @Inject constructor(
         }
 
     override suspend fun sendMessage(conversationId: String, prompt: String, config: ProviderConfig): String =
-        sendInternal(conversationId, prompt, config, null)
+        lockFor(conversationId).withLock {
+            sendInternal(conversationId, prompt, config, null)
+        }
 
     override suspend fun sendAgentMessage(
         conversationId: String,
         prompt: String,
         config: ProviderConfig,
         systemPrompt: String
-    ): String = sendInternal(conversationId, prompt, config, systemPrompt)
+    ): String = lockFor(conversationId).withLock {
+        sendInternal(conversationId, prompt, config, systemPrompt)
+    }
 
     private suspend fun sendInternal(
         conversationId: String,
