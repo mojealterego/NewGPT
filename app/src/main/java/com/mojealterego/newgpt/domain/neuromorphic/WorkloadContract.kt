@@ -21,9 +21,16 @@ data class WorkloadRequest(
     val maxAttempts: Int = 1
 ) {
     fun validate() {
-        require(workloadId.matches(ID_PATTERN)) { "Invalid workloadId." }
-        require(idempotencyKey.matches(IDEMPOTENCY_PATTERN)) { "Invalid idempotencyKey." }
-        require(scopeId.matches(SCOPE_PATTERN)) { "Invalid scopeId." }
+        require(workloadId.length <= MAX_IDENTIFIER_CHARS && workloadId.matches(ID_PATTERN)) {
+            "Invalid workloadId."
+        }
+        require(idempotencyKey.length <= MAX_IDENTIFIER_CHARS &&
+            idempotencyKey.matches(IDEMPOTENCY_PATTERN)) {
+            "Invalid idempotencyKey."
+        }
+        require(scopeId.length <= MAX_IDENTIFIER_CHARS && scopeId.matches(SCOPE_PATTERN)) {
+            "Invalid scopeId."
+        }
         require(epoch >= 0L) { "epoch must be non-negative." }
         require(payloadUtf8.isNotEmpty() && Utf8ByteLength.countUpTo(payloadUtf8, MAX_INPUT_BYTES.toLong()) != null) {
             "Payload must contain 1..$MAX_INPUT_BYTES UTF-8 bytes."
@@ -33,6 +40,7 @@ data class WorkloadRequest(
     }
 
     companion object {
+        const val MAX_IDENTIFIER_CHARS = 128
         const val MAX_INPUT_BYTES = 262_144
         const val MAX_OUTPUT_BYTES = 1_048_576
         const val MAX_BUDGET_MS = 120_000L
