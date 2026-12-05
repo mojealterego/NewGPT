@@ -23,6 +23,13 @@ class Utf8ByteLengthTest {
     }
 
     @Test
+    fun truncatesByCodePointWithoutSplittingSupplementaryCharacters() {
+        assertEquals("a😀", Utf8ByteLength.truncateToCodePoints("a😀b", 2))
+        assertEquals("a", Utf8ByteLength.truncateToCodePoints("a\uD800b", 3))
+        assertEquals("", Utf8ByteLength.truncateToCodePoints("abc", 0))
+    }
+
+    @Test
     fun rejectsUnpairedSurrogateInsteadOfMiscalculatingEncoding() {
         assertNull(Utf8ByteLength.countUpTo("\uD800", 3))
         assertNull(Utf8ByteLength.countUpTo("\uDC00", 4))
