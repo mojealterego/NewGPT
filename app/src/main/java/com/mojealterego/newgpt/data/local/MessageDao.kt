@@ -26,11 +26,8 @@ interface MessageDao {
     @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY timestamp ASC, rowid ASC")
     fun observe(conversationId: String): Flow<List<MessageEntity>>
 
-    @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY timestamp DESC, rowid DESC LIMIT :limit")
-    suspend fun recentRaw(conversationId: String, limit: Int): List<MessageEntity>
-
-    suspend fun recent(conversationId: String, limit: Int): List<MessageEntity> =
-        recentRaw(conversationId, limit.coerceIn(1, MAX_RECENT_QUERY))
+    @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY timestamp DESC, rowid DESC LIMIT CASE WHEN :limit < 1 THEN 1 WHEN :limit > 40 THEN 40 ELSE :limit END")
+    suspend fun recent(conversationId: String, limit: Int): List<MessageEntity>
 
     @Query("SELECT * FROM messages WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): MessageEntity?
