@@ -207,5 +207,12 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(output.count("[REDACTED]"), 3)
 
 
+    def test_outside_report_path_is_rejected_before_actions_execute(self):
+        with patch.object(runner, "execute") as execute, \
+             patch.object(sys, "argv", ["runner.py", "--report-dir", "../../outside"]):
+            self.assertEqual(runner.main(), 2)
+        execute.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
