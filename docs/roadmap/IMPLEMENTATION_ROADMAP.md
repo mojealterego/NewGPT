@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**History hygiene:** selector pomija stale `isPending` rows i puste assistant messages, które po crashu mogły trafić do kolejnego provider request (`e10686f`, `7e1928c`).
+
 **Provider history window:** `sendInternal` wcześniej pobierał cały transcript przez `observe().first()`, bez token/memory cap. Dodano Room `recent(conversationId,40)` z indeksem `(conversationId,timestamp)`, migration 3→4 i selector chronologiczny z limitem 128 KiB UTF-8/32 KiB per message; pełna historia nadal zostaje w DB/UI, tylko inference context jest bounded. Room test sprawdza newest 40 i conversation isolation (`c1c2317`, `f7df94d`, `55144be`, `27643db`, `d2402ca`, `1e30d5a`, `2812206`, `54fa185`, `4cbf0c2`).
 
 **Streaming output budget:** provider token stream jest ograniczony do 256 KiB UTF-8 bez alokowania pełnego byte-array na każdy token; pending assistant row aktualizowany co ≥4 KiB zamiast per token, final commit zachowany. Chroni przed nieograniczonym response i O(n²) write amplification (`54a518f`, `dd81aae`, `aa17285`).
