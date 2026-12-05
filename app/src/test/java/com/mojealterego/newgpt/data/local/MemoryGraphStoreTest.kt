@@ -41,6 +41,7 @@ class MemoryGraphStoreTest {
         val graph = store.graph()
         val records = store.retrieve("lamp", limit = 12)
         assertEquals(10, store.retrieve("memory record", limit = 12).size)
+        assertEquals(10, graph.nodes.count { it.id.startsWith("memory:") })
         assertTrue(graph.nodes.isNotEmpty())
         val ids = graph.nodes.map { it.id }.toSet()
         assertTrue(graph.edges.all { it.from in ids && it.to in ids })
