@@ -16,12 +16,13 @@ object ChatHistoryWindow {
         messagesInChronologicalOrder.asReversed()
             .filterNot { it.isPending || (!it.isUser && it.content.isBlank()) }
             .forEach { message ->
-            if (selected.size >= MAX_MESSAGES) return@forEach
-            val bytes = Utf8ByteLength.countUpTo(message.content, MAX_MESSAGE_BYTES.toLong()) ?: return@forEach
-            if (retainedBytes + bytes > MAX_TOTAL_BYTES) return@forEach
-            selected.addFirst(message)
-            retainedBytes += bytes
-        }
+                if (selected.size >= MAX_MESSAGES) return@forEach
+                val bytes = Utf8ByteLength.countUpTo(message.content, MAX_MESSAGE_BYTES.toLong())
+                    ?: return@forEach
+                if (retainedBytes + bytes > MAX_TOTAL_BYTES) return@forEach
+                selected.addFirst(message)
+                retainedBytes += bytes
+            }
         return selected.toList()
     }
 }
