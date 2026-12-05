@@ -6,6 +6,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlin.concurrent.withLock
+import java.util.concurrent.locks.ReentrantLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,9 +44,12 @@ class GgufNativeEngine @Inject constructor() {
         topP: Float,
         threads: Int
     )
+    private external fun resetGenerationNative(contextPtr: Long)
     private external fun stopGenerationNative(contextPtr: Long)
     private external fun freeModelNative(contextPtr: Long)
 
+    private val nativeOperationLock = ReentrantLock()
+    @Volatile private var activeGenerationContext = 0L
     @Volatile private var contextPtr = 0L
     private var loadedPath: String? = null
     private var loadedGpuLayers = Int.MIN_VALUE
@@ -50,35 +57,38 @@ class GgufNativeEngine @Inject constructor() {
     @Synchronized
     fun loadModel(path: String, gpuLayers: Int) {
         ensureNativeLoaded()
-        if (contextPtr != 0L && loadedPath == path && loadedGpuLayers == gpuLayers) return
-        val effectiveGpuLayers = gpuLayers.coerceIn(0, 128)
-        val previousContext = contextPtr
-        if (previousContext != 0L) {
-            // Clear published state before native teardown: if freeing/loading fails,
-            // no caller can reuse a stale pointer as if it were a valid model.
-            contextPtr = 0L
-            loadedPath = null
-            loadedGpuLayers = Int.MIN_VALUE
-            stopGenerationNative(previousContext)
-            freeModelNative(previousContext)
+        nativeOperationLock.withLock {
+            val effectiveGpuLayers = gpuLayers.coerceIn(0, 128)
+            if (contextPtr != 0L && loadedPath == path && loadedGpuLayers == effectiveGpuLayers) return
+            val previousContext = contextPtr
+            if (previousContext != 0L) {
+                contextPtr = 0L
+                loadedPath = null
+                loadedGpuLayers = Int.MIN_VALUE
+                stopGenerationNative(previousContext)
+                freeModelNative(previousContext)
+            }
+            val newContext = loadModelNative(path, effectiveGpuLayers)
+            check(newContext != 0L) { "Nie można załadować modelu GGUF." }
+            contextPtr = newContext
+            loadedPath = path
+            loadedGpuLayers = effectiveGpuLayers
         }
-        val newContext = loadModelNative(path, effectiveGpuLayers)
-        check(newContext != 0L) { "Nie można załadować modelu GGUF." }
-        contextPtr = newContext
-        loadedPath = path
-        loadedGpuLayers = effectiveGpuLayers
     }
 
     @Synchronized
     fun formatChat(messages: List<Pair<String, String>>): String? {
         ensureNativeLoaded()
-        check(contextPtr != 0L) { "Model GGUF nie został załadowany." }
         if (messages.isEmpty()) return null
-        return formatChatNative(
-            contextPtr,
-            messages.map { it.first }.toTypedArray(),
-            messages.map { it.second }.toTypedArray()
-        )
+        return nativeOperationLock.withLock {
+            val context = contextPtr
+            check(context != 0L) { "Model GGUF nie został załadowany." }
+            formatChatNative(
+                context,
+                messages.map { it.first }.toTypedArray(),
+                messages.map { it.second }.toTypedArray()
+            )
+        }
     }
 
     fun generate(
@@ -97,17 +107,27 @@ class GgufNativeEngine @Inject constructor() {
             override fun onComplete() { close() }
         }
         val generation: Job = launch(Dispatchers.IO) {
-            generateNative(
-                context, prompt, callback,
-                contextSize.coerceIn(1024, 32768),
-                maxTokens.coerceIn(64, 8192),
-                temperature.coerceIn(0f, 2f),
-                topP.coerceIn(0.05f, 1f),
-                threads.coerceIn(1, 32)
-            )
+            nativeOperationLock.withLock {
+                check(contextPtr == context) { "GGUF model changed before generation started." }
+                resetGenerationNative(context)
+                activeGenerationContext = context
+                try {
+                    currentCoroutineContext().ensureActive()
+                    generateNative(
+                        context, prompt, callback,
+                        contextSize.coerceIn(1024, 32768),
+                        maxTokens.coerceIn(64, 8192),
+                        temperature.coerceIn(0f, 2f),
+                        topP.coerceIn(0.05f, 1f),
+                        threads.coerceIn(1, 32)
+                    )
+                } finally {
+                    activeGenerationContext = 0L
+                }
+            }
         }
         awaitClose {
-            stopGenerationNative(context)
+            if (activeGenerationContext == context) stopGenerationNative(context)
             generation.cancel()
         }
     }
