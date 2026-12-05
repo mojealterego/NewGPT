@@ -120,7 +120,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
 
     suspend fun retrieve(query: String, topK: Int): List<RagDocument> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val terms = query.lowercase(Locale.ROOT)
+            val terms = query.take(MAX_QUERY_CHARS).lowercase(Locale.ROOT)
                 .split(Regex("""[^\p{L}\p{Nd}]+"""))
                 .filter { it.length >= 3 }
                 .map { it.take(MAX_TERM_CHARS) }
@@ -167,6 +167,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private const val MAX_NAME_CHARS = 256
         private const val MAX_TERM_CHARS = 64
+        private const val MAX_QUERY_CHARS = 16_384
         private const val MAX_QUERY_TERMS = 8
         private const val MAX_TERM_OCCURRENCES = 8
         private const val SNIPPET_PREFIX_CHARS = 1_800
