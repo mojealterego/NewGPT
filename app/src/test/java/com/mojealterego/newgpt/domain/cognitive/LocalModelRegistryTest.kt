@@ -34,6 +34,21 @@ class LocalModelRegistryTest {
     }
 
     @Test
+    fun rejectsOverlongIdsAndCapabilitiesBeforeLookup() {
+        assertThrows(IllegalArgumentException::class.java) {
+            registry.register(model("x".repeat(LocalModelRegistry.MAX_ID_CHARS + 1), 2_048))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            registry.register(model("valid", 2_048).copy(
+                capabilities = setOf("x".repeat(LocalModelRegistry.MAX_CAPABILITY_CHARS + 1))
+            ))
+        }
+        assertNull(registry.bestFor("x".repeat(LocalModelRegistry.MAX_CAPABILITY_CHARS + 1)))
+        registry.remove("x".repeat(LocalModelRegistry.MAX_ID_CHARS + 1))
+        assertEquals(0, registry.list().size)
+    }
+
+    @Test
     fun registryCapacityIsBoundedButExistingIdsCanBeUpdated() {
         repeat(LocalModelRegistry.MAX_MODELS) { index ->
             registry.register(model("model-$index", 2_048))
