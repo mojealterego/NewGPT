@@ -31,7 +31,11 @@ class WorkloadOutboxReplayer(
                 val job = currentCoroutineContext()[Job]
                 executor.execute(lease.request, WorkloadCancellation { job?.isActive == false })
             } catch (cancelled: CancellationException) {
-                outbox.release(lease, clock())
+                try {
+                    outbox.release(lease, clock().coerceAtLeast(0L))
+                } catch (releaseFailure: Exception) {
+                    cancelled.addSuppressed(releaseFailure)
+                }
                 throw cancelled
             } catch (_: Exception) {
                 WorkloadResult.Failure(
