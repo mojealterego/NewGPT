@@ -1,0 +1,39 @@
+package com.mojealterego.newgpt
+
+import com.mojealterego.newgpt.domain.repository.ChatInputException
+import com.mojealterego.newgpt.domain.repository.ChatRequestValidator
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class ChatRequestValidatorTest {
+    @Test
+    fun acceptsPromptExactlyAtUtf8ByteLimit() {
+        val prompt = "a".repeat(ChatRequestValidator.MAX_PROMPT_BYTES)
+        ChatRequestValidator.validate("conversation", prompt)
+    }
+
+    @Test
+    fun rejectsMultibytePromptBeyondUtf8ByteLimit() {
+        val prompt = "é".repeat(ChatRequestValidator.MAX_PROMPT_BYTES / 2 + 1)
+        assertThrows(ChatInputException::class.java) {
+            ChatRequestValidator.validate("conversation", prompt)
+        }
+    }
+
+    @Test
+    fun rejectsBlankPromptAndInvalidConversationId() {
+        assertThrows(ChatInputException::class.java) {
+            ChatRequestValidator.validate("conversation", "  ")
+        }
+        assertThrows(ChatInputException::class.java) {
+            ChatRequestValidator.validate("x".repeat(ChatRequestValidator.MAX_CONVERSATION_ID_CHARS + 1), "hello")
+        }
+    }
+
+    @Test
+    fun rejectsOversizedAgentSystemPrompt() {
+        assertThrows(ChatInputException::class.java) {
+            ChatRequestValidator.validate("conversation", "hello", "x".repeat(ChatRequestValidator.MAX_SYSTEM_PROMPT_CHARS + 1))
+        }
+    }
+}
