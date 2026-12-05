@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 
 import runner
 from android_validation import sdk_location
@@ -17,6 +18,19 @@ from android_validation import sdk_location
 APK = runner.ROOT / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 GRADLE_TASK = ["--no-daemon", "--offline", "--stacktrace", "assembleDebug"]
 TIMEOUT_SECONDS = 2400
+
+
+def is_fresh_valid_apk(path: Path, build_started_ns: int) -> bool:
+    try:
+        if not path.is_file() or path.stat().st_mtime_ns < build_started_ns:
+            return False
+        with zipfile.ZipFile(path) as archive:
+            return (
+                "AndroidManifest.xml" in archive.namelist()
+                and archive.testzip() is None
+            )
+    except (OSError, zipfile.BadZipFile, zipfile.LargeZipFile):
+        return False
 
 
 def main() -> int:
@@ -76,15 +90,11 @@ def main() -> int:
         }, ensure_ascii=False))
         return 1
 
-    try:
-        apk_is_fresh = APK.is_file() and APK.stat().st_mtime_ns >= started_ns
-    except OSError:
-        apk_is_fresh = False
-    if not apk_is_fresh:
+    if not is_fresh_valid_apk(APK, started_ns):
         print(json.dumps({
             "deployment": "FAIL",
             "stage": "artifact_verification",
-            "reason": "successful build did not produce a fresh debug APK",
+            "reason": "successful build did not produce a fresh, structurally valid debug APK",
             "apk_installed": False,
         }))
         return 1
