@@ -323,3 +323,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Memory retrieval CPU/input correction:** bounded raw text before trimming (avoids scanning arbitrarily long leading/trailing whitespace), clipped queries by code point, and replaced per-record dynamically compiled escaped regexes with capped literal occurrence counting (`8eeed5e`).
 
 **Semantic index raw-input bound:** moved byte truncation ahead of whitespace trimming so an oversized all-whitespace string cannot force an unbounded full-string scan (`ba2d4a6`).
+
+**Bitemporal memory input normalization:** content/source are code-point capped before trimming, preventing unbounded whitespace scans; operation keys now reject malformed UTF-16 before UTF-8 hashing, avoiding replacement-byte identity ambiguity (`1de6f86`).
