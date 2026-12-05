@@ -20,6 +20,17 @@ class ChatHistoryWindowTest {
     }
 
     @Test
+    fun excludesPendingAndEmptyAssistantRows() {
+        val history = listOf(
+            message(1, "user request"),
+            Message("pending", "conversation", "", false, 2L, true),
+            Message("empty", "conversation", "", false, 3L, false),
+            message(4, "completed assistant response")
+        )
+        assertEquals(listOf("id-1", "id-4"), ChatHistoryWindow.select(history).map { it.id })
+    }
+
+    @Test
     fun skipsOversizedOrMalformedHistoryItemsAndCapsTotalBytes() {
         val history = listOf(
             message(1, "old"),
