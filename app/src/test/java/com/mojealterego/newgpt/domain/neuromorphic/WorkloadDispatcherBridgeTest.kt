@@ -161,6 +161,19 @@ class WorkloadDispatcherBridgeTest {
     }
 
     @Test
+    fun dispatcherAcceptsMaximumWholeOperationBudget() = runBlocking {
+        VirtualDeadlineDispatcher(1).use { dispatcher ->
+            val receipt = dispatcher.submit(
+                VirtualDeadlineDispatcher.Lane.E_BACKGROUND,
+                0L,
+                600_000.0
+            ) { "bounded" }.get(5, TimeUnit.SECONDS)
+            assertEquals(VirtualDeadlineDispatcher.Outcome.COMPLETE, receipt.outcome)
+            assertEquals("bounded", receipt.value)
+        }
+    }
+
+    @Test
     fun runtimeFailureInDispatchPolicyIsMappedToSafeTransientResult() = runBlocking {
         VirtualDeadlineDispatcher(1).use { dispatcher ->
             val bridge = WorkloadDispatcherBridge(
