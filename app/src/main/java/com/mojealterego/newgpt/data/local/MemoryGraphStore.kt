@@ -166,7 +166,7 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
             if (clean.isBlank()) return@withLock
             val (oldGraph, oldRecords) = load()
             val now = System.currentTimeMillis()
-            val record = MemoryRecord(UUID.randomUUID().toString(), kind.take(MAX_KIND_CHARS), clean, now)
+            val record = MemoryRecord(UUID.randomUUID().toString(), Utf8ByteLength.truncateToCodePoints(kind, MAX_KIND_CHARS), clean, now)
             val terms = terms(clean).take(24)
             val nodes = oldGraph.nodes.toMutableList()
             val edges = oldGraph.edges.toMutableList()
@@ -253,7 +253,7 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
         text.lowercase(Locale.ROOT)
             .split(Regex("""[^\p{L}\p{Nd}]+"""))
             .filter { term -> term.length >= 4 }
-            .map { it.take(MAX_TERM_CHARS) }
+            .map { Utf8ByteLength.truncateToCodePoints(it, MAX_TERM_CHARS) }
             .distinct()
             .filterNot { term -> term in STOPWORDS }
 
