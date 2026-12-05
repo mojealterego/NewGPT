@@ -77,7 +77,7 @@ class EvolutionEngine @Inject constructor() {
         private const val MAX_PARENT_ID_CHARS = 128
         private const val MAX_CANDIDATE_ID_CHARS = 64
         private const val MAX_KEY_CHARS = 128
-        private const val MAX_VALUE_CHARS = 4_096
+        const val MAX_VALUE_CHARS = 4_096
         private val PARENT_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
         private val CANDIDATE_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,63}")
         private val KEY_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
