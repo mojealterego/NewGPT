@@ -48,9 +48,9 @@ class DigitalGenotypeEngine @Inject constructor() {
     }
 
     private fun validate(genotype: AgentGenotype) {
-        require(genotype.agentId.matches(AGENT_ID_PATTERN)) { "Genotype agent ID is invalid." }
+        require(genotype.agentId.length <= MAX_AGENT_ID_CHARS && genotype.agentId.matches(AGENT_ID_PATTERN)) { "Genotype agent ID is invalid." }
         require(genotype.version in 0..MAX_VERSION) { "Genotype version is invalid." }
-        require(genotype.parentHash == null || genotype.parentHash.matches(HASH_PATTERN)) {
+        require(genotype.parentHash == null || (genotype.parentHash.length == HASH_LENGTH && genotype.parentHash.matches(HASH_PATTERN))) {
             "Genotype parent fingerprint is invalid."
         }
         validateTraits(genotype.traits)
@@ -60,7 +60,7 @@ class DigitalGenotypeEngine @Inject constructor() {
         require(traits.size <= MAX_TRAITS) { "Genotype exceeds its trait count limit." }
         var totalBytes = 0L
         traits.forEach { (key, value) ->
-            require(key.matches(TRAIT_KEY_PATTERN)) { "Genotype trait key is invalid." }
+            require(key.length <= MAX_TRAIT_KEY_CHARS && key.matches(TRAIT_KEY_PATTERN)) { "Genotype trait key is invalid." }
             require(value.length <= MAX_TRAIT_VALUE_CHARS) { "Genotype trait value is too long." }
             val keyBytes = Utf8ByteLength.countUpTo(key, MAX_TRAIT_BYTES.toLong())
                 ?: throw IllegalArgumentException("Genotype trait key is malformed.")
@@ -79,6 +79,9 @@ class DigitalGenotypeEngine @Inject constructor() {
 
     companion object {
         const val MAX_TRAITS = 128
+        const val MAX_AGENT_ID_CHARS = 128
+        const val MAX_TRAIT_KEY_CHARS = 128
+        const val HASH_LENGTH = 64
         const val MAX_TRAIT_VALUE_CHARS = 4_096
         const val MAX_TOTAL_TRAIT_BYTES = 64 * 1024
         const val MAX_VERSION = 1_000_000
