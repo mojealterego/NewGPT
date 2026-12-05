@@ -144,7 +144,7 @@ class ChatRepositoryImpl @Inject constructor(
                 responseBytes += tokenBytes
                 response.append(token)
                 charactersSincePersist += token.length
-                if (charactersSincePersist >= 256) {
+                if (charactersSincePersist >= 4_096) {
                     dao.update(aiId, response.toString(), true)
                     charactersSincePersist = 0
                 }
