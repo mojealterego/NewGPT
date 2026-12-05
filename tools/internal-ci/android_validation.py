@@ -57,24 +57,20 @@ def run_real_gradle(task: str, gradle: str) -> int:
 def run_contract_simulation(task: str, reason: str, gradle_status: dict) -> int:
     with tempfile.TemporaryDirectory(prefix=".newgpt-android-adapter-", dir=runner.ROOT) as temp:
         sandbox = Path(temp)
-        fake_gradle = sandbox / "gradle-contract"
         argv_record = sandbox / "argv.json"
-        fake_gradle.write_text(
-            "#!" + sys.executable + "\n"
-            "import json, os, sys\n"
-            "with open(os.environ['NEWGPT_SIMULATED_GRADLE_ARGV'], 'w', encoding='utf-8') as f: "
-            "json.dump(sys.argv[1:], f)\n"
-            "print('NEWGPT_ANDROID_TASK_CONTRACT_SIMULATION_PASS')\n",
-            encoding="utf-8",
+        fake_gradle_code = (
+            "import json, os, sys; "
+            "open(os.environ['NEWGPT_SIMULATED_GRADLE_ARGV'], 'w', encoding='utf-8').write("
+            "json.dumps(sys.argv[1:])); "
+            "print('NEWGPT_ANDROID_TASK_CONTRACT_SIMULATION_PASS')"
         )
-        fake_gradle.chmod(0o700)
         expected = ["--no-daemon", "--offline", "--stacktrace", task]
         env = os.environ.copy()
         env["NEWGPT_SIMULATED_GRADLE_ARGV"] = str(argv_record)
         action = {
             "id": "android-simulated-" + task,
             "name": "Simulated unavailable-tool Gradle contract " + task,
-            "command": [str(fake_gradle), *expected],
+            "command": [sys.executable, "-c", fake_gradle_code, *expected],
             "_resolved_cwd": runner.ROOT,
             "timeout_seconds": 8,
         }
