@@ -34,8 +34,16 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
     )
     for value in values:
         text = text.replace(value, "[REDACTED]")
-    text = re.sub(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+", r"\1[REDACTED]", text)
-    text = re.sub(r"(?i)((?:api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)\s*[=:]\s*)[^\s,;]+", r"\1[REDACTED]", text)
+    text = re.sub(
+        r"(?i)(authorization[\"']?\\s*[:=]\\s*[\"']?\\s*bearer\\s+)[^\"'\\s,;]+([\"']?)",
+        r"\\1[REDACTED]\\2",
+        text,
+    )
+    text = re.sub(
+        r"(?i)((?:[\"']?(?:api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)[\"']?\\s*[=:]\\s*))(?:\"[^\"]*\"|'[^']*'|[^\\s,;]+)",
+        r"\\1[REDACTED]",
+        text,
+    )
     return text[-MAX_LOG_CHARS:]
 
 
