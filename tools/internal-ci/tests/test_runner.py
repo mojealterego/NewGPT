@@ -731,11 +731,11 @@ class RunnerContractTests(unittest.TestCase):
 
     def test_redaction_covers_multiline_pem_private_keys_without_labels(self):
         pem = (
-            "-----BEGIN RSA PRIVATE KEY-----\\n"
-            "FAKE-PRIVATE-KEY-MATERIAL-DO-NOT-LOG\\n"
-            "-----END RSA PRIVATE KEY-----"
+            "-----BEGIN RSA PRIVATE KEY-----" + chr(10)
+            + "FAKE-PRIVATE-KEY-MATERIAL-DO-NOT-LOG" + chr(10)
+            + "-----END RSA PRIVATE KEY-----"
         )
-        output = runner.redact("tool debug output:\\n" + pem, {})
+        output = runner.redact("tool debug output:" + chr(10) + pem, {})
         self.assertNotIn("FAKE-PRIVATE-KEY-MATERIAL-DO-NOT-LOG", output)
         self.assertIn("[REDACTED PRIVATE KEY]", output)
 
