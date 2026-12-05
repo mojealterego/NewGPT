@@ -361,3 +361,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Audit redaction regex resource cap:** source detail is now code-point bounded before secret regex evaluation, preventing arbitrarily large strings from driving redaction CPU while preserving bounded diagnostic text (`dbfe850`).
 
 **Audit redaction cap regression:** test confirms detail beyond the 8 Ki-character raw scan budget is not processed or retained (`6caf48c`).
+
+**Tool adapter registration boundary:** only catalog-known, bounded capability IDs may be registered; duplicate adapter replacement is rejected and registry capacity is fixed. Request/tool ID scans are bounded before regex evaluation (`bb0d9af`).
