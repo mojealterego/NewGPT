@@ -283,3 +283,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat fingerprint collision regression:** added tests proving embedded NULs cannot alias prompt/system boundaries and invalid/oversized provider inputs are rejected (`92ca1a8`, public budget constant `ac9549f`, test numeric correction `11fa8d1`).
 
 **Generic fingerprint API hard cap:** added a 512 KiB aggregate and 128 KiB per-field UTF-8/character bound inside the length-prefixed digest primitive, preventing callers from bypassing the validated chat-specific wrapper (`06d541f`).
+
+**Agent graph validator resource bounds:** tightened the validator beyond ID/prompt checks: malformed IDs/handoffs and control characters are rejected, UTF-8 prompt bytes are capped, diagnostic count is limited, and oversized tool/skill/handoff lists short-circuit rather than running distinct/regex/catalog scans over attacker-sized collections (`b5d95c6`, syntax/ID guard `c007a47`, short-circuit `e0c11b4`).
