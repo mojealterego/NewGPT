@@ -36,7 +36,9 @@ class CognitiveRuntime @Inject constructor() {
             "Decision scores must be finite."
         }
         require(cost in 0f..MAX_COST) { "Decision cost is outside its safe range." }
-        require(parents.size <= MAX_PARENTS && parents.distinct().size == parents.size &&
+        require(parents.size <= MAX_PARENTS &&
+            parents.all { it.length <= MAX_NODE_ID_CHARS && it.matches(NODE_ID_PATTERN) } &&
+            parents.distinct().size == parents.size &&
             parents.all { parent -> cycle.nodes.any { it.id == parent } }) {
             "Decision parent references are invalid."
         }
@@ -84,9 +86,8 @@ class CognitiveRuntime @Inject constructor() {
         require(cycle.nodes.isNotEmpty() && cycle.nodes.size <= MAX_DECISION_NODES) {
             "Decision cycle size is invalid."
         }
-        require(cycle.nodes.firstOrNull()?.id == cycle.root.id &&
-            cycle.nodes.map { it.id }.distinct().size == cycle.nodes.size) {
-            "Decision cycle root or node identity is invalid."
+        require(cycle.nodes.firstOrNull()?.id == cycle.root.id) {
+            "Decision cycle root identity is invalid."
         }
         val seen = HashSet<String>(cycle.nodes.size)
         cycle.nodes.forEach { node ->
@@ -108,7 +109,7 @@ class CognitiveRuntime @Inject constructor() {
                 node.risk.isFinite() && node.risk in 0f..1f) {
                 "Decision node scores are invalid."
             }
-            seen += node.id
+            require(seen.add(node.id)) { "Decision node IDs must be unique." }
         }
     }
 
