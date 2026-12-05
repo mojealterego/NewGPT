@@ -276,8 +276,8 @@ class RunnerContractTests(unittest.TestCase):
             with zipfile.ZipFile(apk, "w", compression=zipfile.ZIP_STORED) as archive:
                 archive.writestr("AndroidManifest.xml", b"manifest")
             raw = bytearray(apk.read_bytes())
-            local_header = raw.find(b"PK\\x03\\x04")
-            central_header = raw.find(b"PK\\x01\\x02")
+            local_header = raw.find(bytes.fromhex("504b0304"))
+            central_header = raw.find(bytes.fromhex("504b0102"))
             self.assertGreaterEqual(local_header, 0)
             self.assertGreaterEqual(central_header, 0)
             raw[local_header + 8:local_header + 10] = (99).to_bytes(2, "little")
