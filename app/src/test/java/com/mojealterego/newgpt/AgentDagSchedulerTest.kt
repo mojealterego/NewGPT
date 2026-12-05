@@ -35,6 +35,23 @@ class AgentDagSchedulerTest {
     }
 
     @Test
+    fun rejectsOversizedOrControlNodeIdsBeforeScheduling() = runBlocking {
+        val scheduler = AgentDagScheduler()
+        listOf(
+            AgentExecutionNode(id = "x".repeat(10_000), agentId = "agent", input = ""),
+            AgentExecutionNode(id = "bad\u0000id", agentId = "agent", input = ""),
+            AgentExecutionNode(id = "valid", agentId = "a".repeat(10_000), input = "")
+        ).forEach { invalidNode ->
+            val rejected = runCatching {
+                scheduler.execute(AgentExecutionPlan(nodes = listOf(invalidNode))) { node, _ ->
+                    AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED)
+                }
+            }
+            assertTrue(rejected.isFailure)
+        }
+    }
+
+    @Test
     fun rejectsCycles(): Unit = runBlocking {
         val scheduler = AgentDagScheduler()
         val a = AgentExecutionNode(id = "a", agentId = "a", dependsOn = listOf("b"), input = "")
