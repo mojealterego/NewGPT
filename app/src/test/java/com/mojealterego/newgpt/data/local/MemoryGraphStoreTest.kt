@@ -68,6 +68,20 @@ class MemoryGraphStoreTest {
     }
 
     @Test
+    fun clearWorkingRemovesWorkingRecordsAndDanglingEdges() = runBlocking {
+        store.rememberWorking("ephemeral retrieval marker")
+        store.rememberPermanent("stable retrieval marker")
+        store.clearWorking()
+
+        assertTrue(store.retrieve("ephemeral", limit = 12).isEmpty())
+        assertEquals("stable retrieval marker", store.retrieve("stable", limit = 12).single().text)
+        val graph = store.graph()
+        val ids = graph.nodes.map { it.id }.toSet()
+        assertTrue(graph.edges.all { it.from in ids && it.to in ids })
+        assertFalse(graph.nodes.any { it.label.contains("ephemeral", ignoreCase = true) })
+    }
+
+    @Test
     fun clearAllDeletesAtomicFileBackupToo() = runBlocking {
         store.rememberPermanent("persisted memory")
         stateFile.parentFile?.mkdirs()
