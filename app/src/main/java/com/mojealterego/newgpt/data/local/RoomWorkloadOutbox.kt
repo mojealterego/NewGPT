@@ -37,6 +37,7 @@ data class WorkloadOutboxEntity(
     val workloadId: String,
     val kind: String,
     val mode: String,
+    val payloadBytes: Long,
     val payloadUtf8: String,
     val budgetMs: Long,
     val maxAttempts: Int,
@@ -69,6 +70,9 @@ interface WorkloadOutboxDao {
 
     @Query("SELECT COUNT(*) FROM workload_outbox")
     suspend fun totalCount(): Int
+
+    @Query("SELECT COALESCE(SUM(payloadBytes), 0) FROM workload_outbox")
+    suspend fun totalPayloadBytes(): Long
 
     @Query(
         "DELETE FROM workload_outbox WHERE rowid IN " +
@@ -152,12 +156,17 @@ class RoomWorkloadOutbox @Inject constructor(
                         WorkloadEnqueueResult.ALREADY_EXISTS
                     } else WorkloadEnqueueResult.KEY_CONFLICT
                 }
+                val payloadBytes = com.mojealterego.newgpt.domain.util.Utf8ByteLength
+                    .countUpTo(request.payloadUtf8, WorkloadRequest.MAX_INPUT_BYTES.toLong())
+                    ?: return@withTransaction WorkloadEnqueueResult.KEY_CONFLICT
                 if (dao.queuedCount() >= MAX_QUEUED_ITEMS) {
                     return@withTransaction WorkloadEnqueueResult.CAPACITY_REACHED
                 }
-                if (dao.totalCount() >= MAX_TOTAL_ITEMS) {
+                if (dao.totalCount() >= MAX_TOTAL_ITEMS ||
+                    dao.totalPayloadBytes() + payloadBytes > MAX_TOTAL_PAYLOAD_BYTES) {
                     dao.deleteOldestDead(PRUNE_DEAD_BATCH_SIZE)
-                    if (dao.totalCount() >= MAX_TOTAL_ITEMS) {
+                    if (dao.totalCount() >= MAX_TOTAL_ITEMS ||
+                        dao.totalPayloadBytes() + payloadBytes > MAX_TOTAL_PAYLOAD_BYTES) {
                         return@withTransaction WorkloadEnqueueResult.CAPACITY_REACHED
                     }
                 }
@@ -169,6 +178,7 @@ class RoomWorkloadOutbox @Inject constructor(
                         workloadId = request.workloadId,
                         kind = request.kind.name,
                         mode = request.mode.name,
+                        payloadBytes = payloadBytes,
                         payloadUtf8 = request.payloadUtf8,
                         budgetMs = request.budgetMs,
                         maxAttempts = request.maxAttempts,
@@ -301,6 +311,7 @@ class RoomWorkloadOutbox @Inject constructor(
     companion object {
         const val MAX_QUEUED_ITEMS = 5_000
         private const val MAX_TOTAL_ITEMS = 10_000
+        private const val MAX_TOTAL_PAYLOAD_BYTES = 64L * 1024L * 1024L
         private const val PRUNE_DEAD_BATCH_SIZE = 1_000
         private const val RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1_000L
         private const val MIN_LEASE_MILLIS = 1_000L
