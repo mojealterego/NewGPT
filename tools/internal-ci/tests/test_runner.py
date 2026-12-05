@@ -526,6 +526,7 @@ class RunnerContractTests(unittest.TestCase):
                 ["python3", "x" * (runner.MAX_ARG_CHARS + 1)],
                 ["python3", chr(0) + "bad"],
                 ["python3"] * (runner.MAX_ARGV_ITEMS + 1),
+                ["python3"] + ["a" * runner.MAX_ARG_CHARS] * 8,
             )
             for index, command in enumerate(invalid_commands):
                 config.write_text(json.dumps({"actions": [{
