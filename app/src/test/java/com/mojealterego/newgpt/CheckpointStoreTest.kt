@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Test
+import java.util.concurrent.Executors
 
 class CheckpointStoreTest {
     @Test
@@ -34,6 +35,23 @@ class CheckpointStoreTest {
         assertNull(store.load("run-1"))
         assertNotNull(store.load("run-0"))
         assertNotNull(store.load("run-new"))
+    }
+
+    @Test
+    fun concurrentSavesNeverExceedRetentionBound() {
+        val store = CheckpointStore()
+        val executor = Executors.newFixedThreadPool(8)
+        try {
+            val tasks = (0 until 1_000).map { index ->
+                executor.submit {
+                    store.save(ExecutionCheckpoint("parallel-$index", "stage", "payload", index.toLong()))
+                }
+            }
+            tasks.forEach { it.get() }
+            assertEquals(CheckpointStore.MAX_CHECKPOINTS, store.size())
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     @Test
