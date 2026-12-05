@@ -33,6 +33,10 @@ class ToolExecutionGateway @Inject constructor(
 ) {
     private val adapters = LinkedHashMap<String, ToolAdapter>()
 
+    companion object {
+        const val MAX_TOOL_OUTPUT_BYTES = 262_144
+    }
+
     @Synchronized
     fun register(adapter: ToolAdapter) {
         adapters[adapter.toolId] = adapter
@@ -60,21 +64,30 @@ class ToolExecutionGateway @Inject constructor(
         val adapter = synchronized(this) { adapters[request.tool.id] }
             ?: return ToolExecutionResult(request.executionId, CapabilityStatus.DENIED,
                 reason = "No adapter registered.")
-        return runCatching {
+        try {
             val output = adapter.execute(request.arguments)
+            require(
+                com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(
+                    output, MAX_TOOL_OUTPUT_BYTES.toLong()
+                ) != null
+            ) { "Tool output exceeded the gateway limit." }
             audit.record(AuditEvent(
                 executionId = request.executionId, actor = request.actor,
                 action = "tool_completed", capability = request.tool.id, decision = "SUCCEEDED"
             ))
             ToolExecutionResult(request.executionId, CapabilityStatus.ALLOWED, output, "executed")
-        }.getOrElse { error ->
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Exception messages often contain credentials, request URLs, or user payloads.
+            // Keep the audit and UI failure contract deliberately content-free.
             audit.record(AuditEvent(
                 executionId = request.executionId, actor = request.actor,
                 action = "tool_failed", capability = request.tool.id, decision = "FAILED",
-                detail = error.message ?: "unknown"
+                detail = "Adapter failure or output rejected."
             ))
             ToolExecutionResult(request.executionId, CapabilityStatus.DENIED,
-                reason = error.message ?: "Tool execution failed.")
+                reason = "Tool execution failed or returned oversized output.")
         }
     }
 }
