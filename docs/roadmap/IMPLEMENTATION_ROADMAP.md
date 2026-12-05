@@ -423,3 +423,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Adapter idempotency digest canonicalization:** HyperRAG/IDE/OCAF adapters replaced delimiter-joined SHA-256 inputs with a shared length-prefixed UTF-8 field encoding, eliminating ambiguous fingerprints for embedded NUL/control content and rejecting malformed/oversized fields. Added delimiter-collision and input-bound regressions (`40ab030`, `bfc123d`, `f8c44ec`, `ad004e6`, IDE boundary fix `b47a480`, tests `e5ab6fd`).
 
 **GGUF settings persistence failure handling:** wrapped both file import and encrypted provider-config selection in one `runCatching`; SecureSettings write failure now reaches the fixed UI error state instead of escaping from `Result.onSuccess` and crashing the coroutine (`6be07ba`).
+
+**Hilt duplicate binding found during DI graph review:** `AppModule` already binds `WorkloadOutbox` to `RoomWorkloadOutbox`; removed the second identical provider from `WorkloadPortModule` before it could break Hilt compilation (`15e4abc`, unused import cleanup `8055d67`).
