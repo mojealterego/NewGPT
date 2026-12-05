@@ -267,6 +267,9 @@ class RunnerContractTests(unittest.TestCase):
                  patch.object(deploy_debug.subprocess, "run", side_effect=[build, install]) as run:
                 self.assertEqual(deploy_debug.main(), 0)
             self.assertEqual(run.call_count, 2)
+            gradle_env = run.call_args_list[0].kwargs["env"]
+            self.assertEqual(gradle_env["ANDROID_HOME"], str(Path(temp).resolve()))
+            self.assertEqual(gradle_env["ANDROID_SDK_ROOT"], str(Path(temp).resolve()))
             install_argv = run.call_args_list[1].args[0]
             self.assertEqual(install_argv[:2], ["adb", "install"])
             self.assertIn("-r", install_argv)
