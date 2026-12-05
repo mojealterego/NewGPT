@@ -89,7 +89,7 @@ def load_config(path: Path) -> list[dict[str, Any]]:
         if not isinstance(cwd, str):
             raise ValueError(f"{action_id}: cwd must be a string")
         try:
-            resolved = (ROOT / cwd).resolve()
+            resolved = (ROOT / cwd).resolve(strict=True)
         except (OSError, RuntimeError, ValueError):
             raise ValueError(f"{action_id}: cwd could not be resolved safely") from None
         if resolved != ROOT and ROOT not in resolved.parents:
@@ -282,6 +282,25 @@ def git_metadata() -> dict[str, str | bool | None]:
     return {"revision": revision, "branch": branch, "working_tree_dirty": bool(dirty) if dirty is not None else None}
 
 
+def resolve_report_directory(candidate: Path) -> Path:
+    """Resolve existing symlink parents and safely append a missing report path."""
+    lexical = Path(os.path.abspath(candidate))
+    if lexical == ROOT or ROOT not in lexical.parents:
+        raise ValueError("report directory escapes repository")
+    cursor = lexical
+    while not cursor.exists():
+        if cursor.is_symlink():
+            cursor.resolve(strict=True)  # raises for dangling links and loops
+        if cursor == ROOT:
+            break
+        cursor = cursor.parent
+    resolved_parent = cursor.resolve(strict=True)
+    resolved = resolved_parent.joinpath(*lexical.relative_to(cursor).parts)
+    if resolved == ROOT or ROOT not in resolved.parents:
+        raise ValueError("report directory escapes repository")
+    return resolved
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="NewGPT internal CI/CD action runner")
     parser.add_argument("--config", default="tools/internal-ci/actions.json")
@@ -289,7 +308,7 @@ def main() -> int:
     parser.add_argument("--deploy-device", action="store_true", help="opt in to installing the verified debug APK on a connected Android device")
     args = parser.parse_args()
     try:
-        config_path = (ROOT / args.config).resolve()
+        config_path = (ROOT / args.config).resolve(strict=True)
     except (OSError, RuntimeError, ValueError):
         print("CI configuration path could not be resolved safely", file=sys.stderr)
         return 2
@@ -302,12 +321,9 @@ def main() -> int:
         return 2
 
     try:
-        report_dir = (ROOT / args.report_dir).resolve()
+        report_dir = resolve_report_directory(ROOT / args.report_dir)
     except (OSError, RuntimeError, ValueError):
-        print("CI report directory could not be resolved safely", file=sys.stderr)
-        return 2
-    if report_dir == ROOT or ROOT not in report_dir.parents:
-        print("CI report directory escapes repository", file=sys.stderr)
+        print("CI report directory could not be resolved safely or escapes repository", file=sys.stderr)
         return 2
 
     pipeline_started_at = dt.datetime.now(dt.timezone.utc).isoformat()
