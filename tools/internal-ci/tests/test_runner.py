@@ -423,6 +423,22 @@ class RunnerContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.load_config(config)
 
+    def test_config_rejects_working_directory_symlink_escape(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp, \
+             tempfile.TemporaryDirectory() as outside:
+            root = Path(temp)
+            config = root / "actions.json"
+            link = root / "outside"
+            try:
+                link.symlink_to(Path(outside), target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable")
+            config.write_text(json.dumps({"actions": [{
+                "id": "cwd-link-escape", "command": ["python3"], "cwd": str(link)
+            }]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+
     def test_config_rejects_symlink_loop_in_action_working_directory(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             root = Path(temp)
@@ -515,6 +531,19 @@ class RunnerContractTests(unittest.TestCase):
             self.assertEqual(runner.main(), 2)
         execute.assert_not_called()
 
+
+    def test_report_directory_symlink_escape_is_rejected_before_actions(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp, \
+             tempfile.TemporaryDirectory() as outside:
+            link = Path(temp) / "report-outside"
+            try:
+                link.symlink_to(Path(outside), target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable")
+            with patch.object(runner, "execute") as execute, \
+                 patch.object(sys, "argv", ["runner.py", "--report-dir", str(link)]):
+                self.assertEqual(runner.main(), 2)
+            execute.assert_not_called()
 
     def test_report_directory_symlink_loop_is_rejected_before_actions(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
