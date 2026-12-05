@@ -1,27 +1,60 @@
 {
   "actions": [
     {
+      "id": "runner-source-syntax",
+      "name": "Compile internal runner source without writing bytecode",
+      "command": [
+        "python3",
+        "-c",
+        "import pathlib; p=pathlib.Path('tools/internal-ci/runner.py'); compile(p.read_text(encoding='utf-8'), str(p), 'exec')"
+      ],
+      "timeout_seconds": 30
+    },
+    {
       "id": "runner-contract-tests",
       "name": "Internal CI runner unit tests",
-      "command": ["python3", "-m", "unittest", "discover", "-s", "tools/internal-ci/tests", "-v"],
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/internal-ci/tests",
+        "-v"
+      ],
       "timeout_seconds": 120
     },
     {
       "id": "android-jvm-tests",
       "name": "Android JVM and domain contract tests",
-      "command": ["gradle", "--no-daemon", "--stacktrace", "testDebugUnitTest"],
+      "command": [
+        "gradle",
+        "--no-daemon",
+        "--stacktrace",
+        "testDebugUnitTest"
+      ],
       "timeout_seconds": 2400
     },
     {
       "id": "debug-build",
       "name": "Android debug build",
-      "command": ["gradle", "--no-daemon", "--stacktrace", "assembleDebug"],
+      "command": [
+        "gradle",
+        "--no-daemon",
+        "--stacktrace",
+        "assembleDebug"
+      ],
       "timeout_seconds": 2400
     },
     {
       "id": "deploy-debug-device",
       "name": "Opt-in install on connected Android device/emulator",
-      "command": ["adb", "install", "-r", "app/build/outputs/apk/debug/app-debug.apk"],
+      "command": [
+        "adb",
+        "install",
+        "-r",
+        "app/build/outputs/apk/debug/app-debug.apk"
+      ],
       "timeout_seconds": 180,
       "opt_in_flag": "deploy-device",
       "requires_success": true
