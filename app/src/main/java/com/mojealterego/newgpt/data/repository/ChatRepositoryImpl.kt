@@ -59,32 +59,65 @@ class ChatRepositoryImpl @Inject constructor(
         conversationId: String,
         prompt: String,
         config: ProviderConfig,
-        systemPrompt: String
+        systemPrompt: String,
+        idempotencyKey: String? = null
     ): String = lockFor(conversationId).withLock {
-        sendInternal(conversationId, prompt, config, systemPrompt)
+        sendInternal(conversationId, prompt, config, systemPrompt, idempotencyKey)
     }
 
     private suspend fun sendInternal(
         conversationId: String,
         prompt: String,
         config: ProviderConfig,
-        systemPrompt: String?
+        systemPrompt: String?,
+        idempotencyKey: String? = null
     ): String = withContext(Dispatchers.IO) {
         com.mojealterego.newgpt.domain.repository.ChatRequestValidator.validate(
             conversationId, prompt, systemPrompt
         )
+        val stableIds = idempotencyKey?.let { stableMessageIds(conversationId, it) }
+        val userId = stableIds?.first ?: UUID.randomUUID().toString()
+        val aiId = stableIds?.second ?: UUID.randomUUID().toString()
+        val requestFingerprint = if (idempotencyKey == null) null else sha256(
+            prompt + "\u0000" + (systemPrompt ?: "") + "\u0000" + config.toString()
+        )
+        val priorUser = if (stableIds == null) null else dao.findById(userId)
+        if (priorUser != null && (
+                priorUser.conversationId != conversationId ||
+                    !priorUser.isUser ||
+                    priorUser.content != prompt ||
+                    priorUser.requestFingerprint != requestFingerprint
+            )) {
+            throw com.mojealterego.newgpt.domain.repository.ChatInputException(
+                "Idempotency key was reused with a different chat request."
+            )
+        }
+        val priorAssistant = if (stableIds == null) null else dao.findById(aiId)
+        if (priorAssistant != null && !priorAssistant.isUser && !priorAssistant.isPending &&
+            priorAssistant.content.isNotBlank() &&
+            priorAssistant.content != INFERENCE_FAILURE_MARKER &&
+            priorAssistant.content != CANCELLATION_MARKER) {
+            return@withContext priorAssistant.content
+        }
+
         val previousMessages = com.mojealterego.newgpt.domain.repository.ChatHistoryWindow.select(
             dao.recent(conversationId, com.mojealterego.newgpt.domain.repository.ChatHistoryWindow.MAX_MESSAGES * 2)
                 .asReversed()
+                .filterNot { it.id == userId || it.id == aiId }
                 .map { Message(it.id, it.conversationId, it.content, it.isUser, it.timestamp, it.isPending) }
         )
-        val userId = UUID.randomUUID().toString()
         val latestTimestamp = dao.recent(conversationId, 1).firstOrNull()?.timestamp ?: 0L
         val now = maxOf(System.currentTimeMillis(), latestTimestamp)
-        dao.insert(MessageEntity(userId, conversationId, prompt, true, now, false))
-
-        val aiId = UUID.randomUUID().toString()
-        dao.insert(MessageEntity(aiId, conversationId, "", false, now, true))
+        if (priorUser == null) {
+            dao.insert(
+                MessageEntity(userId, conversationId, prompt, true, now, false, requestFingerprint)
+            )
+        }
+        if (priorAssistant == null) {
+            dao.insert(MessageEntity(aiId, conversationId, "", false, now, true))
+        } else {
+            dao.update(aiId, "", true)
+        }
 
         val strategy: AiInferenceStrategy = when (config.activeProvider) {
             ProviderType.OPENAI -> openAi
@@ -170,12 +203,12 @@ class ChatRepositoryImpl @Inject constructor(
             dao.update(aiId, completed, false)
             completed
         } catch (cancelled: CancellationException) {
-            runCatching { dao.update(aiId, response.toString(), false) }
+            runCatching { dao.update(aiId, CANCELLATION_MARKER, false) }
             throw cancelled
         } catch (_: Exception) {
             // Fixed marker; provider/storage exceptions may contain credentials,
             // request URLs, prompts, or raw response fragments.
-            runCatching { dao.update(aiId, "Nie udało się wygenerować odpowiedzi.", false) }
+            runCatching { dao.update(aiId, INFERENCE_FAILURE_MARKER, false) }
             throw com.mojealterego.newgpt.domain.repository.ChatInferenceException()
         }
 
@@ -193,7 +226,24 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearHistory(conversationId: String) = lockFor(conversationId).withLock { dao.clear(conversationId) }
+    private fun stableMessageIds(conversationId: String, rawKey: String): Pair<String, String> {
+        require(rawKey.isNotBlank() && rawKey.length <= MAX_IDEMPOTENCY_KEY_CHARS &&
+            com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(rawKey, 1_024L) != null) {
+            "Chat idempotency key is invalid."
+        }
+        val digest = sha256(conversationId + "\u0000" + rawKey)
+        return "agent-user-$digest" to "agent-assistant-$digest"
+    }
+
+    private fun sha256(value: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
     companion object {
+        private const val MAX_IDEMPOTENCY_KEY_CHARS = 256
+        private const val INFERENCE_FAILURE_MARKER = "Nie udało się wygenerować odpowiedzi."
+        private const val CANCELLATION_MARKER = "Generowanie zostało anulowane."
         private const val MAX_CONTEXT_CHARS = 24_000
         private const val MAX_CONTEXT_LABEL_CHARS = 256
         private const val MAX_RAG_ITEM_CHARS = 4_000
