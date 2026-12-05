@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import runner
 import deploy_debug
+import android_validation
 
 
 class RunnerContractTests(unittest.TestCase):
@@ -60,6 +61,33 @@ class RunnerContractTests(unittest.TestCase):
         )
         self.assertFalse(gradle_sim["actual_android_compile_performed"])
         self.assertEqual(gradle_sim["tasks_contract_checked"], ["testDebugUnitTest", "assembleDebug"])
+
+    def test_sdk_root_is_used_when_android_home_is_invalid(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sdk = Path(temp) / "sdk-root"
+            sdk.mkdir()
+            invalid_home = Path(temp) / "missing-home"
+            with patch.dict(os.environ, {
+                "ANDROID_HOME": str(invalid_home),
+                "ANDROID_SDK_ROOT": str(sdk),
+            }):
+                self.assertEqual(android_validation.sdk_location(), sdk.resolve())
+
+    def test_real_gradle_receives_resolved_sdk_environment(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sdk = Path(temp).resolve()
+            result = {
+                "id": "android-real-assembleDebug", "name": "Actual Gradle assembleDebug",
+                "status": "PASS", "classification": None, "exit_code": 0,
+                "duration_seconds": 0.1, "output": "",
+            }
+            with patch.object(android_validation.runner, "execute", return_value=result) as execute, \
+                 patch("builtins.print"):
+                self.assertEqual(android_validation.run_real_gradle("assembleDebug", "gradle", sdk), 0)
+            env = execute.call_args.kwargs["env"]
+            self.assertEqual(env["ANDROID_HOME"], str(sdk))
+            self.assertEqual(env["ANDROID_SDK_ROOT"], str(sdk))
+            self.assertEqual(execute.call_args.args[0]["command"][-1], "assembleDebug")
 
     def test_android_validation_adapter_simulates_missing_toolchain_honestly(self):
         adapter = runner.ROOT / "tools" / "internal-ci" / "android_validation.py"
