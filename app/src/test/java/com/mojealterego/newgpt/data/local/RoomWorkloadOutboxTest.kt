@@ -16,6 +16,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -113,6 +116,19 @@ class RoomWorkloadOutboxTest {
         val result = RoomWorkloadOutbox(db).enqueue(request(key = "overflow-key"), now)
         assertEquals(WorkloadEnqueueResult.CAPACITY_REACHED, result)
         assertEquals(RoomWorkloadOutbox.MAX_QUEUED_ITEMS, dao.queuedCount())
+    }
+
+    @Test
+    fun concurrentDuplicateEnqueuesCreateExactlyOneQueueRecord() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        val outcomes = coroutineScope {
+            (0 until 24).map {
+                async(Dispatchers.IO) { outbox.enqueue(request(), 7_000) }
+            }.map { it.await() }
+        }
+        assertEquals(1, outcomes.count { it == WorkloadEnqueueResult.ENQUEUED })
+        assertEquals(23, outcomes.count { it == WorkloadEnqueueResult.ALREADY_QUEUED })
+        assertEquals(1, outbox.queuedCount())
     }
 
     @Test
