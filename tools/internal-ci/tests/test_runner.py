@@ -543,7 +543,7 @@ class RunnerContractTests(unittest.TestCase):
     def test_config_rejects_control_or_unbounded_action_names(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             config = Path(temp) / "actions.json"
-            for name in ("bad" + chr(10) + "name", "x" * 161, 17):
+            for name in ("bad" + chr(10) + "name", "x" * 161, 17, "bad" + chr(0xD800)):
                 config.write_text(json.dumps({"actions": [{
                     "id": "invalid-name", "name": name, "command": ["python3"],
                 }]}), encoding="utf-8")
@@ -563,6 +563,7 @@ class RunnerContractTests(unittest.TestCase):
             invalid_commands = (
                 ["python3", "x" * (runner.MAX_ARG_CHARS + 1)],
                 ["python3", chr(0) + "bad"],
+                ["python3", "bad" + chr(0xD800)],
                 ["python3"] * (runner.MAX_ARGV_ITEMS + 1),
                 ["python3"] + ["a" * runner.MAX_ARG_CHARS] * 8,
             )
@@ -573,7 +574,7 @@ class RunnerContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     runner.load_config(config)
 
-            for index, cwd in enumerate(("x" * (runner.MAX_CWD_CHARS + 1), "bad" + chr(10))):
+            for index, cwd in enumerate(("x" * (runner.MAX_CWD_CHARS + 1), "bad" + chr(10), "bad" + chr(0xD800))):
                 config.write_text(json.dumps({"actions": [{
                     "id": f"cwd-{index}", "command": ["python3"], "cwd": cwd
                 }]}), encoding="utf-8")
