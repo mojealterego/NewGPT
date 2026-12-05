@@ -48,8 +48,10 @@ class HuggingFaceModelService @Inject constructor(
         }
         val safeBasename = fileName.substringAfterLast('/')
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
-            .take(MAX_BASENAME_CHARS)
-        require(safeBasename.isNotBlank()) { "Model filename is invalid." }
+        require(safeBasename.isNotBlank() && safeBasename.length <= MAX_BASENAME_CHARS &&
+            safeBasename.endsWith(".gguf", ignoreCase = true)) {
+            "Model filename must be a bounded .gguf file."
+        }
         val stablePrefix = sha256("$repoId\u0000$revisionName\u0000$fileName").take(20)
         val destination = File(modelDirectory, "$stablePrefix-$safeBasename")
         val temporary = File(modelDirectory, "$stablePrefix.download")
@@ -65,13 +67,15 @@ class HuggingFaceModelService @Inject constructor(
                 "Model download exceeds the safe file-size limit."
             }
             val available = StatFs(modelDirectory.path).availableBytes
-            require(total == null || available >= total + STORAGE_RESERVE_BYTES) {
+            val usableBytes = (available - STORAGE_RESERVE_BYTES).coerceAtLeast(0L)
+            require(usableBytes > 0L && (total == null || total <= usableBytes)) {
                 "Insufficient free storage for the model download."
             }
             temporary.delete()
             var written = 0L
             try {
-                response.bodyAsChannel().let { channel ->
+                val channel = response.bodyAsChannel()
+                try {
                     temporary.outputStream().buffered().use { output ->
                         val buffer = ByteArray(64 * 1024)
                         while (!channel.isClosedForRead) {
@@ -79,19 +83,24 @@ class HuggingFaceModelService @Inject constructor(
                             if (count < 0) break
                             if (count == 0) continue
                             written += count
-                            if (written > MAX_MODEL_BYTES || (total != null && written > total)) {
-                                channel.cancel()
+                            if (written > MAX_MODEL_BYTES || written > usableBytes ||
+                                (total != null && written > total)) {
                                 throw IllegalStateException(
-                                    "Model download exceeded the declared or configured size."
+                                    "Model download exceeded the declared or available storage limit."
                                 )
                             }
                             output.write(buffer, 0, count)
                             onProgress(written, total)
                         }
                     }
+                } finally {
+                    channel.cancel()
                 }
-                require(written > 0L && (total == null || written == total)) {
-                    "Model download ended before the complete file was received."
+                require(written >= GGUF_HEADER_BYTES && (total == null || written == total)) {
+                    "Model download ended before a complete GGUF file was received."
+                }
+                require(hasGgufHeader(temporary)) {
+                    "Downloaded file does not have a GGUF header."
                 }
                 Files.move(
                     temporary.toPath(),
@@ -186,6 +195,18 @@ class HuggingFaceModelService @Inject constructor(
             URLEncoder.encode(it, Charsets.UTF_8.name()).replace("+", "%20")
         }
 
+    private fun hasGgufHeader(file: File): Boolean =
+        file.inputStream().use { input ->
+            val header = ByteArray(GGUF_HEADER_BYTES)
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                if (count < 0) return false
+                offset += count
+            }
+            header.contentEquals(GGUF_MAGIC)
+        }
+
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
@@ -201,6 +222,8 @@ class HuggingFaceModelService @Inject constructor(
                 !host.startsWith("[") && !host.all { it.isDigit() || it == '.' }
         }
 
+        private const val GGUF_HEADER_BYTES = 4
+        private val GGUF_MAGIC = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte())
         const val MAX_REDIRECTS = 5
         private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
         const val MAX_MODEL_BYTES = 20L * 1024L * 1024L * 1024L
