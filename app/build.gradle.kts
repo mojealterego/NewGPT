@@ -110,6 +110,7 @@ dependencies {
     implementation("androidx.hilt:hilt-navigation-compose:1.3.0")
     implementation("io.ktor:ktor-client-core:3.3.0")
     implementation("io.ktor:ktor-client-okhttp:3.3.0")
+    implementation("com.squareup.okhttp3:okhttp:5.1.0")
     implementation("io.ktor:ktor-client-content-negotiation:3.3.0")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
