@@ -8,7 +8,7 @@ import javax.inject.Singleton
 @Singleton
 class CognitiveRuntime @Inject constructor() {
     fun decisionCycle(goal: String): DecisionCycle {
-        val safeGoal = Utf8ByteLength.truncateToCodePoints(goal.trim(), MAX_GOAL_CHARS)
+        val safeGoal = Utf8ByteLength.truncateToCodePoints(goal, MAX_GOAL_CHARS).trim()
         require(safeGoal.isNotBlank()) { "Decision goal must not be blank." }
         val goalNode = DecisionNode(
             id = UUID.randomUUID().toString(),
@@ -40,7 +40,7 @@ class CognitiveRuntime @Inject constructor() {
             parents.all { parent -> cycle.nodes.any { it.id == parent } }) {
             "Decision parent references are invalid."
         }
-        val safeLabel = Utf8ByteLength.truncateToCodePoints(label.trim(), MAX_LABEL_CHARS)
+        val safeLabel = Utf8ByteLength.truncateToCodePoints(label, MAX_LABEL_CHARS).trim()
         require(safeLabel.isNotBlank()) { "Decision label must not be blank." }
         val node = DecisionNode(
             id = UUID.randomUUID().toString(),
@@ -84,14 +84,37 @@ class CognitiveRuntime @Inject constructor() {
         require(cycle.nodes.isNotEmpty() && cycle.nodes.size <= MAX_DECISION_NODES) {
             "Decision cycle size is invalid."
         }
-        require(cycle.nodes.firstOrNull { it.id == cycle.root.id } != null &&
+        require(cycle.nodes.firstOrNull()?.id == cycle.root.id &&
             cycle.nodes.map { it.id }.distinct().size == cycle.nodes.size) {
             "Decision cycle root or node identity is invalid."
+        }
+        val seen = HashSet<String>(cycle.nodes.size)
+        cycle.nodes.forEach { node ->
+            require(node.id.length <= MAX_NODE_ID_CHARS && node.id.matches(NODE_ID_PATTERN)) {
+                "Decision node ID is invalid."
+            }
+            require(node.label.length <= MAX_LABEL_CHARS &&
+                Utf8ByteLength.countUpTo(node.label, MAX_LABEL_BYTES.toLong()) != null) {
+                "Decision node label is malformed or oversized."
+            }
+            require(node.parentIds.size <= MAX_PARENTS && node.parentIds.distinct().size == node.parentIds.size &&
+                node.parentIds.all { it in seen }) {
+                "Decision node parent references are invalid or cyclic."
+            }
+            require(node.confidence.isFinite() && node.confidence in 0f..1f &&
+                node.cost.isFinite() && node.cost in 0f..MAX_COST &&
+                node.risk.isFinite() && node.risk in 0f..1f) {
+                "Decision node scores are invalid."
+            }
+            seen += node.id
         }
     }
 
     companion object {
         const val MAX_DECISION_NODES = 1_024
+        const val MAX_NODE_ID_CHARS = 128
+        const val MAX_LABEL_BYTES = 4_096
+        private val NODE_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
         const val MAX_CANDIDATES = 4_096
         const val MAX_GOAL_CHARS = 500
         const val MAX_LABEL_CHARS = 1_000
