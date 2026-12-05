@@ -315,3 +315,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **GGUF JNI Unicode correctness:** replaced JNI modified-UTF-8 APIs (`GetStringUTFChars`/`NewStringUTF`) with explicit UTF-16↔standard UTF-8 conversion for model paths, role/content arrays, prompts and generated tokens; supplementary characters and embedded NUL now follow standard UTF-8 semantics. Added a null-sampler guard (`ba4783f`). Native compile/runtime validation remains pending due absent Android NDK/llama build in this workspace.
 
 **GGUF JNI native allocation guards:** capped llama chat-template sizing before allocating native buffers and checked each sampler allocation before adding it to the chain, returning a controlled completion instead of dereferencing null on allocation failure (`0d8402c`).
+
+**Workload contract identifier CPU bounds:** workload IDs, idempotency keys and scope IDs now reject strings over 128 characters before regex matching (`b9cc7c9`).
