@@ -94,33 +94,33 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         require(epoch >= 0L) { "Invalid idempotency epoch." }
         return mutex.withLock {
             database.withTransaction {
-            val dao = database.workloadLedgerDao()
-            val now = System.currentTimeMillis()
-            dao.deleteOlderThan(now - RETENTION_MILLIS)
-            if (dao.count() >= MAX_ENTRIES) {
-                dao.deleteOldest(PRUNE_BATCH_SIZE)
-            }
-            val existing = dao.find(scopeId, epoch, idempotencyKey)
-            if (existing != null) {
-                if (existing.fingerprint != fingerprint) {
-                    return@withTransaction WorkloadResult.Failure(
-                        WorkloadFailure.CONFLICT,
-                        "Idempotency key conflict.",
-                        false,
-                        0L
-                    )
+                val dao = database.workloadLedgerDao()
+                val now = System.currentTimeMillis()
+                dao.deleteOlderThan(now - RETENTION_MILLIS)
+                if (dao.count() >= MAX_ENTRIES) {
+                    dao.deleteOldest(PRUNE_BATCH_SIZE)
                 }
-                return@withTransaction existing.toResult()
-            }
+                val existing = dao.find(scopeId, epoch, idempotencyKey)
+                if (existing != null) {
+                    if (existing.fingerprint != fingerprint) {
+                        return@withTransaction WorkloadResult.Failure(
+                            WorkloadFailure.CONFLICT,
+                            "Idempotency key conflict.",
+                            false,
+                            0L
+                        )
+                    }
+                    return@withTransaction existing.toResult()
+                }
 
-            val result = operation().let { outcome ->
-                if (outcome is WorkloadResult.Failure) {
-                    outcome.copy(safeMessage = redactPersistedMessage(outcome.safeMessage))
-                } else outcome
-            }
-            if (result.shouldPersist()) {
-                dao.insert(result.toEntity(scopeId, epoch, idempotencyKey, fingerprint))
-            }
+                val result = operation().let { outcome ->
+                    if (outcome is WorkloadResult.Failure) {
+                        outcome.copy(safeMessage = redactPersistedMessage(outcome.safeMessage))
+                    } else outcome
+                }
+                if (result.shouldPersist()) {
+                    dao.insert(result.toEntity(scopeId, epoch, idempotencyKey, fingerprint))
+                }
                 result
             }
         }
