@@ -151,6 +151,13 @@ class WorkloadDispatcherBridge(
                     true,
                     result.elapsedMs
                 )
+            WorkloadEnqueueResult.CONSENT_REQUIRED ->
+                WorkloadResult.Failure(
+                    WorkloadFailure.PERMISSION_DENIED,
+                    "Offline payload persistence requires explicit consent.",
+                    false,
+                    result.elapsedMs
+                )
         }
     }
 }
