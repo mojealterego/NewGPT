@@ -158,6 +158,15 @@ class RunnerContractTests(unittest.TestCase):
             self.assertEqual(report["payload"], "complete")
             self.assertEqual(list(report_dir.glob(".latest-*.json.tmp")), [])
 
+    @unittest.skipUnless(os.name == "posix", "directory fsync is POSIX-specific")
+    def test_atomic_report_fsyncs_parent_directory_after_replace(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            report_dir = Path(temp)
+            with patch.object(runner.os, "fsync", wraps=os.fsync) as fsync:
+                runner.persist_report(report_dir, {"durable": True})
+            self.assertEqual(fsync.call_count, 2)
+            self.assertTrue(json.loads((report_dir / "latest.json").read_text())["durable"])
+
     def test_report_replace_failure_preserves_previous_report_and_cleans_temp(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             report_dir = Path(temp)
