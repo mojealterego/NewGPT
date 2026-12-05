@@ -461,3 +461,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **System overview capability status correction:** the 50-domain UI marked Connected App Fabric `IMPLEMENTED`, although its own contract explicitly says the seed catalog is discovery metadata and most providers have no authenticated/live adapter. Changed status to `PARTIAL` and description to distinguish catalog from executable integrations (`0b40689`).
 
 **Isolated chat gate harness:** compiled copied `ChatOperationGate` with local Kotlin compiler and exercised acquire → finish callback → reacquire/LOADING state; PASS. Concurrent JUnit test source is committed but not run as repository suite.
+
+**Outbox consent enforced at storage boundary:** moved beyond bridge-only opt-in: `RoomWorkloadOutbox.enqueue` now independently returns `CONSENT_REQUIRED` and persists nothing for unconsented requests, with a terminal bridge mapping and Robolectric regression (`c9fb152`, `6218ce4`, `b2b1072`, fixtures `e11f96d`, test `51a5da7`). Direct callers cannot bypass the default privacy policy by invoking the Room port themselves.
