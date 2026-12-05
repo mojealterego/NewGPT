@@ -102,7 +102,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 3 — Runtime/agent orchestration
 
-**Checkpoint retention:** `CheckpointStore` był nieograniczoną mapą i zachowywał jeden wpis na każdy pipeline run bez TTL/clear. Dodano synchronized bounded store (256 run checkpoints), deterministyczną evikcję najstarszego i test granicy/clear (`1a9dd6e`, `4604711`); lokalny harness `kotlinc 1.9.0` potwierdził cap 256 i eviction indeksów 0..43 z 300 entries: PASS (izolowane, nie Gradle). To nadal checkpoint in-memory, nie durable resume.
+**Checkpoint retention:** `CheckpointStore` był nieograniczoną mapą i zachowywał jeden wpis na każdy pipeline run bez TTL/clear. Dodano synchronized bounded store (256 run checkpoints), deterministyczną evikcję najstarszego i test granicy/clear (`1a9dd6e`, `4604711`); lokalny harness `kotlinc 1.9.0` potwierdził cap 256 i eviction indeksów 0..43 z 300 entries: PASS (izolowane, nie Gradle). To nadal checkpoint in-memory, nie durable resume. **Payload hardening:** payload ≤32 KiB UTF-8, ID/stage bounds, malformed UTF-16 fail-closed; resave odświeża LRU insertion order zamiast ufać caller timestamp; regresje invalid/oversize/recency (`763cfe7`, `9e29061`).
 - Dispatcher, admission/capacity, cancellation, retry, deadline i izolacja błędów.
 - Testy współbieżności, idempotencji, przeciążenia i awarii adapterów.
 
