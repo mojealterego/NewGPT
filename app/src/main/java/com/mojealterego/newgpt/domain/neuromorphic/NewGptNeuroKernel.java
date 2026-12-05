@@ -58,15 +58,23 @@ public final class NewGptNeuroKernel implements AutoCloseable {
         if(closed.get())throw new RejectedExecutionException("Kernel closed");
         final double[] input=validate(signals,scope,epoch,warmth,speedup,criticality);
         final CompletableFuture<Result> answer=new CompletableFuture<>();
-        (lane==Lane.P_CRITICAL?pQueue:eQueue).execute(()->{
-            if(answer.isCancelled())return;
-            try{answer.complete(execute(input,scope,epoch,warmth,speedup,criticality));}
-            catch(Throwable e){answer.completeExceptionally(e);}
-        });
+        Runnable task=new Runnable() {
+            @Override public void run() {
+                if(answer.isCancelled())return;
+                try{answer.complete(execute(input,scope,epoch,warmth,speedup,criticality));}
+                catch(Throwable e){answer.completeExceptionally(e);}
+            }
+        };
+        try {
+            (lane==Lane.P_CRITICAL?pQueue:eQueue).execute(task);
+        } catch (RejectedExecutionException rejected) {
+            answer.completeExceptionally(new RejectedExecutionException("Kernel queue is full or closed."));
+        }
         return answer;
     }
     public synchronized Result execute(double[] signals,String scope,long epoch,
                                        double warmth,double speedup,double criticality) {
+        if(closed.get())throw new RejectedExecutionException("Kernel closed");
         double[] input=validate(signals,scope,epoch,warmth,speedup,criticality);
         long start=System.nanoTime();
         double score=0.45*warmth+0.35*Math.min(1,speedup/4)+0.20*criticality;
@@ -120,6 +128,18 @@ public final class NewGptNeuroKernel implements AutoCloseable {
         return x.clone();
     }
     @Override public void close(){
-        if(closed.compareAndSet(false,true)){pQueue.shutdownNow();eQueue.shutdownNow();}
+        if(!closed.compareAndSet(false,true))return;
+        for(Runnable queued:pQueue.shutdownNow())completeDropped(queued);
+        for(Runnable queued:eQueue.shutdownNow())completeDropped(queued);
+    }
+    private static void completeDropped(Runnable queued) {
+        if(queued instanceof CompletableFutureTask task)
+            task.answer.completeExceptionally(new CancellationException("Kernel closed before queued work started."));
+    }
+    private static final class CompletableFutureTask implements Runnable {
+        final CompletableFuture<Result> answer;
+        final Runnable action;
+        CompletableFutureTask(CompletableFuture<Result> answer,Runnable action){this.answer=answer;this.action=action;}
+        @Override public void run(){action.run();}
     }
 }
