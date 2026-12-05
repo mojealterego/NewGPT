@@ -157,12 +157,20 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, int | str]:
     statuses = [item.get("status") for item in results]
     invalid = sum(status not in VALID_STATUSES for status in statuses)
     empty_pipeline = not statuses
-    failed = empty_pipeline or any(status in ("FAIL", "BLOCKED") or status not in VALID_STATUSES for status in statuses)
+    required_skips = sum(
+        item.get("status") == "SKIPPED"
+        and item.get("classification") != "OPT_IN_REQUIRED"
+        for item in results
+    )
+    failed = empty_pipeline or required_skips > 0 or any(
+        status in ("FAIL", "BLOCKED") or status not in VALID_STATUSES
+        for status in statuses
+    )
     return {
         "result": "FAIL" if failed else "PASS",
         "total": len(results),
         "passed": sum(status == "PASS" for status in statuses),
-        "failed": sum(status == "FAIL" or status not in VALID_STATUSES for status in statuses),
+        "failed": sum(status == "FAIL" or status not in VALID_STATUSES for status in statuses) + required_skips,
         "blocked": sum(status == "BLOCKED" for status in statuses),
         "skipped": sum(status == "SKIPPED" for status in statuses),
         "invalid": invalid,
