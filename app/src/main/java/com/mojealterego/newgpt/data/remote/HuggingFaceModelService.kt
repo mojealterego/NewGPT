@@ -79,8 +79,11 @@ class HuggingFaceModelService @Inject constructor(
                             if (count < 0) break
                             if (count == 0) continue
                             written += count
-                            require(written <= MAX_MODEL_BYTES && (total == null || written <= total)) {
-                                "Model download exceeded the declared or configured size."
+                            if (written > MAX_MODEL_BYTES || (total != null && written > total)) {
+                                channel.cancel()
+                                throw IllegalStateException(
+                                    "Model download exceeded the declared or configured size."
+                                )
                             }
                             output.write(buffer, 0, count)
                             onProgress(written, total)
