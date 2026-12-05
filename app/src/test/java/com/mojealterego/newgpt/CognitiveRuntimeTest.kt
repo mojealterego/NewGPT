@@ -4,8 +4,6 @@ import com.mojealterego.newgpt.domain.agent.AgentTool
 import com.mojealterego.newgpt.domain.cognitive.CognitiveRuntime
 import com.mojealterego.newgpt.domain.cognitive.DecisionKind
 import com.mojealterego.newgpt.domain.cognitive.PolicyEngine
-import com.mojealterego.newgpt.domain.cognitive.PublicAddressResolver
-import java.net.InetAddress
 import com.mojealterego.newgpt.domain.cognitive.ToolCallGuard
 import org.junit.Assert.*
 import org.junit.Test
