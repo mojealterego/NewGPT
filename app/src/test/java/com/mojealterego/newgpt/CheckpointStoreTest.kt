@@ -22,6 +22,40 @@ class CheckpointStoreTest {
     }
 
     @Test
+    fun resavingCheckpointRefreshesRetentionOrder() {
+        val store = CheckpointStore()
+        repeat(CheckpointStore.MAX_CHECKPOINTS) { index ->
+            store.save(ExecutionCheckpoint("run-$index", "stage", "payload", index.toLong()))
+        }
+        store.save(ExecutionCheckpoint("run-0", "resumed", "latest", 0L))
+        store.save(ExecutionCheckpoint("run-new", "stage", "payload", 1L))
+
+        assertEquals(CheckpointStore.MAX_CHECKPOINTS, store.size())
+        assertNull(store.load("run-1"))
+        assertNotNull(store.load("run-0"))
+        assertNotNull(store.load("run-new"))
+    }
+
+    @Test
+    fun rejectsInvalidIdentityAndOversizedOrMalformedPayload() {
+        val store = CheckpointStore()
+        val invalid = listOf(
+            ExecutionCheckpoint("", "stage", "payload"),
+            ExecutionCheckpoint("valid", "", "payload"),
+            ExecutionCheckpoint("valid", "stage", "x".repeat(CheckpointStore.MAX_PAYLOAD_BYTES + 1)),
+            ExecutionCheckpoint("valid", "stage", "\uD800")
+        )
+        invalid.forEach { checkpoint ->
+            try {
+                store.save(checkpoint)
+                throw AssertionError("Invalid checkpoint was accepted.")
+            } catch (_: IllegalArgumentException) {
+                assertEquals(0, store.size())
+            }
+        }
+    }
+
+    @Test
     fun clearRemovesOnlyRequestedExecution() {
         val store = CheckpointStore()
         store.save(ExecutionCheckpoint("one", "planned", ""))
