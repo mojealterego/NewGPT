@@ -129,7 +129,7 @@ class AgentRuntime @Inject constructor(
     }
     companion object {
         private const val MAX_DEPENDENCY_CONTEXT_CHARS = 32_000
-        private const val MAX_AGENT_INPUT_CHARS = 64_000
+        private const val MAX_AGENT_INPUT_CHARS = 32_000
     }
 
 }
