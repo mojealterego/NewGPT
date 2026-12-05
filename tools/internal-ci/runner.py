@@ -162,7 +162,7 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
                 captured.append(chunk)
                 captured_length += len(chunk)
                 while captured_length > capture_limit:
-                    excess = captured_length - MAX_LOG_CHARS
+                    excess = captured_length - capture_limit
                     first = captured[0]
                     if len(first) <= excess:
                         captured.pop(0)
