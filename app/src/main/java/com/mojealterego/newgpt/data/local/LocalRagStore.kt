@@ -128,7 +128,10 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
                 .take(MAX_QUERY_TERMS)
             if (terms.isEmpty()) return@withLock emptyList()
 
-            load().mapNotNull { doc ->
+            load().asSequence()
+                .sortedWith(compareByDescending<RagDocument> { it.addedAt }.thenBy { it.id })
+                .take(MAX_RETRIEVAL_DOCUMENTS)
+                .mapNotNull { doc ->
                 val haystack = doc.text.lowercase(Locale.ROOT)
                 var score = 0
                 var firstHit = Int.MAX_VALUE
@@ -153,11 +156,13 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
                 .sortedByDescending { it.second }
                 .take(topK.coerceIn(1, 12))
                 .map { it.first }
+                .toList()
         }
     }
 
     companion object {
         private const val MAX_DOCUMENTS = 100
+        private const val MAX_RETRIEVAL_DOCUMENTS = 32
         private const val MAX_DOCUMENT_CHARS = 256 * 1024
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private const val MAX_NAME_CHARS = 256
