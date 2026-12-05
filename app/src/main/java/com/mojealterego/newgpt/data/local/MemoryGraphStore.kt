@@ -182,12 +182,19 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
             val remainingNodes = graph.nodes.filterNot { it.id in ids }
             val remainingIds = remainingNodes.mapTo(HashSet()) { it.id }
             val remainingEdges = graph.edges.filter { it.from in remainingIds && it.to in remainingIds }
-            val connectedIds = remainingEdges.flatMapTo(HashSet()) { listOf(it.from, it.to) }
+            val retainedMemoryIds = remainingRecords.mapTo(HashSet()) { "memory:" + it.id }
+            val associatedConceptIds = remainingEdges
+                .filter { it.from in retainedMemoryIds || it.to in retainedMemoryIds }
+                .flatMapTo(HashSet()) { edge ->
+                    if (edge.from in retainedMemoryIds) listOf(edge.to) else listOf(edge.from)
+                }
             val compactNodes = remainingNodes.filter { node ->
-                !node.id.startsWith("concept:") || node.id in connectedIds
+                !node.id.startsWith("concept:") || node.id in associatedConceptIds
             }
+            val compactIds = compactNodes.mapTo(HashSet()) { it.id }
+            val compactEdges = remainingEdges.filter { it.from in compactIds && it.to in compactIds }
             save(
-                graph.copy(nodes = compactNodes, edges = remainingEdges),
+                graph.copy(nodes = compactNodes, edges = compactEdges),
                 remainingRecords
             )
         }
