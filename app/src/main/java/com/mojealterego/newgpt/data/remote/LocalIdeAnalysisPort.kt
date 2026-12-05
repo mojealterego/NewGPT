@@ -2,6 +2,7 @@ package com.mojealterego.newgpt.data.remote
 
 import com.mojealterego.newgpt.domain.neuromorphic.IdeAnalysisPort
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadCancellation
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -48,11 +49,12 @@ class LocalIdeAnalysisPort @Inject constructor() : IdeAnalysisPort {
         }
         require(relativePath.isNotBlank() && relativePath.length <= MAX_PATH_CHARS &&
             !relativePath.startsWith('/') && !relativePath.contains('\\') &&
-            relativePath.split('/').none { it == ".." || it.isBlank() }) {
+            relativePath.split('/').none { it == ".." || it == "." || it.isBlank() }) {
             "Source path must be a normalized relative path."
         }
         require(epoch >= 0L) { "Analysis epoch is invalid." }
-        val byteCount = sourceUtf8.toByteArray(Charsets.UTF_8).size
+        val byteCount = Utf8ByteLength.countUpTo(sourceUtf8, MAX_SOURCE_BYTES.toLong())
+            ?.toInt() ?: throw IllegalArgumentException("Source is malformed or exceeds its byte budget.")
         require(byteCount <= MAX_SOURCE_BYTES) { "Source exceeds the offline analysis byte budget." }
         val lines = sourceUtf8.split('\n')
         require(lines.size <= MAX_LINES) { "Source exceeds the offline analysis line budget." }
