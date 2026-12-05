@@ -433,3 +433,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Isolated Kotlin router harness:** compiled copied router contract with `kotlinc` + local coroutines runtime; exact enum route and absent OCAF PERMISSION_DENIED/non-retryable behavior PASS. Full Hilt graph and repository tests remain uncompiled in the current environment.
 
 **Settings coroutine cancellation propagation:** `runCatching` in RAG/GGUF/HF suspend operations was swallowing `CancellationException` and reporting it as ordinary failure, preventing structured cancellation. Replaced with a shared safe-result wrapper that rethrows cancellation while mapping ordinary exceptions to fixed UI states (`268ad0b`).
+
+**Outbox replay policy DI:** bounded `WorkloadOutboxReplayer` is now constructible from the same durable outbox and routed retry/deadline executor (`893b809`); platform scheduling/automatic cadence still remains explicitly not wired.
