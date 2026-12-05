@@ -51,7 +51,10 @@ class AgentStore @Inject constructor(@ApplicationContext private val context: Co
     override suspend fun delete(id: String) {
         context.agentDataStore.edit { prefs ->
             val current = if (prefs[initializedKey] == true) decode(prefs[definitionsKey]) else defaultAgents()
-            val candidate = current.filterNot { it.id == id }
+            val candidate = current.filterNot { it.id == id }.map { agent ->
+                if (id in agent.handoffs) agent.copy(handoffs = agent.handoffs.filterNot { it == id })
+                else agent
+            }
             validateForPersistence(candidate)
             prefs[definitionsKey] = encode(candidate)
             prefs[initializedKey] = true
