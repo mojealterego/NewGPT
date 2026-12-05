@@ -447,3 +447,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **GGUF header structural gate:** importer, HF download publication and Kotlin JNI entry now require the 24-byte GGUF header, supported v1–v3 version, positive bounded tensor count and bounded metadata count rather than accepting a 4-byte magic-only file. Added structural boundary tests and updated SAF fixtures (`d0b2772`, `f9b1e38`, `e3364b6`, `af02f09`, `dcdfb8d`, `3fda8b4`, fixture correction `9373a50`). This is a conservative header preflight, not a complete tensor/metadata parser; llama.cpp remains authoritative and native build/runtime is unverified.
 
 **GGUF header constant cleanup:** source scan found two remaining references to the removed 4-byte constant in importer cache/free-space checks; replaced them with the shared 24-byte validator constant (`81e0e19`).
+
+**Isolated GGUF header harness:** compiled copied validator using local `kotlinc`; valid v3 header passes, invalid version, oversized tensor count and truncated header fail. PASS is limited to header policy logic; Robolectric/native build still blocked.
