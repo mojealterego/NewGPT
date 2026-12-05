@@ -407,3 +407,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Neuromorphic queue shutdown completion:** queued `CompletableFuture`s were silently abandoned by `shutdownNow`, leaving callers waiting forever; queue rejection also threw before returning a completed future. Tasks now retain their completion handle, reject/close resolves queued futures exceptionally, and regression covers shutdown of a full lane (`936fa4c`, handle correction `310b2f4`, `42a3ffa`, cancellation fixture `12cd7e0`).
 
 **Settings validation error UI:** the save button previously invoked three validators/writers sequentially and navigated away even if an oversized credential threw. Added aggregate prevalidation, fixed safe save status and navigation only on success; users retain the form on failure (`9b40e1f`, `3329802`). Cross-store disk failure is not a true atomic transaction and is documented as a remaining consistency risk.
+
+**Partial legacy credential migration regression:** corrected migration so a legacy file containing only one API key cannot overwrite the other already-encrypted credential with an empty value; added test (`a54ed81`, `c297ae8`).
