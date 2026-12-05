@@ -52,8 +52,9 @@ def is_fresh_valid_apk(path: Path, build_started_ns: int) -> bool:
             with archive.open(manifest) as stream:
                 content = stream.read(MAX_MANIFEST_BYTES + 1)
                 return 0 < len(content) <= MAX_MANIFEST_BYTES and stream.read(1) == b""
-    except (OSError, EOFError, KeyError, RuntimeError, NotImplementedError,
-            lzma.LZMAError, zlib.error, zipfile.BadZipFile, zipfile.LargeZipFile):
+    except Exception:
+        # ZIP metadata and decompression are untrusted; any parser/runtime
+        # failure rejects the artifact rather than allowing installation.
         return False
 
 
