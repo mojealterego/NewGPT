@@ -41,7 +41,7 @@ class MessageDaoRecentTest {
             assertEquals("tie-second", recent[0].id)
             assertEquals("tie-first", recent[1].id)
             assertEquals(61L, recent.last().timestamp)
-            assertTrue(recent.zipWithNext().all { (left, right) -> left.timestamp > right.timestamp })
+            assertTrue(recent.zipWithNext().all { (left, right) -> left.timestamp >= right.timestamp })
             assertTrue(recent.none { it.conversationId != "primary" })
             val observed = dao.observe("primary").first()
             assertEquals(listOf("tie-first", "tie-second"), observed.takeLast(2).map { it.id })
