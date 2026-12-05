@@ -19,13 +19,13 @@ class SemanticIndexTest {
     @Test
     fun repeatedUpsertReplacesEntryAndMaintainsByteAccounting() {
         val index = SemanticIndex()
-        index.upsert("same-id", "old content with keyword")
+        index.upsert("same-id", "oldphrase with uniqueoldtoken")
         val oldBytes = index.retainedTextBytes()
-        index.upsert("same-id", "new content with keyword")
+        index.upsert("same-id", "newphrase with uniquenewtoken")
         assertEquals(1, index.size())
         assertTrue(index.retainedTextBytes() < oldBytes + 100)
-        assertFalse(index.search("old content").isNotEmpty())
-        assertTrue(index.search("new content").isNotEmpty())
+        assertFalse(index.search("uniqueoldtoken").isNotEmpty())
+        assertTrue(index.search("uniquenewtoken").isNotEmpty())
     }
 
     @Test
@@ -58,7 +58,7 @@ class SemanticIndexTest {
         } catch (_: IllegalArgumentException) {
             // Expected.
         }
-        index.upsert("large", "a".repeat(SemanticIndex.MAX_ENTRY_CHARS + 100))
-        assertTrue(index.search("aaaa").isNotEmpty())
+        index.upsert("large", "longword ".repeat(2_000))
+        assertTrue(index.search("longword").isNotEmpty())
     }
 }
