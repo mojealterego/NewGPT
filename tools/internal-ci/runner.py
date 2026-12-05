@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import Any
 
@@ -124,8 +125,34 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
             text=True, encoding="utf-8", errors="replace", shell=False,
             **process_options,
         )
+        # Drain stdout continuously but retain only a bounded tail. communicate()
+        # buffers the entire child output in RAM and can OOM the host on noisy tools.
+        captured: list[str] = []
+        captured_length = 0
+
+        def drain_output() -> None:
+            nonlocal captured_length
+            assert proc.stdout is not None
+            while True:
+                chunk = proc.stdout.read(4096)
+                if not chunk:
+                    break
+                captured.append(chunk)
+                captured_length += len(chunk)
+                while captured_length > MAX_LOG_CHARS:
+                    excess = captured_length - MAX_LOG_CHARS
+                    first = captured[0]
+                    if len(first) <= excess:
+                        captured.pop(0)
+                        captured_length -= len(first)
+                    else:
+                        captured[0] = first[excess:]
+                        captured_length -= excess
+
+        reader = threading.Thread(target=drain_output, daemon=True)
+        reader.start()
         try:
-            stdout, _ = proc.communicate(timeout=action.get("timeout_seconds", 900))
+            proc.wait(timeout=action.get("timeout_seconds", 900))
         except subprocess.TimeoutExpired:
             if os.name == "posix":
                 try:
@@ -134,14 +161,20 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
                     pass
             else:
                 proc.kill()
-            stdout, _ = proc.communicate()
+            proc.wait()
             code, status, classification = 124, "FAIL", "TIMEOUT"
-            output = redact(stdout + "\nAction exceeded its timeout.", base)
         else:
             code = proc.returncode
             status = "PASS" if code == 0 else "FAIL"
             classification = None if code == 0 else "COMMAND_FAILURE"
-            output = redact(stdout, base)
+        reader.join()
+        if proc.stdout is not None:
+            proc.stdout.close()
+        stdout = "".join(captured)
+        output = redact(
+            stdout + ("\nAction exceeded its timeout." if classification == "TIMEOUT" else ""),
+            base,
+        )
     except FileNotFoundError as exc:
         code, status, classification = 127, "BLOCKED", "TOOL_UNAVAILABLE"
         output = redact(f"Executable unavailable: {Path(str(exc.filename)).name}", base)
