@@ -46,10 +46,10 @@ class ChatRequestValidatorTest {
     @Test
     fun rejectsControlAndMalformedConversationIdentifiers() {
         assertThrows(ChatInputException::class.java) {
-            ChatRequestValidator.validate("conversation\\nother", "valid")
+            ChatRequestValidator.validate("conversation\nother", "valid")
         }
         assertThrows(ChatInputException::class.java) {
-            ChatRequestValidator.validate("conversation\\uD800", "valid")
+            ChatRequestValidator.validate("conversation\uD800", "valid")
         }
     }
 
