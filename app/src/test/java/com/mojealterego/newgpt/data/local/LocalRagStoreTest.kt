@@ -38,15 +38,29 @@ class LocalRagStoreTest {
 
     @Test
     fun concurrentImportsAreSerializedAndRetrievalIsBounded() = runBlocking {
+        val sources = (0 until 8).map { index ->
+            File(context.cacheDir, "rag-concurrent-$index.txt").apply {
+                writeText("lamp photosynthesis " + "context ".repeat(20_000))
+            }
+        }
         coroutineScope {
-            (0 until 8).map {
-                async(Dispatchers.IO) { store.importUri(Uri.fromFile(sourceFile)) }
+            sources.map { source ->
+                async(Dispatchers.IO) { store.importUri(Uri.fromFile(source)) }
             }.awaitAll()
         }
         assertEquals(8, store.count())
         val result = store.retrieve("lamp photosynthesis", topK = 8)
         assertEquals(8, result.size)
         assertTrue(result.all { it.text.length <= 6_000 })
+    }
+
+    @Test
+    fun repeatedImportOfSameUriUpdatesOneRecordIdempotently() = runBlocking {
+        store.importUri(Uri.fromFile(sourceFile))
+        sourceFile.writeText("new unique replacement content")
+        store.importUri(Uri.fromFile(sourceFile))
+        assertEquals(1, store.count())
+        assertEquals("new unique replacement content", store.retrieve("replacement", 1).single().text)
     }
 
     @Test
