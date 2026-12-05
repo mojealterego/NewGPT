@@ -178,14 +178,17 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
         mutex.withLock {
             val (graph, records) = load()
             val ids = records.filter { it.kind == "working" }.map { "memory:" + it.id }.toSet()
+            val remainingRecords = records.filter { it.kind != "working" }
             val remainingNodes = graph.nodes.filterNot { it.id in ids }
             val remainingIds = remainingNodes.mapTo(HashSet()) { it.id }
+            val remainingEdges = graph.edges.filter { it.from in remainingIds && it.to in remainingIds }
+            val connectedIds = remainingEdges.flatMapTo(HashSet()) { listOf(it.from, it.to) }
+            val compactNodes = remainingNodes.filter { node ->
+                !node.id.startsWith("concept:") || node.id in connectedIds
+            }
             save(
-                graph.copy(
-                    nodes = remainingNodes,
-                    edges = graph.edges.filter { it.from in remainingIds && it.to in remainingIds }
-                ),
-                records.filter { it.kind != "working" }
+                graph.copy(nodes = compactNodes, edges = remainingEdges),
+                remainingRecords
             )
         }
     }
