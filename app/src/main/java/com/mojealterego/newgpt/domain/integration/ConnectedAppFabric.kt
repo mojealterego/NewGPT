@@ -486,6 +486,7 @@ object ConnectedAppFabricSeed {
  */
 object ConnectedAppFabricPolicy {
     const val TARGET_CATALOG_CAPACITY = 10_000
+    const val MAX_QUERY_CHARS = 256
     const val MAX_ACTIONS_PER_APP = 512
     const val MAX_SEARCH_RESULTS = 100
     const val MAX_PARALLEL_CONNECTORS = 16
@@ -494,16 +495,19 @@ object ConnectedAppFabricPolicy {
     val primaryCategories = FabricCategory.entries.toList()
 
     fun search(query: String): List<FabricAppDescriptor> {
+        if (query.length > MAX_QUERY_CHARS || query.any { it.isISOControl() }) return emptyList()
         if (query.isBlank()) return ConnectedAppFabricSeed.apps.take(MAX_SEARCH_RESULTS)
+        val normalizedQuery = query.trim().lowercase()
+        if (normalizedQuery.isEmpty()) return ConnectedAppFabricSeed.apps.take(MAX_SEARCH_RESULTS)
         return ConnectedAppFabricSeed.apps
             .asSequence()
             .map { app ->
                 val haystack = listOf(app.name, app.id, app.category.title, app.tags.joinToString(" ")).joinToString(" ")
                 val score = haystack.lowercase().let { text ->
                     when {
-                        app.name.equals(query, true) -> 100
-                        app.name.contains(query, true) -> 80
-                        text.contains(query.lowercase()) -> 40
+                        app.name.equals(normalizedQuery, true) -> 100
+                        app.name.contains(normalizedQuery, true) -> 80
+                        text.contains(normalizedQuery) -> 40
                         else -> 0
                     }
                 }
