@@ -9,6 +9,7 @@ import com.mojealterego.newgpt.domain.cognitive.MemoryKind
 import com.mojealterego.newgpt.domain.cognitive.Supervisor
 import com.mojealterego.newgpt.domain.model.ProviderConfig
 import com.mojealterego.newgpt.domain.repository.ChatRepository
+import com.mojealterego.newgpt.domain.repository.ChatRequestValidator
 import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -32,6 +33,7 @@ class AgentRuntime @Inject constructor(
     ): AgentRunResult {
         val agent = agents.get(agentId) ?: error("Nie znaleziono agenta: " + agentId)
         check(agent.enabled) { "Agent jest wyłączony: " + agent.name }
+        ChatRequestValidator.validate(conversationId, prompt, agent.systemPrompt)
 
         val cycle = cognition.decisionCycle(prompt)
         memory.remember(
@@ -47,11 +49,10 @@ class AgentRuntime @Inject constructor(
             "[" + it.kind + "] " + it.content
         }.let { Utf8ByteLength.truncateToCodePoints(it, 12_000) }
 
-        val enrichedPrompt = if (grounding.isBlank()) {
-            prompt
-        } else {
-            prompt + "\n\nCognitive context:\n" + grounding
-        }
+        val enrichedPrompt = Utf8ByteLength.truncateToBytes(
+            if (grounding.isBlank()) prompt else prompt + "\n\nCognitive context:\n" + grounding,
+            ChatRequestValidator.MAX_PROMPT_BYTES.toLong()
+        )
 
         val response = chat.sendAgentMessage(
             conversationId,
