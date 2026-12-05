@@ -175,3 +175,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Zasada statusowania
 `DONE` tylko po dowodzie testowym/kompilacyjnym; `IN_PROGRESS` dla prac rozpoczętych; `BLOCKED` z opisanym blokującym czynnikiem; `NOT_STARTED` dla kolejnych punktów. Procent całości będzie liczony dopiero po ustaleniu wag i zakresu; bez arbitralnych procentów.
+
+**Internal CI subprocess output memory bound:** runner previously used `communicate()` and buffered arbitrary child stdout/stderr in RAM before applying the 12k-character report cap, allowing noisy build/test processes to exhaust the host. Output is now continuously drained while only a bounded tail is retained; timeout process-group termination remains intact. Added a 2 MB stdout regression asserting bounded exact tail (`9340a93`, `9300f3d`). Source/test committed; local execution unavailable without checkout, so no test PASS claim.
