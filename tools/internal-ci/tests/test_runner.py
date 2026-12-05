@@ -184,5 +184,16 @@ class RunnerContractTests(unittest.TestCase):
                 runner.load_config(config)
 
 
+    def test_redaction_covers_short_secrets_and_access_credentials(self):
+        output = runner.redact(
+            "access_key=access-secret credential=credential-secret",
+            {"AWS_ACCESS_KEY_ID": "abc", "SERVICE_CREDENTIAL": "credential-secret"},
+        )
+        self.assertNotIn("abc", output)
+        self.assertNotIn("access-secret", output)
+        self.assertNotIn("credential-secret", output)
+        self.assertIn("[REDACTED]", output)
+
+
 if __name__ == "__main__":
     unittest.main()
