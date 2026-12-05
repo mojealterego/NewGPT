@@ -41,6 +41,7 @@ class ToolExecutionGateway @Inject constructor(
         const val MAX_ARGUMENT_VALUE_CHARS = 16_384
         const val MAX_ACTOR_CHARS = 128
         private val REQUEST_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+        private val TOOL_ID_PATTERN = Regex("[a-z0-9][a-z0-9-]{0,63}")
     }
 
     @Synchronized
@@ -50,6 +51,7 @@ class ToolExecutionGateway @Inject constructor(
 
     private fun isBoundedRequest(request: ToolExecutionRequest): Boolean {
         if (!request.executionId.matches(REQUEST_ID_PATTERN)) return false
+        if (!request.tool.id.matches(TOOL_ID_PATTERN)) return false
         if (request.actor.length !in 1..MAX_ACTOR_CHARS ||
             request.actor.any { it.isISOControl() }) return false
         if (request.arguments.size > MAX_ARGUMENT_COUNT) return false
