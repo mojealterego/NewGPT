@@ -84,7 +84,56 @@ def simulate_secret_redaction() -> dict:
     require(parsed["ordinary"] == "preserved", "redaction damaged ordinary JSON")
     require("[REDACTED]" in parsed["authorization"], "authorization was not redacted")
     require("[REDACTED]" in parsed["client_secret"], "client secret was not redacted")
-    return {"simulation": "secret-redaction", "result": "PASS", "json_parseable": True}
+
+    escaped_secret = 'quoted"' + chr(10) + " unicode ☃"
+    escaped_source = json.dumps({"unlabelled": escaped_secret}, ensure_ascii=True)
+    escaped_clean = runner.redact(escaped_source, {"SIMULATION_SECRET": escaped_secret})
+    require(json.loads(escaped_clean)["unlabelled"] == "[REDACTED]",
+            "JSON-escaped environment secret was not redacted")
+
+    boundary_secret = "BOUNDARY_" + "q" * 96
+    boundary_code = (
+        "import os,sys; sys.stdout.write('P'*"
+        + str(runner.MAX_LOG_CHARS - 10)
+        + "+os.environ['CI_SECRET']+'S'*"
+        + str(runner.MAX_LOG_CHARS - 20)
+        + ")"
+    )
+    boundary = runner.execute({
+        "id": "sim-secret-boundary",
+        "command": [sys.executable, "-c", boundary_code],
+        "_resolved_cwd": ROOT,
+        "timeout_seconds": 5,
+    }, env={"CI_SECRET": boundary_secret, "PATH": os.environ.get("PATH", "")})
+    require(boundary["status"] == "PASS", "boundary-output subprocess failed")
+    require(boundary_secret[20:] not in boundary["output"],
+            "environment secret leaked across log-tail boundary")
+
+    bearer = "b" * 140 + ".signature"
+    bearer_code = (
+        "import sys; sys.stdout.write('P'*"
+        + str(runner.MAX_LOG_CHARS - 10)
+        + "+'Bearer " + bearer + "'+'S'*"
+        + str(runner.MAX_LOG_CHARS - 20)
+        + ")"
+    )
+    bearer_result = runner.execute({
+        "id": "sim-bearer-boundary",
+        "command": [sys.executable, "-c", bearer_code],
+        "_resolved_cwd": ROOT,
+        "timeout_seconds": 5,
+    }, env={"PATH": os.environ.get("PATH", "")})
+    require(bearer_result["status"] == "PASS", "boundary-Bearer subprocess failed")
+    require(bearer[60:] not in bearer_result["output"],
+            "Bearer token leaked across log-tail boundary")
+    return {
+        "simulation": "secret-redaction",
+        "result": "PASS",
+        "json_parseable": True,
+        "escaped_environment_secret_checked": True,
+        "env_secret_tail_boundary_checked": True,
+        "bearer_tail_boundary_checked": True,
+    }
 
 
 def simulate_pipeline_exit_and_report() -> dict:
@@ -237,9 +286,15 @@ def simulate_fail_closed() -> dict:
         "blocked": [{"status": "BLOCKED"}],
         "required-skip": [{"status": "SKIPPED", "classification": "UPSTREAM_ACTION_FAILED"}],
         "no-real-pass": [{"status": "SKIPPED", "classification": "OPT_IN_REQUIRED"}],
+        "null-status": [{"status": None}],
+        "unhashable-list-status": [{"status": []}],
+        "unhashable-map-status": [{"status": {}}],
     }
     for name, results in cases.items():
-        require(runner.summarize(results)["result"] == "FAIL", f"{name} must fail closed")
+        summary = runner.summarize(results)
+        require(summary["result"] == "FAIL", f"{name} must fail closed")
+        if name.endswith("-status"):
+            require(summary["invalid"] == 1, f"{name} must be counted as invalid")
     allowed = [
         {"status": "PASS"},
         {"status": "SKIPPED", "classification": "OPT_IN_REQUIRED"},
