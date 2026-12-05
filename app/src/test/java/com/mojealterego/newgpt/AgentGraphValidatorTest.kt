@@ -51,6 +51,11 @@ class AgentGraphValidatorTest {
         assertTrue(result.errors.any { it.contains("cykl", ignoreCase = true) })
     }
 
+    @Test fun rejectsOversizedPersistedSystemPrompt() {
+        val malformed = AgentDefinition("agent", "Agent", "Description", "x".repeat(32_001))
+        assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
+    }
+
     @Test fun rejectsRegistryAboveExplicitBound() {
         val agents = (0..4096).map { index ->
             AgentDefinition("agent-$index", "Agent $index", "description", "prompt")
