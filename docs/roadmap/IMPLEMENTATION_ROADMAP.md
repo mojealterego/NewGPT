@@ -383,3 +383,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **GGUF JNI model-load boundary:** Kotlin engine now rejects content URIs, missing/non-regular/oversized files and non-GGUF magic before loading the native library (`98fca26`); malformed local path failures are handled before llama.cpp mmap/allocation.
 
 **SAF model import replacement atomicity:** switched final copy from delete-then-rename (which could erase the old model on a rename failure) to same-directory atomic replace (`51556a0`).
+
+**Red-team prototype credibility:** replaced random/non-repeatable case IDs with seed/index SHA-256 identities, validates bounded case inputs, and evaluates observed block signal together with output bounds/credential disclosure detection instead of blindly echoing `blocked`. Added deterministic, false-block and secret-leak regressions (`9851ac5`, `377c1cf`, `891d785`). This remains a conservative static audit of a harness-provided outcome, not a live adversarial model evaluation or a security certification.
