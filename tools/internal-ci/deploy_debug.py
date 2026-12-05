@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import lzma
 import os
 from pathlib import Path
 import shutil
@@ -50,8 +51,8 @@ def is_fresh_valid_apk(path: Path, build_started_ns: int) -> bool:
             with archive.open(manifest) as stream:
                 content = stream.read(MAX_MANIFEST_BYTES + 1)
                 return 0 < len(content) <= MAX_MANIFEST_BYTES and stream.read(1) == b""
-    except (OSError, EOFError, KeyError, RuntimeError,
-            zipfile.BadZipFile, zipfile.LargeZipFile):
+    except (OSError, EOFError, KeyError, RuntimeError, NotImplementedError,
+            lzma.LZMAError, zipfile.BadZipFile, zipfile.LargeZipFile):
         return False
 
 
