@@ -17,6 +17,7 @@ import com.mojealterego.newgpt.domain.model.ProviderType
 import com.mojealterego.newgpt.domain.repository.ChatRepository
 import com.mojealterego.newgpt.domain.repository.ChatRequestIdempotency
 import com.mojealterego.newgpt.domain.strategy.AiInferenceStrategy
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -158,7 +159,7 @@ class ChatRepositoryImpl @Inject constructor(
             if (pref.ragEnabled) {
                 rag.retrieve(prompt, pref.ragTopK).forEach { doc ->
                     if (retainedContextChars >= MAX_CONTEXT_CHARS) return@forEach
-                    appendBoundedContext("[RAG: ${doc.name.take(MAX_CONTEXT_LABEL_CHARS)}]", doc.text, MAX_RAG_ITEM_CHARS)
+                    appendBoundedContext("[RAG: ${Utf8ByteLength.truncateToCodePoints(doc.name, MAX_CONTEXT_LABEL_CHARS)}]", doc.text, MAX_RAG_ITEM_CHARS)
                 }
             }
             if (pref.permanentMemoryEnabled) {
