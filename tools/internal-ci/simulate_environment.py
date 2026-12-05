@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import time
 
 import runner
@@ -116,6 +117,39 @@ def simulate_pipeline_exit_and_report() -> dict:
     return {"simulation": "pipeline-exit-report-integrity", "result": "PASS"}
 
 
+def simulate_atomic_concurrent_report_writers(report_dir: Path) -> dict:
+    """Race independent report writers and validate the final atomic document."""
+    report_dir.mkdir(parents=True, exist_ok=True)
+    target = report_dir / "latest.json"
+    failures: list[str] = []
+    barrier = threading.Barrier(8)
+
+    def writer(index: int) -> None:
+        payload = {
+            "writer": index,
+            "marker": "W" * 2048,
+            "nested": {"sequence": list(range(32))},
+        }
+        try:
+            barrier.wait(timeout=3)
+            runner.persist_report(report_dir, payload)
+        except Exception as exc:
+            failures.append(type(exc).__name__)
+
+    threads = [threading.Thread(target=writer, args=(index,)) for index in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=8)
+    require(not any(thread.is_alive() for thread in threads), "report writer deadlocked")
+    require(not failures, "atomic writer raised during contention")
+    final = json.loads(target.read_text(encoding="utf-8"))
+    require(0 <= final["writer"] < 8, "final report is not one complete writer payload")
+    require(len(final["marker"]) == 2048, "atomic report content was torn")
+    require(not list(report_dir.glob(".latest-*.tmp")), "atomic report left temporary files")
+    return {"simulation": "atomic-concurrent-report-writers", "result": "PASS", "writers": 8}
+
+
 def simulate_fail_closed() -> dict:
     cases = {
         "empty": [],
@@ -143,6 +177,7 @@ def main() -> int:
             simulate_timeout(reports),
             simulate_secret_redaction(),
             simulate_pipeline_exit_and_report(),
+            simulate_atomic_concurrent_report_writers(reports),
             simulate_fail_closed(),
         ]
     elapsed = round(time.monotonic() - started, 3)
