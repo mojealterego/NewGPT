@@ -81,14 +81,18 @@ object AgentGraphValidator {
         if (agent.tools.size > MAX_DECLARATIONS) {
             addError(errors, "Agent tool declarations exceed their limit.")
         } else {
-            if (agent.tools.any { it.length > MAX_DECLARATION_LENGTH || !it.matches(DECLARATION_PATTERN) }) {
+            val toolsWellFormed = agent.tools.all {
+                it.length <= MAX_DECLARATION_LENGTH && it.matches(DECLARATION_PATTERN)
+            }
+            if (!toolsWellFormed) {
                 addError(errors, "Agent tool declaration is invalid.")
+            } else {
+                if (agent.tools.distinct().size != agent.tools.size) {
+                    addError(errors, "Agent tool declarations contain duplicates.")
+                }
+                agent.tools.filter { AgentToolCatalog.find(it) == null }
+                    .forEach { addError(errors, "Agent declares an unknown tool.") }
             }
-            if (agent.tools.distinct().size != agent.tools.size) {
-                addError(errors, "Agent tool declarations contain duplicates.")
-            }
-            agent.tools.filter { AgentToolCatalog.find(it) == null }
-                .forEach { addError(errors, "Agent declares an unknown tool.") }
         }
         if (agent.skills.size > MAX_DECLARATIONS) {
             addError(errors, "Agent skill declarations exceed their limit.")
@@ -103,13 +107,15 @@ object AgentGraphValidator {
         if (agent.handoffs.size > MAX_HANDOFFS) {
             addError(errors, "Agent handoff list exceeds its limit.")
         } else {
-            if (agent.handoffs.any { !isValidAgentId(it) }) {
+            val handoffsWellFormed = agent.handoffs.all(::isValidAgentId)
+            if (!handoffsWellFormed) {
                 addError(errors, "Agent handoff declaration is invalid.")
+            } else {
+                if (agent.handoffs.distinct().size != agent.handoffs.size) {
+                    addError(errors, "Agent handoff list contains duplicates.")
+                }
+                if (agent.id in agent.handoffs) addError(errors, "Agent cannot hand off to itself.")
             }
-            if (agent.handoffs.distinct().size != agent.handoffs.size) {
-                addError(errors, "Agent handoff list contains duplicates.")
-            }
-            if (agent.id in agent.handoffs) addError(errors, "Agent cannot hand off to itself.")
         }
     }
 
