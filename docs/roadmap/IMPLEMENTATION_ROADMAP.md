@@ -303,3 +303,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Semantic index identifier CPU bound:** ID validation now rejects overlength identifiers before regex evaluation (`a72a6b9`).
 
 **Chat repository compile/import correction:** source inspection found the newly introduced Unicode helper referenced unqualified without its import (and a remaining UTF-16 `.take()` on RAG labels). Added import and code-point-safe label clipping (`8bf57d8`).
+
+**Durable workload fingerprint canonicalization:** replaced NUL-joined outbox request fields with SHA-256 length-prefixed UTF-8 fields, preventing ambiguous serialization and preserving exact idempotency comparison (`5f9a832`).
