@@ -217,8 +217,15 @@ class RoomWorkloadOutbox @Inject constructor(
                 val dao = database.workloadOutboxDao()
                 dao.deadLetterExhausted(nowEpochMs)
                 val candidate = dao.findClaimable(nowEpochMs) ?: return@withTransaction null
+                val effectiveLeaseMillis = maxOf(leaseDurationMs, candidate.budgetMs + LEASE_SAFETY_MILLIS)
+                require(effectiveLeaseMillis <= MAX_LEASE_MILLIS) {
+                    "Outbox lease cannot cover the workload execution budget."
+                }
+                require(nowEpochMs <= Long.MAX_VALUE - effectiveLeaseMillis) {
+                    "Outbox lease timestamp overflows."
+                }
                 val token = UUID.randomUUID().toString()
-                val until = nowEpochMs + leaseDurationMs
+                val until = nowEpochMs + effectiveLeaseMillis
                 if (dao.claim(
                         candidate.scopeId, candidate.epoch, candidate.idempotencyKey,
                         token, nowEpochMs, until
@@ -317,6 +324,7 @@ class RoomWorkloadOutbox @Inject constructor(
         private const val RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1_000L
         private const val MIN_LEASE_MILLIS = 1_000L
         private const val MAX_LEASE_MILLIS = 300_000L
+        private const val LEASE_SAFETY_MILLIS = 30_000L
         private const val STATUS_QUEUED = "QUEUED"
         private const val STATUS_DEAD = "DEAD"
     }
