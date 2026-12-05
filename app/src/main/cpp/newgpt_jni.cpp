@@ -9,6 +9,7 @@
 #include <vector>
 
 static std::once_flag g_backendInit;
+static constexpr int32_t MAX_CHAT_TEMPLATE_BYTES = 1'048'576;
 
 static void appendUtf8(std::string& output, uint32_t codePoint) {
     if (codePoint <= 0x7f) {
@@ -196,7 +197,7 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_formatChatNative(
 
     int32_t required = llama_chat_apply_template(
         tmpl, messages.data(), messages.size(), true, nullptr, 0);
-    if (required < 0) return nullptr;
+    if (required < 0 || required > MAX_CHAT_TEMPLATE_BYTES) return nullptr;
 
     std::vector<char> buffer(static_cast<size_t>(required) + 1);
     int32_t written = llama_chat_apply_template(
@@ -261,9 +262,22 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_generateNative(
         notifyComplete(env, callback);
         return;
     }
-    llama_sampler_chain_add(sampler, llama_sampler_init_temp(std::max(0.0f, static_cast<float>(temperature))));
-    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(std::clamp(static_cast<float>(topP), 0.05f, 1.0f), 1));
-    llama_sampler_chain_add(sampler, llama_sampler_init_dist(1234));
+    llama_sampler* temperatureSampler =
+        llama_sampler_init_temp(std::max(0.0f, static_cast<float>(temperature)));
+    llama_sampler* topPSampler =
+        llama_sampler_init_top_p(std::clamp(static_cast<float>(topP), 0.05f, 1.0f), 1);
+    llama_sampler* distributionSampler = llama_sampler_init_dist(1234);
+    if (!temperatureSampler || !topPSampler || !distributionSampler) {
+        if (temperatureSampler) llama_sampler_free(temperatureSampler);
+        if (topPSampler) llama_sampler_free(topPSampler);
+        if (distributionSampler) llama_sampler_free(distributionSampler);
+        llama_sampler_free(sampler);
+        notifyComplete(env, callback);
+        return;
+    }
+    llama_sampler_chain_add(sampler, temperatureSampler);
+    llama_sampler_chain_add(sampler, topPSampler);
+    llama_sampler_chain_add(sampler, distributionSampler);
 
     llama_batch batch = llama_batch_get_one(promptTokens.data(), promptTokens.size());
     const int generationLimit = std::max(64, std::min(8192, static_cast<int>(maxTokens)));
