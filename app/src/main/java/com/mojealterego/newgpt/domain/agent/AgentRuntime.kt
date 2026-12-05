@@ -92,12 +92,19 @@ class AgentRuntime @Inject constructor(
         agentIds: List<String>,
         conversationId: String,
         prompt: String,
-        config: ProviderConfig
+        config: ProviderConfig,
+        operationId: String? = null
     ): ExecutionReport {
         require(agentIds.isNotEmpty()) { "Pipeline wymaga co najmniej jednego agenta." }
+        require(operationId == null || operationId.matches(PIPELINE_OPERATION_ID_PATTERN)) {
+            "Pipeline operation ID is invalid."
+        }
 
         val registry = agents.agents.first()
-        val plan = AgentPipelinePlanner.createPlan(agentIds, registry, prompt, maxRetries = 1)
+        val plan = AgentPipelinePlanner.createPlan(
+            agentIds, registry, prompt, maxRetries = 1,
+            planId = operationId ?: java.util.UUID.randomUUID().toString()
+        )
         checkpoints.save(ExecutionCheckpoint(plan.id, "planned", "nodes=" + plan.nodes.size))
 
         val report = scheduler.execute(plan, maxParallel = 4) { node, previous ->
@@ -146,6 +153,6 @@ class AgentRuntime @Inject constructor(
     companion object {
         private const val MAX_DEPENDENCY_CONTEXT_CHARS = 32_000
         private const val MAX_AGENT_INPUT_CHARS = 32_000
-    }
+        private val PIPELINE_OPERATION_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")\n    }
 
 }
