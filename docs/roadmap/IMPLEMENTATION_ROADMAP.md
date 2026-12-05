@@ -35,6 +35,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Terminal receipts:** SUCCEEDED usuwa niepotrzebny error field, CANCELLED nie zachowuje output ani błędu dostarczonego przez adapter; regresja sprawdza sekret w cancelled receipt (`77d02a0`, `d1a7e7d`).
+
 **Prompt budget runtime:** agregat rezultatów zależności i finalny prompt przekazywany do ChatRepository są limitowane do 32k/64k znaków, niezależnie od limitów DAG na UTF-8 bytes, aby nie rozbudowywać niekontrolowanie kontekstu wieloagentowego (`f9b2d9d`).
 
 **Retry semantyka:** `AgentNodeResult` rozróżnia błędy retryable/permanent. Scheduler respektuje `retryable=false`, nie ponawia deterministycznego odrzucenia Supervisor i nie kopiuje treści błędu executora do raportu. Dodano regresję sprawdzającą pojedyncze wywołanie i brak wycieku (`27ee51d`, `ab0347e`, `44b0a20`, `d4b5e87`).
