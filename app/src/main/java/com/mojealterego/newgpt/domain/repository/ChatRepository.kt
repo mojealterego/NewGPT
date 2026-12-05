@@ -11,7 +11,8 @@ interface ChatRepository {
         conversationId: String,
         prompt: String,
         config: ProviderConfig,
-        systemPrompt: String
+        systemPrompt: String,
+        idempotencyKey: String? = null
     ): String
     suspend fun clearHistory(conversationId: String)
 }
