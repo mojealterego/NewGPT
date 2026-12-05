@@ -27,6 +27,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Dodatkowa granica redakcji:** uwzględniono sekrety w cytowanych wartościach zawierających spacje (w tym Bearer), zachowując cudzysłowy i poprawny JSON. Dodano regresję dla obu przypadków (`ec9d492`); wzorzec zweryfikowano lokalnie na przykładowych payloadach.
 
+**Redakcja bearer bez etykiety:** logi zawierające samodzielny prefiks `Bearer` (bez `Authorization:`/nazwy pola) są teraz redagowane; dodano regresję dla tokenu base64url. Zmiany: `1465d01`, `b55dfb5`. Test pozostaje nieuruchomiony na pełnym checkoutcie i nie jest raportowany jako PASS.
+
 **Fail-closed dla pominiętych wymaganych akcji:** summary nie traktuje `SKIPPED` jako sukcesu, chyba że akcja została pominięta wyłącznie z powodu jawnego opt-in (`OPT_IN_REQUIRED`). Dodano regresję dla pominięcia wynikającego z błędu upstream (`56dcfc4`, `4c5720e`).
 
 **Brak pozytywnej walidacji:** summary wymaga co najmniej jednej rzeczywiście wykonanej akcji `PASS`; pipeline składający się wyłącznie z opt-in `SKIPPED` nie może zakończyć się sukcesem. Regresja testowa (`0e406b1`, `546fc64`).
