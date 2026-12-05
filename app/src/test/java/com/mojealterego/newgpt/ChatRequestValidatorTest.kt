@@ -21,6 +21,12 @@ class ChatRequestValidatorTest {
     }
 
     @Test
+    fun acceptsPrefixedMaximumLengthAgentConversationId() {
+        val conversationId = "agent:" + "a".repeat(128)
+        ChatRequestValidator.validate(conversationId, "valid prompt")
+    }
+
+    @Test
     fun rejectsBlankPromptAndInvalidConversationId() {
         assertThrows(ChatInputException::class.java) {
             ChatRequestValidator.validate("conversation", "  ")
