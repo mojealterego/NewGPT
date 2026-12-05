@@ -80,6 +80,7 @@ class IdeAnalysisWorkloadAdapter(
 
     private fun truncateUtf8(value: String, maximumBytes: Int): String =
         Utf8ByteLength.truncateToBytes(value, maximumBytes.toLong())
+
     private fun elapsedMs(started: Long) = ((System.nanoTime() - started).coerceAtLeast(0L) / 1_000_000L)
     private fun failure(reason: WorkloadFailure, message: String, retryable: Boolean, started: Long) =
         WorkloadResult.Failure(reason, message, retryable, elapsedMs(started))
