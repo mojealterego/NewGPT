@@ -463,3 +463,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Isolated chat gate harness:** compiled copied `ChatOperationGate` with local Kotlin compiler and exercised acquire → finish callback → reacquire/LOADING state; PASS. Concurrent JUnit test source is committed but not run as repository suite.
 
 **Outbox consent enforced at storage boundary:** moved beyond bridge-only opt-in: `RoomWorkloadOutbox.enqueue` now independently returns `CONSENT_REQUIRED` and persists nothing for unconsented requests, with a terminal bridge mapping and Robolectric regression (`c9fb152`, `6218ce4`, `b2b1072`, fixtures `e11f96d`, test `51a5da7`). Direct callers cannot bypass the default privacy policy by invoking the Room port themselves.
+
+**Isolated concurrent chat gate harness:** reran the copied gate with two racing threads and bounded joins; exactly one acquisition succeeded, both threads terminated, and the gate returned idle: PASS. Repository JUnit/Android suite remains blocked.
