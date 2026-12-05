@@ -55,10 +55,19 @@ object WorkloadPortModule {
         },
         virtualDeadlineUs = { request ->
             val now = System.nanoTime() / 1_000L
-            val budget = request.budgetMs.coerceAtMost(120_000L) * 1_000L
+            val totalMs = (request.budgetMs * request.maxAttempts.toLong() + 10_000L)
+                .coerceAtMost(
+                    com.mojealterego.newgpt.domain.neuromorphic.WorkloadDeadlineExecutor.MAX_OPERATION_BUDGET_MS
+                )
+            val budget = totalMs * 1_000L
             if (now > Long.MAX_VALUE - budget) Long.MAX_VALUE else now + budget
         },
-        dispatchBudgetMs = { request -> request.budgetMs.toDouble() },
+        dispatchBudgetMs = { request ->
+            (request.budgetMs * request.maxAttempts.toLong() + 10_000L)
+                .coerceAtMost(
+                    com.mojealterego.newgpt.domain.neuromorphic.WorkloadDeadlineExecutor.MAX_OPERATION_BUDGET_MS
+                ).toDouble()
+        },
         outbox = outbox
     )
 
