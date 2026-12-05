@@ -35,6 +35,31 @@ class SupervisorTest {
     }
 
     @Test
+    fun unrelatedEvidenceDoesNotSatisfyRequiredEvidence() {
+        val ledger = EvidenceLedger()
+        ledger.record(EvidenceType.DOCUMENT, "weather forecast and rainfall", "report")
+        val report = Supervisor(ledger).verify(
+            goal = "verify local model integrity",
+            output = "GGUF model header verified",
+            requiredEvidence = 1
+        )
+        assertFalse(report.accepted)
+        assertTrue(report.reasons.contains("insufficient_relevant_evidence"))
+    }
+
+    @Test
+    fun relevantEvidenceCanSatisfyRequiredEvidence() {
+        val ledger = EvidenceLedger()
+        ledger.record(EvidenceType.DOCUMENT, "GGUF model header and integrity verified", "local test")
+        val report = Supervisor(ledger).verify(
+            goal = "verify local model integrity",
+            output = "GGUF model header verified",
+            requiredEvidence = 1
+        )
+        assertTrue(report.accepted)
+    }
+
+    @Test
     fun boundedOutputWithNoRequiredEvidenceCanPass() {
         assertTrue(supervisor.verify("goal", "verified output").accepted)
     }
