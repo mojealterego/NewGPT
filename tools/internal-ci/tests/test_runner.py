@@ -729,6 +729,16 @@ class RunnerContractTests(unittest.TestCase):
             self.assertEqual(runner.main(), 1)
 
 
+    def test_redaction_covers_multiline_pem_private_keys_without_labels(self):
+        pem = (
+            "-----BEGIN RSA PRIVATE KEY-----\\n"
+            "FAKE-PRIVATE-KEY-MATERIAL-DO-NOT-LOG\\n"
+            "-----END RSA PRIVATE KEY-----"
+        )
+        output = runner.redact("tool debug output:\\n" + pem, {})
+        self.assertNotIn("FAKE-PRIVATE-KEY-MATERIAL-DO-NOT-LOG", output)
+        self.assertIn("[REDACTED PRIVATE KEY]", output)
+
     def test_redaction_handles_prefixed_oauth_and_client_credentials(self):
         raw = (
             '{"client_secret":"client-secret-value",'
