@@ -69,6 +69,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - Testy współbieżności, idempotencji, przeciążenia i awarii adapterów.
 
 ## Punkt 4 — Pamięć i synchronizacja offline-first
+
+**Prewencyjna naprawa pamięci bitemporalnej wykryta przy testowaniu runtime:** zapis `memory_v2.json` był read-modify-write bez synchronizacji i mógł utracić równoległe wpisy; zapis nie był atomowy, a błąd JSON zamieniano na pustą listę (ryzyko nadpisania). Wprowadzono Mutex na wszystkie operacje, `AtomicFile`, odczyt limitowany do 16 MiB, kompaktowanie do 1000 wpisów i walidację/sanitizację pól. Dodano Robolectric testy współbieżności, granic i zachowania uszkodzonego pliku (`678047f`, `054016d`, `1f206af`).
 - Atomowość, deduplikacja, bitemporalność, wersjonowanie i konfliktowe merge.
 - Trwała kolejka, replay idempotentny, odzyskiwanie po przerwaniu i testy offline.
 
