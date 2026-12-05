@@ -1,0 +1,50 @@
+package com.mojealterego.newgpt.domain.cognitive
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ExecutionAuditTest {
+    @Test
+    fun detailRedactsSecretsAndBoundsAllRetainedFields() {
+        val audit = ExecutionAudit()
+        audit.record(AuditEvent(
+            executionId = "e".repeat(300),
+            actor = "a".repeat(300),
+            action = "x".repeat(100),
+            capability = "c".repeat(300),
+            decision = "d".repeat(100),
+            detail = "token=alpha-secret Bearer eyJhbGciOiJIUzI1NiJ9 " + "z".repeat(1_000),
+            timestamp = -1L
+        ))
+        val event = audit.recent().single()
+        assertFalse(event.detail.contains("alpha-secret"))
+        assertFalse(event.detail.contains("eyJhbGciOiJIUzI1NiJ9"))
+        assertTrue(event.detail.contains("[REDACTED]"))
+        assertEquals(ExecutionAudit.MAX_ID_CHARS, event.executionId.length)
+        assertEquals(ExecutionAudit.MAX_ACTOR_CHARS, event.actor.length)
+        assertEquals(ExecutionAudit.MAX_ACTION_CHARS, event.action.length)
+        assertEquals(ExecutionAudit.MAX_CAPABILITY_CHARS, event.capability?.length)
+        assertEquals(ExecutionAudit.MAX_DECISION_CHARS, event.decision.length)
+        assertTrue(event.detail.length <= ExecutionAudit.MAX_DETAIL_CHARS)
+        assertEquals(0L, event.timestamp)
+    }
+
+    @Test
+    fun eventRingRetainsOnlyNewestBoundedWindow() {
+        val audit = ExecutionAudit()
+        repeat(ExecutionAudit.MAX_EVENTS + 1) { index ->
+            audit.record(AuditEvent(
+                executionId = "event-$index",
+                actor = "test",
+                action = "record",
+                decision = "OK"
+            ))
+        }
+        val events = audit.recent(ExecutionAudit.MAX_EVENTS)
+        assertEquals(ExecutionAudit.MAX_EVENTS, events.size)
+        assertEquals("event-1", events.first().executionId)
+        assertEquals("event-2000", events.last().executionId)
+    }
+}
