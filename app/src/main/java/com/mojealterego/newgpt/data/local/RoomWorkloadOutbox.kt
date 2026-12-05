@@ -217,7 +217,8 @@ class RoomWorkloadOutbox @Inject constructor(
                 val dao = database.workloadOutboxDao()
                 dao.deadLetterExhausted(nowEpochMs)
                 val candidate = dao.findClaimable(nowEpochMs) ?: return@withTransaction null
-                val effectiveLeaseMillis = maxOf(leaseDurationMs, candidate.budgetMs + LEASE_SAFETY_MILLIS)
+                val validatedRequest = candidate.toRequest()
+                val effectiveLeaseMillis = maxOf(leaseDurationMs, validatedRequest.budgetMs + LEASE_SAFETY_MILLIS)
                 require(effectiveLeaseMillis <= MAX_LEASE_MILLIS) {
                     "Outbox lease cannot cover the workload execution budget."
                 }
