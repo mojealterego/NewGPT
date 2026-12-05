@@ -473,3 +473,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **DAG dependency identity CPU bound:** parent dependency IDs were deduplicated/hashed before length validation; now each dependency's bounded ASCII grammar is checked before `distinct()` or map lookup. Added oversized dependency regression (`cf074cd`, `64355bb`).
 
 **Chat gate test boundedness:** concurrency regression now uses 2-second joins and explicitly asserts both worker threads terminate, so a lock regression fails rather than hanging the suite (`28538d6`).
+
+**JNI native context allocation:** model load now uses `new (std::nothrow)` for the context wrapper and frees the successfully loaded llama model if wrapper allocation fails, avoiding `std::bad_alloc` crossing JNI (`aa5bff9`). NDK/llama build remains unavailable, so C++ compilation/device verification is still blocked.
