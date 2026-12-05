@@ -40,6 +40,12 @@ class ToolCallGuardUrlTest {
     }
 
     @Test
+    fun acceptsPublicIpLiteralsWithoutPerformingDnsLookup() {
+        assertTrue(guard.validateHttpUrl("https://8.8.8.8/dns-query").isSuccess)
+        assertTrue(guard.validateHttpUrl("https://[2001:4860:4860::8888]/").isSuccess)
+    }
+
+    @Test
     fun rejectsCredentialsUnsupportedSchemesAndNonstandardPorts() {
         listOf(
             "https://user:pass@example.com/",
