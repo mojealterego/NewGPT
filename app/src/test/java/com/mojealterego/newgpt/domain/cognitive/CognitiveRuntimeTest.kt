@@ -1,7 +1,6 @@
 package com.mojealterego.newgpt.domain.cognitive
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,7 +56,7 @@ class CognitiveRuntimeTest {
             action()
             throw AssertionError("Invalid cognitive graph input should be rejected.")
         } catch (_: IllegalArgumentException) {
-            assertTrue(true)
+            // Expected contract rejection.
         }
     }
 }
