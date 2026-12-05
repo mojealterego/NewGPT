@@ -61,7 +61,18 @@ object ChatRequestIdempotency {
     /** Length-prefix every field so embedded separators/NULs cannot create collisions. */
     fun fingerprintFields(vararg fields: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
+        var totalBytes = 0L
         fields.forEach { field ->
+            require(field.length <= MAX_FINGERPRINT_FIELD_CHARS) {
+                "Fingerprint field exceeds its character limit."
+            }
+            val fieldBytes = Utf8ByteLength.countUpTo(
+                field, MAX_FINGERPRINT_INPUT_BYTES
+            ) ?: throw IllegalArgumentException("Fingerprint field is malformed or too large.")
+            totalBytes += fieldBytes + Int.SIZE_BYTES
+            require(totalBytes <= MAX_FINGERPRINT_INPUT_BYTES) {
+                "Fingerprint input exceeds its aggregate byte limit."
+            }
             val bytes = field.toByteArray(Charsets.UTF_8)
             digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
             digest.update(bytes)
@@ -80,6 +91,8 @@ object ChatRequestIdempotency {
     private const val MAX_CONVERSATION_ID_CHARS = 160
     private const val MAX_CONVERSATION_ID_BYTES = 512L
     const val MAX_PROMPT_BYTES = 128 * 1024L
+    const val MAX_FINGERPRINT_INPUT_BYTES = 512 * 1024L
+    const val MAX_FINGERPRINT_FIELD_CHARS = 128 * 1024
     private const val MAX_SYSTEM_PROMPT_CHARS = 32_000
     private const val MAX_SYSTEM_PROMPT_BYTES = 128 * 1024L
     private val FINGERPRINT_PATTERN = Regex("[0-9a-f]{64}")
