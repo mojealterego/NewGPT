@@ -102,6 +102,13 @@ interface WorkloadOutboxDao {
     suspend fun deadLetterInvalid(scope: String, epoch: Long, key: String): Int
 
     @Query(
+        "UPDATE workload_outbox SET status = 'DEAD', leaseToken = NULL, payloadUtf8 = '', " +
+            "payloadBytes = 0, leaseUntilEpochMs = 0, lastFailure = 'INVALID_STATUS' " +
+            "WHERE status NOT IN ('QUEUED', 'DEAD')"
+    )
+    suspend fun deadLetterUnknownStatuses(): Int
+
+    @Query(
         "SELECT * FROM workload_outbox WHERE status = 'QUEUED' AND attemptCount < maxAttempts " +
             "AND availableAtEpochMs <= :now " +
             "AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now) " +
@@ -161,6 +168,7 @@ class RoomWorkloadOutbox @Inject constructor(
                 val dao = database.workloadOutboxDao()
                 dao.deleteExpired(nowEpochMs - RETENTION_MILLIS)
                 dao.deadLetterExhausted(nowEpochMs)
+                dao.deadLetterUnknownStatuses()
                 val fingerprint = requestFingerprint(request)
                 val existing = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
                 if (existing != null) {
@@ -234,6 +242,7 @@ class RoomWorkloadOutbox @Inject constructor(
             database.withTransaction {
                 val dao = database.workloadOutboxDao()
                 dao.deadLetterExhausted(nowEpochMs)
+                dao.deadLetterUnknownStatuses()
                 while (true) {
                     val candidate = dao.findClaimable(nowEpochMs) ?: return@withTransaction null
                     val validatedRequest = try {
