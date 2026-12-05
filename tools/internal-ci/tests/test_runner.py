@@ -497,7 +497,7 @@ class RunnerContractTests(unittest.TestCase):
     def test_config_rejects_control_or_unbounded_action_names(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             config = Path(temp) / "actions.json"
-            for name in ("bad\\nname", "x" * 161, 17):
+            for name in ("bad" + chr(10) + "name", "x" * 161, 17):
                 config.write_text(json.dumps({"actions": [{
                     "id": "invalid-name", "name": name, "command": ["python3"],
                 }]}), encoding="utf-8")
