@@ -449,3 +449,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **GGUF header constant cleanup:** source scan found two remaining references to the removed 4-byte constant in importer cache/free-space checks; replaced them with the shared 24-byte validator constant (`81e0e19`).
 
 **Isolated GGUF header harness:** compiled copied validator using local `kotlinc`; valid v3 header passes, invalid version, oversized tensor count and truncated header fail. PASS is limited to header policy logic; Robolectric/native build still blocked.
+
+**ConnectedApp legacy registry semantics:** bounded its separate catalog search and renamed `hasOperationalAdapter` to `hasDeclaredActionContract`; catalog presence is not authentication or a live executable connector. Added regression for bounded search and missing metadata (`4a2a9f5`, `72117cc`).
