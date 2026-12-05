@@ -688,6 +688,12 @@ class RunnerContractTests(unittest.TestCase):
         self.assertNotIn(json.dumps(secret, ensure_ascii=True)[1:-1], cleaned)
         self.assertEqual(json.loads(cleaned), {"unlabelled_value": "[REDACTED]"})
 
+    def test_redaction_handles_surrogate_secret_via_ascii_json_escape(self):
+        secret = "unpaired" + chr(0xD800) + "surrogate"
+        raw = json.dumps({"unlabelled": secret}, ensure_ascii=True)
+        cleaned = runner.redact(raw, {"SERVICE_TOKEN": secret})
+        self.assertEqual(json.loads(cleaned), {"unlabelled": "[REDACTED]"})
+
     def test_redaction_handles_quoted_json_credentials_and_bearer_tokens(self):
         output = runner.redact(
             '{"authorization":"Bearer json-bearer-secret",'
