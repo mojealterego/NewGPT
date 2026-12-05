@@ -75,10 +75,12 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
                 output.toByteArray()
             }
             val payload = json.decodeFromString<MemoryPayload>(String(bytes, Charsets.UTF_8))
-            val nodes = payload.graph.nodes
+            val nodes = payload.graph.nodes.asReversed().asSequence()
                 .filter { it.id.isNotBlank() && it.id.length <= MAX_ID_CHARS }
                 .distinctBy { it.id }
-                .takeLast(MAX_NODES)
+                .take(MAX_NODES)
+                .toList()
+                .asReversed()
                 .map { node ->
                     node.copy(
                         label = Utf8ByteLength.truncateToCodePoints(node.label, MAX_NODE_LABEL_CHARS),
@@ -87,19 +89,26 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
                     )
                 }
             val nodeIds = nodes.mapTo(HashSet()) { it.id }
-            val edges = payload.graph.edges
-                .filter { it.from in nodeIds && it.to in nodeIds && it.relation.isNotBlank() }
+            val edges = payload.graph.edges.asReversed().asSequence()
+                .filter {
+                    it.from in nodeIds && it.to in nodeIds &&
+                        it.relation.isNotBlank() && it.relation.length <= MAX_RELATION_CHARS
+                }
                 .distinctBy { it.from + "|" + it.to + "|" + it.relation }
-                .takeLast(MAX_EDGES)
+                .take(MAX_EDGES)
+                .toList()
+                .asReversed()
                 .map { edge ->
                     edge.copy(
                         relation = Utf8ByteLength.truncateToCodePoints(edge.relation, MAX_RELATION_CHARS),
                         weight = if (edge.weight.isFinite()) edge.weight.coerceIn(0f, 10f) else 1f
                     )
                 }
-            val records = payload.records
+            val records = payload.records.asReversed().asSequence()
                 .filter { it.id.isNotBlank() && it.id.length <= MAX_ID_CHARS }
-                .takeLast(MAX_RECORDS)
+                .take(MAX_RECORDS)
+                .toList()
+                .asReversed()
                 .map { record ->
                     record.copy(
                         kind = Utf8ByteLength.truncateToCodePoints(record.kind, MAX_KIND_CHARS),
