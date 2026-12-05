@@ -319,3 +319,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Workload contract identifier CPU bounds:** workload IDs, idempotency keys and scope IDs now reject strings over 128 characters before regex matching (`b9cc7c9`).
 
 **Workload identifier boundary regression:** added explicit oversized workload ID, idempotency key and scope ID rejection tests (`8a75897`).
+
+**Memory retrieval CPU/input correction:** bounded raw text before trimming (avoids scanning arbitrarily long leading/trailing whitespace), clipped queries by code point, and replaced per-record dynamically compiled escaped regexes with capped literal occurrence counting (`8eeed5e`).
