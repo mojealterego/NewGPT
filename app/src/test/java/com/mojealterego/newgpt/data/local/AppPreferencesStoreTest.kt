@@ -32,6 +32,19 @@ class AppPreferencesStoreTest {
     }
 
     @Test
+    fun partialLegacyMigrationPreservesOtherEncryptedCredential() {
+        val secure = SecureSettings(context)
+        secure.updateCreativeCredentials("existing-eleven", "existing-xai")
+        context.getSharedPreferences("newgpt_ui_preferences", Context.MODE_PRIVATE)
+            .edit().putString("eleven_key", "legacy-eleven").remove("xai_key").commit()
+
+        AppPreferencesStore(context, secure)
+
+        assertEquals("legacy-eleven", secure.creativeCredentials.value.elevenLabsKey)
+        assertEquals("existing-xai", secure.creativeCredentials.value.xaiKey)
+    }
+
+    @Test
     fun updatePublishesNormalizedBoundsAndNeverPersistsSecretsInPlainPreferences() {
         val secure = SecureSettings(context)
         val store = AppPreferencesStore(context, secure)
