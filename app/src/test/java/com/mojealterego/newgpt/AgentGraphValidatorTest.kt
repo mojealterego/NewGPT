@@ -70,7 +70,7 @@ class AgentGraphValidatorTest {
         assertFalse(AgentGraphValidator.validateGraph(listOf(invalidTool)).valid)
     }
 
-    @Test fun rejectsUtf8OversizedSystemPrompt() {
+    @Test fun rejectsSystemPromptBeyondCharacterBudget() {
         val malformed = AgentDefinition("agent-safe", "Agent", "Description", "🚀".repeat(32_001))
         assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
     }
