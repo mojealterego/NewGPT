@@ -74,7 +74,7 @@ class ChatRepositoryImpl @Inject constructor(
             conversationId, prompt, systemPrompt
         )
         val previousMessages = com.mojealterego.newgpt.domain.repository.ChatHistoryWindow.select(
-            dao.recent(conversationId, com.mojealterego.newgpt.domain.repository.ChatHistoryWindow.MAX_MESSAGES)
+            dao.recent(conversationId, com.mojealterego.newgpt.domain.repository.ChatHistoryWindow.MAX_MESSAGES * 2)
                 .asReversed()
                 .map { Message(it.id, it.conversationId, it.content, it.isUser, it.timestamp, it.isPending) }
         )
