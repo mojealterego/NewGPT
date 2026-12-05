@@ -13,7 +13,7 @@ class Utf8ByteLengthTest {
         assertEquals(2L, Utf8ByteLength.countUpTo("é", 2))
         assertEquals(3L, Utf8ByteLength.countUpTo("界", 3))
         assertEquals(4L, Utf8ByteLength.countUpTo("😀", 4))
-        assertEquals(9L, Utf8ByteLength.countUpTo("aé界😀", 10))
+        assertEquals(10L, Utf8ByteLength.countUpTo("aé界😀", 10))
     }
 
     @Test
