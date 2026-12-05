@@ -39,11 +39,18 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
         r"\1[REDACTED]\2",
         text,
     )
-    text = re.sub(
-        r"""(?i)((?:["']?(?:api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(?:\"[^\"]*\"|'[^']*'|[^\s,;]+)""",
-        r'\1"[REDACTED]"',
-        text,
+    credential_pattern = re.compile(
+        r"""(?i)((?:["']?(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(["']?)(?:(Bearer\s+))?([^"']*?)(["']?)"""
     )
+
+    def redact_credential(match: re.Match[str]) -> str:
+        value = match.group(4)
+        # Keep JSON/string boundaries intact and preserve the useful Bearer scheme.
+        if not value or any(char.isspace() for char in value) or value.endswith((",", ";", "}")):
+            return match.group(0)
+        return match.group(1) + match.group(2) + (match.group(3) or "") + "[REDACTED]" + match.group(5)
+
+    text = credential_pattern.sub(redact_credential, text)
     return text[-MAX_LOG_CHARS:]
 
 
