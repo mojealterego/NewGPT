@@ -49,14 +49,15 @@ class BitemporalMemoryStore @Inject constructor(
             require(validAt == null || validAt >= 0L) { "validAt must be non-negative." }
             val now = System.currentTimeMillis()
             val effectiveValidAt = validAt ?: now
-            val clean = Utf8ByteLength.truncateToCodePoints(content.trim(), MAX_CONTENT_CHARS)
+            val clean = Utf8ByteLength.truncateToCodePoints(content, MAX_CONTENT_CHARS).trim()
             require(clean.isNotBlank()) { "Memory content must not be blank." }
-            val cleanSource = Utf8ByteLength.truncateToCodePoints(source.trim(), MAX_SOURCE_CHARS)
+            val cleanSource = Utf8ByteLength.truncateToCodePoints(source, MAX_SOURCE_CHARS).trim()
             val cleanConfidence = confidence.safeUnitInterval()
             val cleanImportance = importance.safeUnitInterval()
             val cleanProvenance = provenance.take(MAX_PROVENANCE_ITEMS).map { Utf8ByteLength.truncateToCodePoints(it, MAX_PROVENANCE_CHARS) }
             val operationKey = idempotencyKey?.let { rawKey ->
-                require(rawKey.isNotBlank() && rawKey.length <= MAX_IDEMPOTENCY_KEY_CHARS) {
+                require(rawKey.isNotBlank() && rawKey.length <= MAX_IDEMPOTENCY_KEY_CHARS &&
+                    Utf8ByteLength.countUpTo(rawKey, MAX_IDEMPOTENCY_KEY_CHARS.toLong()) != null) {
                     "Memory idempotency key is invalid."
                 }
                 sha256(rawKey)
