@@ -485,3 +485,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Pipeline planner identity bounds:** root agent IDs were deduplicated and plan/node operation IDs regex-matched before explicit length checks; now bounded grammar is applied first to root IDs and plan/node keys. Added million-character root/key regressions (`0af6d89`, `6686f74`).
 
 **Agent definition whitespace scan bound:** moved name/system-prompt length checks ahead of `isBlank()`, preventing oversized persisted fields from forcing full-string whitespace scans before rejection (`b03e58d`).
+
+**Agent definition size regressions:** added million-character whitespace name and system-prompt inputs to verify early length rejection before `isBlank()` scanning (`92f03b8`).
