@@ -1,0 +1,48 @@
+# NewGPT internal CI runner
+
+The internal pipeline is a repository-local, standard-library Python runner. It does not depend on GitHub Actions and writes its machine-readable result atomically to `.internal-ci/reports/latest.json`.
+
+## Requirements
+
+- Python 3.10 or newer
+- JDK 17
+- Android SDK with platform 36 and build-tools 36.0.0
+- Gradle 8.13 available on `PATH`
+- `adb` and a connected device/emulator only for the opt-in deployment action
+
+## Run
+
+From the repository root:
+
+```sh
+python3 tools/internal-ci/runner.py
+```
+
+Run only the runner's unit tests:
+
+```sh
+python3 -m unittest discover -s tools/internal-ci/tests -v
+```
+
+To explicitly opt in to installing the verified debug APK on a connected device:
+
+```sh
+python3 tools/internal-ci/runner.py --deploy-device
+```
+
+Device deployment is skipped by default. It runs only if all preceding validation actions pass.
+
+## Result contract
+
+- `PASS`: action completed successfully
+- `FAIL`: action ran and failed, timed out, or produced an invalid status
+- `BLOCKED`: required executable or environment capability is unavailable
+- `SKIPPED`: action was deliberately gated or an upstream action failed
+
+The pipeline fails closed for an empty action list, unknown statuses, blocked required checks, and report persistence errors. Reports contain bounded, redacted output; do not put credentials in command arguments or test fixtures.
+
+## Execution boundaries
+
+Commands are argv arrays and execute with `shell=False`, closed stdin, captured output, and a per-action timeout. Configuration and report paths are constrained to the repository. Reports use a same-directory temporary file and atomic replacement, with temporary-file cleanup on failure.
+
+The runner does not claim that a test passed unless the action actually ran and returned exit code zero. If JDK/Android SDK/Gradle are missing, the corresponding action is recorded as `BLOCKED`; it is not silently treated as success.
