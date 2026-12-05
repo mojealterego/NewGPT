@@ -99,7 +99,7 @@ class AppPreferencesStore @Inject constructor(
     }
 
     private fun normalize(value: AppPreferences): AppPreferences = value.copy(
-        language = value.language.takeIf { it == "pl" || it == "en" } ?: "pl",
+        language = value.language.takeIf { it in SUPPORTED_LANGUAGES } ?: "pl",
         ragTopK = value.ragTopK.coerceIn(1, 12),
         memoryTopK = value.memoryTopK.coerceIn(1, 12),
         temperature = finiteClamp(value.temperature, 0.7f, 0f, 2f),
@@ -130,8 +130,9 @@ class AppPreferencesStore @Inject constructor(
     }
 
     companion object {
+        private val SUPPORTED_LANGUAGES = setOf("pl", "en", "de", "fr", "es", "it", "uk")
         fun loadLanguage(context: Context): String =
             context.getSharedPreferences("newgpt_ui_preferences", Context.MODE_PRIVATE)
-                .getString("language", "pl")?.takeIf { it == "pl" || it == "en" } ?: "pl"
+                .getString("language", "pl")?.takeIf { it in SUPPORTED_LANGUAGES } ?: "pl"
     }
 }
