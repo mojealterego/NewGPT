@@ -9,6 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -74,10 +76,12 @@ class GgufModelFileImporter @Inject constructor(
                     output.fd.sync()
                 }
             }
-            if (target.exists() && !target.delete()) {
-                throw IllegalStateException("Cannot replace the previously imported model.")
-            }
-            require(temporary.renameTo(target)) { "Cannot finalize the local model file." }
+            Files.move(
+                temporary.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE
+            )
             target
         } finally {
             if (temporary.exists()) temporary.delete()
