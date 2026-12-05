@@ -164,7 +164,10 @@ class CreativeStudioService @Inject constructor(private val client: HttpClient) 
                 continue
             }
             total += count
-            require(total <= maximumBytes) { "Provider response exceeds the safe size limit." }
+            if (total > maximumBytes) {
+                channel.cancel()
+                throw IllegalStateException("Provider response exceeds the safe size limit.")
+            }
             output.write(buffer, 0, count)
         }
         return output.toByteArray()
