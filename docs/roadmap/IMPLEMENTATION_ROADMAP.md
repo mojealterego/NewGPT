@@ -287,3 +287,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Agent graph validator resource bounds:** tightened the validator beyond ID/prompt checks: malformed IDs/handoffs and control characters are rejected, UTF-8 prompt bytes are capped, diagnostic count is limited, and oversized tool/skill/handoff lists short-circuit rather than running distinct/regex/catalog scans over attacker-sized collections (`b5d95c6`, syntax/ID guard `c007a47`, short-circuit `e0c11b4`).
 
 **Agent validation CPU hardening:** malformed but under-count-limit tool/handoff values could still trigger repeated catalog/hash scans; validation now skips duplicate/catalog work unless every declaration is length/pattern-safe (`5d58de7`).
+
+**Agent graph test contract preservation:** aligned the cycle diagnostic with the existing regression's Polish `cykl` assertion (`cb1fdcd`).
