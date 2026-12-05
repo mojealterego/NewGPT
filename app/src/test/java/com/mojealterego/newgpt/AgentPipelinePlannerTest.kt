@@ -36,6 +36,16 @@ class AgentPipelinePlannerTest {
     }
 
     @Test
+    fun derivesStableBoundedDistinctNodeOperationKeys() {
+        val first = AgentPipelinePlanner.operationKey("workflow-op", "node-1")
+        val retry = AgentPipelinePlanner.operationKey("workflow-op", "node-1")
+        val other = AgentPipelinePlanner.operationKey("workflow-op", "node-2")
+        assertEquals(64, first.length)
+        assertEquals(first, retry)
+        assertTrue(first != other)
+    }
+
+    @Test
     fun expandsDeepHandoffChainIteratively() {
         val count = 40
         val registry = (0 until count).map { index ->
