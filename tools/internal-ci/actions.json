@@ -6,7 +6,7 @@
       "command": [
         "python3",
         "-c",
-        "import pathlib; p=pathlib.Path('tools/internal-ci/runner.py'); compile(p.read_text(encoding='utf-8'), str(p), 'exec')"
+        "import pathlib; root=pathlib.Path('tools/internal-ci'); files=sorted(root.rglob('*.py')); assert files, 'no internal CI Python sources'; [compile(p.read_text(encoding='utf-8'), str(p), 'exec') for p in files]; print(f'compiled {len(files)} internal CI Python sources')"
       ],
       "timeout_seconds": 30
     },
