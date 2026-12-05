@@ -60,9 +60,10 @@ class ChatRepositoryImpl @Inject constructor(
         prompt: String,
         config: ProviderConfig,
         systemPrompt: String,
-        idempotencyKey: String? = null
+        idempotencyKey: String? = null,
+        requestFingerprint: String? = null
     ): String = lockFor(conversationId).withLock {
-        sendInternal(conversationId, prompt, config, systemPrompt, idempotencyKey)
+        sendInternal(conversationId, prompt, config, systemPrompt, idempotencyKey, requestFingerprint)
     }
 
     private suspend fun sendInternal(
@@ -70,7 +71,8 @@ class ChatRepositoryImpl @Inject constructor(
         prompt: String,
         config: ProviderConfig,
         systemPrompt: String?,
-        idempotencyKey: String? = null
+        idempotencyKey: String? = null,
+        requestFingerprintOverride: String? = null
     ): String = withContext(Dispatchers.IO) {
         com.mojealterego.newgpt.domain.repository.ChatRequestValidator.validate(
             conversationId, prompt, systemPrompt
@@ -78,14 +80,21 @@ class ChatRepositoryImpl @Inject constructor(
         val stableIds = idempotencyKey?.let { stableMessageIds(conversationId, it) }
         val userId = stableIds?.first ?: UUID.randomUUID().toString()
         val aiId = stableIds?.second ?: UUID.randomUUID().toString()
-        val requestFingerprint = if (idempotencyKey == null) null else sha256(
-            prompt + "\u0000" + (systemPrompt ?: "") + "\u0000" + config.toString()
-        )
+        val requestFingerprint = if (idempotencyKey == null) null else {
+            if (requestFingerprintOverride != null) {
+                require(REQUEST_FINGERPRINT_PATTERN.matches(requestFingerprintOverride)) {
+                    "Chat request fingerprint is invalid."
+                }
+                requestFingerprintOverride
+            } else {
+                sha256(prompt + "\u0000" + (systemPrompt ?: "") + "\u0000" + config.toString())
+            }
+        }
         val priorUser = if (stableIds == null) null else dao.findById(userId)
         if (priorUser != null && (
                 priorUser.conversationId != conversationId ||
                     !priorUser.isUser ||
-                    priorUser.content != prompt ||
+                    (requestFingerprintOverride == null && priorUser.content != prompt) ||
                     priorUser.requestFingerprint != requestFingerprint
             )) {
             throw com.mojealterego.newgpt.domain.repository.ChatInputException(
@@ -242,6 +251,7 @@ class ChatRepositoryImpl @Inject constructor(
 
     companion object {
         private const val MAX_IDEMPOTENCY_KEY_CHARS = 256
+        private val REQUEST_FINGERPRINT_PATTERN = Regex("[0-9a-f]{64}")
         private const val INFERENCE_FAILURE_MARKER = "Nie udało się wygenerować odpowiedzi."
         private const val CANCELLATION_MARKER = "Generowanie zostało anulowane."
         private const val MAX_CONTEXT_CHARS = 24_000
