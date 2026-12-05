@@ -35,11 +35,6 @@ object WorkloadPortModule {
 
     @Provides
     @Singleton
-    fun provideWorkloadOutbox(implementation: RoomWorkloadOutbox): WorkloadOutbox =
-        implementation
-
-    @Provides
-    @Singleton
     fun provideVirtualDeadlineDispatcher(): VirtualDeadlineDispatcher =
         VirtualDeadlineDispatcher(128)
 
