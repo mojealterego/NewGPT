@@ -36,7 +36,8 @@ class ChatOperationGateTest {
         )
         threads.forEach(Thread::start)
         start.countDown()
-        threads.forEach(Thread::join)
+        threads.forEach { it.join(2_000) }
+        assertTrue(threads.none { it.isAlive })
         assertEquals(1, winners.get())
         assertFalse(gate.isActive())
     }
