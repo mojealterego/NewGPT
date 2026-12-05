@@ -381,3 +381,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **GGUF prompt/context alignment:** removed the accidental 3,072-token hard cutoff; prompt token allocation is now capped at 32,768 and explicitly refuses prompts larger than the configured context before llama decode (`83fe103`). Device quality/performance still needs on-device measurement.
 
 **GGUF JNI model-load boundary:** Kotlin engine now rejects content URIs, missing/non-regular/oversized files and non-GGUF magic before loading the native library (`98fca26`); malformed local path failures are handled before llama.cpp mmap/allocation.
+
+**SAF model import replacement atomicity:** switched final copy from delete-then-rename (which could erase the old model on a rename failure) to same-directory atomic replace (`51556a0`).
