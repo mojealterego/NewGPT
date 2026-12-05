@@ -128,10 +128,11 @@ class ChatRepositoryImpl @Inject constructor(
         } catch (error: CancellationException) {
             dao.update(aiId, response.toString(), false)
             throw error
-        } catch (error: Throwable) {
-            val failure = "Błąd inferencji: " + (error.message ?: "nieznany błąd")
-            dao.update(aiId, failure, false)
-            failure
+        } catch (_: Exception) {
+            // Persist only a fixed safe marker; provider exceptions may contain credentials,
+            // request URLs, prompts, or raw response fragments.
+            dao.update(aiId, "Nie udało się wygenerować odpowiedzi.", false)
+            throw com.mojealterego.newgpt.domain.repository.ChatInferenceException()
         }
     }
 
