@@ -20,6 +20,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 REPORT_DIR = ROOT / ".internal-ci" / "reports"
 MAX_LOG_CHARS = 12_000
+MAX_REDACTION_OVERLAP = 64 * 1024
+MAX_ENV_SECRET_CHARS = 64 * 1024
 VALID_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "SKIPPED"})
 
 
@@ -34,6 +36,8 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
         key=len,
         reverse=True,
     )
+    if any(len(value) > MAX_ENV_SECRET_CHARS for value in values):
+        return "[REDACTED: output suppressed because an oversized secret is configured]"
     for value in values:
         text = text.replace(value, "[REDACTED]")
     credential_pattern = re.compile(
@@ -141,6 +145,16 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
         # buffers the entire child output in RAM and can OOM the host on noisy tools.
         captured: list[str] = []
         captured_length = 0
+        sensitive_key = re.compile(
+            r"(?:TOKEN|PASSWORD|SECRET|CREDENTIAL|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|AUTH)",
+            re.IGNORECASE,
+        )
+        longest_secret = max(
+            (len(value) for key, value in base.items()
+             if sensitive_key.search(key) and isinstance(value, str) and value),
+            default=0,
+        )
+        capture_limit = MAX_LOG_CHARS + min(longest_secret, MAX_REDACTION_OVERLAP)
 
         def drain_output() -> None:
             nonlocal captured_length
@@ -151,7 +165,7 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
                     break
                 captured.append(chunk)
                 captured_length += len(chunk)
-                while captured_length > MAX_LOG_CHARS:
+                while captured_length > capture_limit:
                     excess = captured_length - MAX_LOG_CHARS
                     first = captured[0]
                     if len(first) <= excess:
