@@ -92,11 +92,12 @@ class AgentRuntime @Inject constructor(
         val report = scheduler.execute(plan, maxParallel = 4) { node, previous ->
             val dependencyOutput = node.dependsOn.mapNotNull { previous[it]?.output }
                 .joinToString("\n\n--- DEPENDENCY RESULT ---\n")
-            val instruction = if (dependencyOutput.isBlank()) {
+                .take(MAX_DEPENDENCY_CONTEXT_CHARS)
+            val instruction = (if (dependencyOutput.isBlank()) {
                 node.input
             } else {
                 node.input + "\n\nVerified upstream results:\n" + dependencyOutput
-            }
+            }).take(MAX_AGENT_INPUT_CHARS)
             val result = run(node.agentId, conversationId, instruction, config)
             val verification = supervisor.verify(instruction, result.response)
             checkpoints.save(
@@ -126,4 +127,9 @@ class AgentRuntime @Inject constructor(
         )
         return report
     }
+    companion object {
+        private const val MAX_DEPENDENCY_CONTEXT_CHARS = 32_000
+        private const val MAX_AGENT_INPUT_CHARS = 64_000
+    }
+
 }
