@@ -108,6 +108,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 3 — Runtime/agent orchestration
 
+**Agent pipeline retry identity:** `runPipeline` now accepts caller-owned bounded `operationId`, propagates it to `AgentExecutionPlan.id` and node checkpoint/memory/chat operation keys; omitted ID retains UUID one-shot behavior. Planner validates stable ID grammar and tests exact identity/invalid input (`fc0a296`, `b09184f`, `ea53bc5`, `fd66fa0`, `bba187a`).
+
 **Agent input byte compatibility:** DAG node cap aligned to chat contract at 128 KiB UTF-8; AgentRuntime truncates constructed instruction to 32k chars (≤128KiB worst-case UTF-8) rather than producing a character-count-valid but byte-invalid prompt. Multibyte regression updated (`d0b5c73`, `2c4dbcf`, `f69d3b0`).
 
 **Scheduler duration clock:** elapsed report duration now uses `System.nanoTime()` rather than wall clock, preventing negative/incorrect latency when device clock changes (`f61b5e9`). **Deadlines:** each node attempt has bounded 1..300s timeout (default120s), pipeline deadline bounded1..900s (default10m); timeout maps to safe FAILED/CANCELLED report entries and propagates child cancellation. Regressions cover node and pipeline deadline (`3beabaf`, `5228111`).
