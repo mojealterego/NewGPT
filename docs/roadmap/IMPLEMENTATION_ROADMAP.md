@@ -369,3 +369,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Capability broker direct-call boundary:** broker now independently bounds/validates request and capability IDs instead of relying exclusively on the gateway wrapper; UTF-8 helper rejects malformed surrogate input (`91c08ba`, corrected shared validator `7fe3240`).
 
 **Capability broker regression tests:** malformed UTF-16 request IDs and unknown capability IDs are denied directly at the broker boundary (`43248d4`).
+
+**Offline IDE workspace control regression fixture:** corrected escape so the test passes an actual newline/control character rather than a literal backslash sequence (`2092f18`).
