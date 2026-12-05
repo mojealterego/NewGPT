@@ -74,14 +74,17 @@ object AgentGraphValidator {
 
     private fun validateDefinition(agent: AgentDefinition, errors: MutableList<String>) {
         if (!isValidAgentId(agent.id)) addError(errors, "Agent ID is invalid.")
-        if (agent.name.isBlank() || agent.name.length > MAX_NAME_LENGTH ||
-            agent.name.any { it.isISOControl() }) addError(errors, "Agent name is invalid.")
+        if (agent.name.length !in 1..MAX_NAME_LENGTH ||
+            agent.name.any { it.isISOControl() } || agent.name.isBlank()) {
+            addError(errors, "Agent name is invalid.")
+        }
         if (agent.description.length > MAX_DESCRIPTION_LENGTH ||
             agent.description.any { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) {
             addError(errors, "Agent description is invalid.")
         }
-        if (agent.systemPrompt.isBlank() || agent.systemPrompt.length > MAX_PROMPT_LENGTH ||
-            Utf8ByteLength.countUpTo(agent.systemPrompt, MAX_PROMPT_BYTES.toLong()) == null) {
+        if (agent.systemPrompt.length !in 1..MAX_PROMPT_LENGTH ||
+            Utf8ByteLength.countUpTo(agent.systemPrompt, MAX_PROMPT_BYTES.toLong()) == null ||
+            agent.systemPrompt.isBlank()) {
             addError(errors, "Agent system prompt is invalid or oversized.")
         }
         if (agent.tools.size > MAX_DECLARATIONS) {
