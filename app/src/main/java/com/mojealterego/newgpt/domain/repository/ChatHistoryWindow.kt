@@ -15,7 +15,8 @@ object ChatHistoryWindow {
         var retainedBytes = 0L
         messagesInChronologicalOrder.asReversed()
             .filterNot { it.isPending || (!it.isUser && it.content.isBlank()) }
-            .take(MAX_MESSAGES).forEach { message ->
+            .forEach { message ->
+            if (selected.size >= MAX_MESSAGES) return@forEach
             val bytes = Utf8ByteLength.countUpTo(message.content, MAX_MESSAGE_BYTES.toLong()) ?: return@forEach
             if (retainedBytes + bytes > MAX_TOTAL_BYTES) return@forEach
             selected.addFirst(message)
