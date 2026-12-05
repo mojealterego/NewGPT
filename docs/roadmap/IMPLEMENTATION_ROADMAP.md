@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Korekta semantyki handoff:** wcześniej `A.handoffs = [B]` tworzyło w DAG zależność `A` od `B`, czyli uruchamiało źródło dopiero po celu i odwracało przepływ Coordinator → specialist. Dodano `AgentPipelinePlanner`, który interpretuje deklarację jako krawędź `A → B` i buduje `B.dependsOn = [A]`, z iteracyjną ekspansją, limitem 1024 i kontrolą agentów wyłączonych. Testy obejmują kierunek, 40-węzłowy łańcuch i disabled target (`ff48bdaf`, `76f10d9`, `948361f`).
 
+**Walidacja izolowana planner:** skompilowano lokalnie `kotlinc 1.9.0` kopię algorytmu wraz z modelami kontraktowymi i wykonano asercje kierunku `A → B`, 40-node expansion i odrzucenia disabled target: PASS. To nie zastępuje testów JUnit/Gradle na repo.
+
 **Agent DAG — izolacja kontekstu i budżety:** executor otrzymuje teraz wyłącznie wyniki jawnych zależności (zamiast wszystkich wcześniejszych, w tym niezależnych węzłów). Dodano limity UTF-8 wejścia per-node/plan, output per-node/plan i sumaryczny payload zależności; błędy executorów nie zapisują surowych message/exception (mogły zawierać prompt/sekrety). Regresje sprawdzają brak przecieku wyników niezależnego node, output ponad limit i wejście wielobajtowe (`27bcdce`, `7d9f512`, `e837e2e`).
 
 **Audyt kontraktu agent DAG (praca rozpoczęta w punkcie 2):** zastąpiono rekurencyjne wykrywanie cykli algorytmem Kahn O(V+E), dodano jawne limity registry/ID/handoff/tools/skills oraz kontrolę duplikatów/self-handoff. Regresje obejmują 3000-węzłowy cykl bez rekurencji i registry ponad limit (`739dfd1`, `1d21d93`).
