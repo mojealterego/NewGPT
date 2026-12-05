@@ -5,6 +5,7 @@ import android.os.StatFs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
@@ -55,11 +56,9 @@ class HuggingFaceModelService @Inject constructor(
         downloadMutex.withLock {
             val url = "https://huggingface.co/$repoId/resolve/" +
                 encodePath(revisionName) + "/" + encodePath(fileName)
-            val response = client.get(url) {
-                if (!token.isNullOrBlank()) header(HttpHeaders.Authorization, "Bearer $token")
-            }
+            val response = fetchModelResponse(url, token)
             check(response.status.value == 200) {
-                "Hugging Face returned HTTP ${response.status.value}; redirects and partial responses are not accepted."
+                "Hugging Face model endpoint did not return a complete successful response."
             }
             val total = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
             require(total == null || total in 1L..MAX_MODEL_BYTES) {
@@ -108,6 +107,47 @@ class HuggingFaceModelService @Inject constructor(
         }
     }
 
+    private suspend fun fetchModelResponse(initialUrl: String, token: String?): HttpResponse {
+        var current = URI(initialUrl)
+        repeat(MAX_REDIRECTS + 1) { hop ->
+            validateRedirectTarget(current)
+            val response = client.get(current.toASCIIString()) {
+                // A repository token is sent only to the canonical Hugging Face
+                // origin, never to signed CDN/Xet redirect targets.
+                if (current.host.equals("huggingface.co", ignoreCase = true) &&
+                    !token.isNullOrBlank()) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+            }
+            if (response.status.value == 200) return response
+            if (response.status.value !in REDIRECT_STATUSES || hop == MAX_REDIRECTS) {
+                response.bodyAsChannel().cancel()
+                error("Hugging Face model download failed with HTTP ${response.status.value}.")
+            }
+            val location = response.headers[HttpHeaders.Location]
+                ?: run {
+                    response.bodyAsChannel().cancel()
+                    error("Hugging Face redirect omitted its Location header.")
+                }
+            val next = current.resolve(location)
+            response.bodyAsChannel().cancel()
+            validateRedirectTarget(next)
+            current = next
+        }
+        error("Hugging Face redirect limit exceeded.")
+    }
+
+    private fun validateRedirectTarget(uri: URI) {
+        val host = uri.host?.lowercase() ?: error("Model redirect has no hostname.")
+        val allowedHost = host == "huggingface.co" || host.endsWith(".huggingface.co") ||
+            host == "hf.co" || host.endsWith(".hf.co") || host.endsWith(".xethub.hf.co")
+        require(uri.scheme.equals("https", true) && uri.rawUserInfo == null &&
+            (uri.port == -1 || uri.port == 443) && allowedHost &&
+            !host.startsWith("[") && !host.all { it.isDigit() || it == '.' }) {
+            "Model redirect target is outside the trusted HTTPS host set."
+        }
+    }
+
     private fun validateRepoId(value: String) {
         require(value.length <= MAX_REPO_ID_CHARS &&
             value.matches(Regex("[A-Za-z0-9_.-]{1,96}/[A-Za-z0-9_.-]{1,96}"))) {
@@ -151,6 +191,8 @@ class HuggingFaceModelService @Inject constructor(
             .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     companion object {
+        const val MAX_REDIRECTS = 5
+        private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
         const val MAX_MODEL_BYTES = 20L * 1024L * 1024L * 1024L
         const val STORAGE_RESERVE_BYTES = 100L * 1024L * 1024L
         const val MAX_REPO_ID_CHARS = 193
