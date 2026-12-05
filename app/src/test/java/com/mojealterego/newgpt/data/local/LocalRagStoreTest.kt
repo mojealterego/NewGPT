@@ -74,6 +74,14 @@ class LocalRagStoreTest {
     }
 
     @Test
+    fun retrievalSnippetDoesNotStartInsideSupplementaryCharacter() = runBlocking {
+        sourceFile.writeText("a".repeat(1_799) + "😀" + "b".repeat(1_799) + "needle " + "tail ".repeat(1_000))
+        store.importUri(Uri.fromFile(sourceFile))
+        val snippet = store.retrieve("needle", 1).single().text
+        assertTrue(snippet.startsWith("😀"))
+    }
+
+    @Test
     fun corruptRagStateIsPreservedAndReported() = runBlocking {
         stateFile.parentFile?.mkdirs()
         val corrupt = "{invalid rag".toByteArray(Charsets.UTF_8)
