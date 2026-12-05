@@ -38,7 +38,20 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(result["result"], "PASS")
         self.assertFalse(result["github_actions_used"])
         self.assertFalse(result["external_services_used"])
-        self.assertEqual(len(result["simulations"]), 8, "all deterministic fault scenarios must execute")
+        scenario_names = {
+            item.get("simulation") for item in result["simulations"]
+        }
+        self.assertEqual(scenario_names, {
+            "missing-executable",
+            "timeout",
+            "secret-redaction",
+            "pipeline-exit-report-integrity",
+            "atomic-concurrent-report-writers",
+            "unavailable-gradle-android-sdk-adapter",
+            "atomic-report-performance",
+            "fail-closed-contract",
+        })
+        self.assertEqual(len(result["simulations"]), len(scenario_names))
         gradle_sim = next(
             item for item in result["simulations"]
             if item.get("simulation") == "unavailable-gradle-android-sdk-adapter"
