@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.domain.model.Message
 import com.mojealterego.newgpt.domain.repository.ChatInferenceException
+import com.mojealterego.newgpt.domain.repository.ChatInputException
 import com.mojealterego.newgpt.domain.usecase.ClearHistoryUseCase
 import com.mojealterego.newgpt.domain.usecase.ObserveMessagesUseCase
 import com.mojealterego.newgpt.domain.usecase.SendMessageUseCase
@@ -70,6 +71,8 @@ class ChatViewModel @Inject constructor(
                     sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (failure: ChatInputException) {
+                    errorMessage.value = failure.message ?: "Nieprawidłowa wiadomość."
                 } catch (failure: ChatInferenceException) {
                     errorMessage.value = failure.message ?: "Nie udało się wykonać inferencji."
                 } catch (_: Exception) {
