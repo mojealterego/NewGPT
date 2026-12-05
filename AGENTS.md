@@ -56,6 +56,9 @@ Agent Definition nie jest mechanizmem autoryzacji. Uprzywilejowane operacje powi
 Wykorzystano koncepcje z dostarczonych materiałów: Planner → Grounding → Executor → Supervisor, bezpieczna granica runtime, workflow/DAG, policy-as-code, agent registry i agent chat.
 
 
+## Offline-first memory persistence
+Bitemporal memory and the memory graph use serialized read-modify-write operations and Android `AtomicFile`. Persisted JSON is size-bounded; malformed/oversized state fails closed and is preserved instead of silently replacing user memory with an empty store. Memory and graph records have explicit field/retention bounds; graph edges are pruned to retained node IDs. This is local durable storage, not a cross-device sync/merge protocol.
+
 ## Tool Catalog
 NewGPT contains a declarative AgentToolCatalog with explicit capability classes:
 - READ_ONLY
