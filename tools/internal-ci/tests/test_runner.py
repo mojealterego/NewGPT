@@ -423,6 +423,21 @@ class RunnerContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.load_config(config)
 
+    def test_config_rejects_symlink_loop_in_action_working_directory(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            root = Path(temp)
+            config = root / "actions.json"
+            loop = root / "loop"
+            try:
+                loop.symlink_to(loop, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable")
+            config.write_text(json.dumps({"actions": [{
+                "id": "cwd-loop", "command": ["python3"], "cwd": str(loop)
+            }]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+
     def test_duplicate_ids_and_invalid_timeout_are_rejected(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             config = Path(temp) / "actions.json"
@@ -500,6 +515,18 @@ class RunnerContractTests(unittest.TestCase):
             self.assertEqual(runner.main(), 2)
         execute.assert_not_called()
 
+
+    def test_report_directory_symlink_loop_is_rejected_before_actions(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            loop = Path(temp) / "report-loop"
+            try:
+                loop.symlink_to(loop, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks are unavailable")
+            with patch.object(runner, "execute") as execute, \
+                 patch.object(sys, "argv", ["runner.py", "--report-dir", str(loop)]):
+                self.assertEqual(runner.main(), 2)
+            execute.assert_not_called()
 
     def test_report_persistence_failure_forces_nonzero_pipeline_exit(self):
         passing = {
