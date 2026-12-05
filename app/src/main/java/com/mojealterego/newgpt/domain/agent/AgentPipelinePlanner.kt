@@ -14,9 +14,14 @@ object AgentPipelinePlanner {
     ): AgentExecutionPlan {
         require(agentIds.isNotEmpty()) { "Pipeline requires at least one root agent." }
         require(agentIds.size <= MAX_PIPELINE_NODES) { "Too many root agents." }
+        require(agentIds.all { it.length <= MAX_IDENTIFIER_CHARS && it.matches(AGENT_ID_PATTERN) }) {
+            "Root agent identifier is invalid."
+        }
         require(agentIds.distinct().size == agentIds.size) { "Duplicate root agent id." }
         require(maxRetries in 0..5) { "maxRetries must be 0..5." }
-        require(planId.matches(PLAN_ID_PATTERN)) { "Invalid pipeline operation ID." }
+        require(planId.length <= MAX_IDENTIFIER_CHARS && planId.matches(PLAN_ID_PATTERN)) {
+            "Invalid pipeline operation ID."
+        }
 
         val graph = AgentGraphValidator.validateGraph(registry)
         check(graph.valid) { graph.errors.joinToString(" ") }
@@ -57,7 +62,8 @@ object AgentPipelinePlanner {
 
     /** Stable bounded key used for per-node chat/memory idempotency across pipeline retries. */
     fun operationKey(planId: String, nodeId: String): String {
-        require(planId.matches(PLAN_ID_PATTERN) && nodeId.matches(PLAN_ID_PATTERN)) {
+        require(planId.length <= MAX_IDENTIFIER_CHARS && nodeId.length <= MAX_IDENTIFIER_CHARS &&
+            planId.matches(PLAN_ID_PATTERN) && nodeId.matches(PLAN_ID_PATTERN)) {
             "Invalid pipeline or node identity."
         }
         val value = "$planId\u0000$nodeId"
@@ -66,6 +72,8 @@ object AgentPipelinePlanner {
             .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
+    private const val MAX_IDENTIFIER_CHARS = 128
+    private val AGENT_ID_PATTERN = Regex("[a-z0-9][a-z0-9._-]{0,127}")
     private val PLAN_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
     private const val MAX_PIPELINE_NODES = 1024
 }
