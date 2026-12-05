@@ -171,6 +171,16 @@ class IdeAnalysisWorkloadAdapterTest {
         assertEquals(bytes.size / 4, result.outputUtf8.codePointCount(0, result.outputUtf8.length))
     }
 
+    @Test fun malformedSurrogateOutputIsClippedBeforeSuccessResult() = runBlocking {
+        val adapter = IdeAnalysisWorkloadAdapter(
+            IdeAnalysisPort { _, _, _, _, _ -> "stable\uD800tail" },
+            Ledger()
+        )
+        val result = adapter.execute(request(), WorkloadCancellation { false })
+        assertTrue(result is WorkloadResult.Success)
+        assertEquals("stable", (result as WorkloadResult.Success).outputUtf8)
+    }
+
     @Test fun concurrentReplayExecutesBackendExactlyOnce() = runBlocking {
         var calls = 0
         val adapter = IdeAnalysisWorkloadAdapter(
