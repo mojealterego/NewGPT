@@ -153,7 +153,7 @@ class RunnerContractTests(unittest.TestCase):
     def test_repository_pipeline_configuration_is_valid_and_fail_closed(self):
         actions = runner.load_config(runner.ROOT / "tools/internal-ci/actions.json")
         action_ids = [action["id"] for action in actions]
-        self.assertEqual(action_ids[:4], ["runner-source-syntax", "runner-contract-tests", "android-jvm-tests", "debug-build"])
+        self.assertEqual(action_ids[:5], ["runner-source-syntax", "runner-contract-tests", "runner-environment-simulations", "android-jvm-tests", "debug-build"])
         deployment = actions[-1]
         self.assertEqual(deployment["opt_in_flag"], "deploy-device")
         self.assertTrue(deployment["requires_success"])
