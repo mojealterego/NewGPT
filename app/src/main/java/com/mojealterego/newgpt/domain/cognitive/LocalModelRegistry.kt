@@ -1,5 +1,6 @@
 package com.mojealterego.newgpt.domain.cognitive
 
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,9 +23,11 @@ class LocalModelRegistry @Inject constructor() {
     fun register(model: LocalModelDescriptor) {
         require(model.id.matches(ID_PATTERN)) { "Local model ID is invalid." }
         require(model.displayName.isNotBlank() && model.displayName.length <= MAX_NAME_CHARS &&
-            model.displayName.none { it.isISOControl() }) { "Local model name is invalid." }
+            model.displayName.none { it.isISOControl() } &&
+            Utf8ByteLength.countUpTo(model.displayName, MAX_NAME_CHARS.toLong()) != null) { "Local model name is invalid." }
         require(model.path.isNotBlank() && model.path.length <= MAX_PATH_CHARS &&
-            model.path.none { it.isISOControl() }) { "Local model path is invalid." }
+            model.path.none { it.isISOControl() } &&
+            Utf8ByteLength.countUpTo(model.path, MAX_PATH_CHARS.toLong()) != null) { "Local model path is invalid." }
         require(model.contextTokens in 1..MAX_CONTEXT_TOKENS) { "Local model context size is invalid." }
         require(model.parameterBillions == null ||
             (model.parameterBillions.isFinite() && model.parameterBillions in 0.1f..MAX_PARAMETER_BILLIONS)) {
