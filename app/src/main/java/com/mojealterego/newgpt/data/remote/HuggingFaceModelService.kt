@@ -1,6 +1,7 @@
 package com.mojealterego.newgpt.data.remote
 
 import android.content.Context
+import android.os.StatFs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -9,8 +10,14 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.URLEncoder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,32 +26,137 @@ class HuggingFaceModelService @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: HttpClient
 ) {
-    suspend fun download(repoId: String, fileName: String, revision: String, token: String?, onProgress: (Long, Long?) -> Unit): File =
-        withContext(Dispatchers.IO) {
-            require(repoId.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) { "Nieprawidłowe repo_id Hugging Face." }
-            require(fileName.isNotBlank()) { "Podaj nazwę pliku." }
-            val safeName = fileName.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "_")
-            val destination = File(File(context.filesDir, "models").apply { mkdirs() }, safeName)
-            val revisionName = revision.ifBlank { "main" }
-            val url = "https://huggingface.co/" + repoId + "/resolve/" + revisionName + "/" + fileName
+    private val downloadMutex = Mutex()
+
+    suspend fun download(
+        repoId: String,
+        fileName: String,
+        revision: String,
+        token: String?,
+        onProgress: (Long, Long?) -> Unit
+    ): File = withContext(Dispatchers.IO) {
+        validateRepoId(repoId)
+        validateRepoPath(fileName)
+        val revisionName = revision.ifBlank { "main" }
+        validateRevision(revisionName)
+        validateToken(token)
+
+        val modelDirectory = File(context.filesDir, "models")
+        require(modelDirectory.exists() || modelDirectory.mkdirs()) {
+            "Model storage directory could not be created."
+        }
+        val safeBasename = fileName.substringAfterLast('/')
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(MAX_BASENAME_CHARS)
+        require(safeBasename.isNotBlank()) { "Model filename is invalid." }
+        val stablePrefix = sha256("$repoId\u0000$revisionName\u0000$fileName").take(20)
+        val destination = File(modelDirectory, "$stablePrefix-$safeBasename")
+        val temporary = File(modelDirectory, "$stablePrefix.download")
+        downloadMutex.withLock {
+            val url = "https://huggingface.co/$repoId/resolve/" +
+                encodePath(revisionName) + "/" + encodePath(fileName)
             val response = client.get(url) {
-                if (!token.isNullOrBlank()) header(HttpHeaders.Authorization, "Bearer " + token)
+                if (!token.isNullOrBlank()) header(HttpHeaders.Authorization, "Bearer $token")
             }
-            check(response.status.value in 200..399) { "Hugging Face HTTP " + response.status.value }
+            check(response.status.value == 200) {
+                "Hugging Face returned HTTP ${response.status.value}; redirects and partial responses are not accepted."
+            }
             val total = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+            require(total == null || total in 1L..MAX_MODEL_BYTES) {
+                "Model download exceeds the safe file-size limit."
+            }
+            val available = StatFs(modelDirectory.path).availableBytes
+            require(total == null || available >= total + STORAGE_RESERVE_BYTES) {
+                "Insufficient free storage for the model download."
+            }
+            temporary.delete()
             var written = 0L
-            response.bodyAsChannel().let { channel ->
-                destination.outputStream().buffered().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (!channel.isClosedForRead) {
-                        val n = channel.readAvailable(buffer, 0, buffer.size)
-                        if (n <= 0) continue
-                        output.write(buffer, 0, n)
-                        written += n
-                        onProgress(written, total)
+            try {
+                response.bodyAsChannel().let { channel ->
+                    temporary.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (!channel.isClosedForRead) {
+                            val count = channel.readAvailable(buffer, 0, buffer.size)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            written += count
+                            require(written <= MAX_MODEL_BYTES && (total == null || written <= total)) {
+                                "Model download exceeded the declared or configured size."
+                            }
+                            output.write(buffer, 0, count)
+                            onProgress(written, total)
+                        }
                     }
                 }
+                require(written > 0L && (total == null || written == total)) {
+                    "Model download ended before the complete file was received."
+                }
+                Files.move(
+                    temporary.toPath(),
+                    destination.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+                destination
+            } catch (failure: Exception) {
+                temporary.delete()
+                throw failure
+            } catch (failure: Error) {
+                temporary.delete()
+                throw failure
             }
-            destination
         }
+    }
+
+    private fun validateRepoId(value: String) {
+        require(value.length <= MAX_REPO_ID_CHARS &&
+            value.matches(Regex("[A-Za-z0-9_.-]{1,96}/[A-Za-z0-9_.-]{1,96}"))) {
+            "Invalid Hugging Face repository ID."
+        }
+    }
+
+    private fun validateRepoPath(value: String) {
+        require(value.length in 1..MAX_REPO_PATH_CHARS && !value.startsWith('/') &&
+            !value.startsWith('\\') && !value.contains('\\') &&
+            value.split('/').all { segment ->
+                segment.isNotEmpty() && segment != "." && segment != ".." &&
+                    segment.none { it.isISOControl() || it == ':' }
+            }) { "Invalid model repository path." }
+    }
+
+    private fun validateRevision(value: String) {
+        require(value.length in 1..MAX_REVISION_CHARS && !value.startsWith('/') &&
+            !value.endsWith('/') && !value.contains("..") &&
+            value.split('/').all { segment ->
+                segment.isNotEmpty() && segment.matches(Regex("[A-Za-z0-9_.-]{1,96}"))
+            }) { "Invalid model revision." }
+    }
+
+    private fun validateToken(value: String?) {
+        if (value.isNullOrBlank()) return
+        require(value.length <= MAX_TOKEN_CHARS && value.none { it.isISOControl() } &&
+            com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(
+                value, MAX_TOKEN_CHARS.toLong()
+            ) != null) { "Hugging Face token is invalid." }
+    }
+
+    private fun encodePath(value: String): String =
+        value.split('/').joinToString("/") {
+            URLEncoder.encode(it, Charsets.UTF_8.name()).replace("+", "%20")
+        }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
+    companion object {
+        const val MAX_MODEL_BYTES = 20L * 1024L * 1024L * 1024L
+        const val STORAGE_RESERVE_BYTES = 100L * 1024L * 1024L
+        const val MAX_REPO_ID_CHARS = 193
+        const val MAX_REPO_PATH_CHARS = 512
+        const val MAX_REVISION_CHARS = 128
+        const val MAX_TOKEN_CHARS = 8_192
+        const val MAX_BASENAME_CHARS = 180
+    }
 }
