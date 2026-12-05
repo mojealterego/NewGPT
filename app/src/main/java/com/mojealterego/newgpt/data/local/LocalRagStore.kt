@@ -184,18 +184,18 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
                 .sortedWith(compareByDescending<RagDocument> { it.addedAt }.thenBy { it.id })
                 .take(MAX_RETRIEVAL_DOCUMENTS)
                 .mapNotNull { doc ->
-                val haystack = doc.text.lowercase(Locale.ROOT)
+                val sourceText = doc.text
                 var score = 0
                 var firstHit = Int.MAX_VALUE
                 terms.forEach { term ->
-                    var offset = haystack.indexOf(term)
+                    var offset = sourceText.indexOf(term, ignoreCase = true)
                     if (offset >= 0) {
                         firstHit = minOf(firstHit, offset)
                         var occurrences = 0
                         while (offset >= 0 && occurrences < MAX_TERM_OCCURRENCES) {
                             score++
                             occurrences++
-                            offset = haystack.indexOf(term, offset + term.length)
+                            offset = sourceText.indexOf(term, offset + term.length, ignoreCase = true)
                         }
                     }
                 }
