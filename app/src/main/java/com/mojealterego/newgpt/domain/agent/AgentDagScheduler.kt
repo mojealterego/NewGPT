@@ -320,7 +320,7 @@ class AgentDagScheduler @Inject constructor() {
         }
     }
     companion object {
-        private const val MAX_NODE_INPUT_BYTES = 64 * 1024
+        private const val MAX_NODE_INPUT_BYTES = 128 * 1024
         private const val MAX_TOTAL_INPUT_BYTES = 1024 * 1024
         private const val MAX_NODE_OUTPUT_BYTES = 256 * 1024
         private const val MAX_TOTAL_OUTPUT_BYTES = 8 * 1024 * 1024
