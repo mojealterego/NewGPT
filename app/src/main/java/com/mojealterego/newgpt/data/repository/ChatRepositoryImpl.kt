@@ -79,11 +79,12 @@ class ChatRepositoryImpl @Inject constructor(
                 .map { Message(it.id, it.conversationId, it.content, it.isUser, it.timestamp, it.isPending) }
         )
         val userId = UUID.randomUUID().toString()
-        val now = System.currentTimeMillis()
+        val latestTimestamp = dao.recent(conversationId, 1).firstOrNull()?.timestamp ?: 0L
+        val now = maxOf(System.currentTimeMillis(), latestTimestamp)
         dao.insert(MessageEntity(userId, conversationId, prompt, true, now, false))
 
         val aiId = UUID.randomUUID().toString()
-        dao.insert(MessageEntity(aiId, conversationId, "", false, now + 1, true))
+        dao.insert(MessageEntity(aiId, conversationId, "", false, now, true))
 
         val strategy: AiInferenceStrategy = when (config.activeProvider) {
             ProviderType.OPENAI -> openAi
@@ -191,7 +192,7 @@ class ChatRepositoryImpl @Inject constructor(
         finalResponse
     }
 
-    override suspend fun clearHistory(conversationId: String) = dao.clear(conversationId)
+    override suspend fun clearHistory(conversationId: String) = lockFor(conversationId).withLock { dao.clear(conversationId) }
     companion object {
         private const val MAX_CONTEXT_CHARS = 24_000
         private const val MAX_CONTEXT_LABEL_CHARS = 256
