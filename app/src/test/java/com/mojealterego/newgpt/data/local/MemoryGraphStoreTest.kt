@@ -55,6 +55,13 @@ class MemoryGraphStoreTest {
     }
 
     @Test
+    fun retrievalBoundsAdversarialQueryTokenization() = runBlocking {
+        store.rememberPermanent("lamp query budget sentinel")
+        val hostileQuery = "lamp " + ("distinctword ".repeat(20_000))
+        assertEquals("lamp query budget sentinel", store.retrieve(hostileQuery, limit = 12).single().text)
+    }
+
+    @Test
     fun corruptGraphIsReportedWithoutReplacingOriginalBytes() = runBlocking {
         stateFile.parentFile?.mkdirs()
         val corrupt = "{broken graph json".toByteArray(Charsets.UTF_8)
