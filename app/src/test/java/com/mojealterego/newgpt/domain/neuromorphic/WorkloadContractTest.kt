@@ -31,6 +31,18 @@ class WorkloadContractTest {
         }
     }
 
+    @Test fun rejectsOverlongIdentifiersBeforePatternValidation() {
+        assertThrows(IllegalArgumentException::class.java) {
+            validRequest().copy(workloadId = "a".repeat(WorkloadRequest.MAX_IDENTIFIER_CHARS + 1)).validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validRequest().copy(idempotencyKey = "a".repeat(WorkloadRequest.MAX_IDENTIFIER_CHARS + 1)).validate()
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            validRequest().copy(scopeId = "a".repeat(WorkloadRequest.MAX_IDENTIFIER_CHARS + 1)).validate()
+        }
+    }
+
     @Test fun rejectsNegativeEpochAndInvalidBudgetOrAttempts() {
         listOf(
             validRequest().copy(epoch = -1),
