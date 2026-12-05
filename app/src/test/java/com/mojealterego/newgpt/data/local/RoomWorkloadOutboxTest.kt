@@ -59,7 +59,8 @@ class RoomWorkloadOutboxTest {
             mode = WorkloadExecutionMode.STATELESS,
             payloadUtf8 = payload,
             budgetMs = 1_000,
-            maxAttempts = attempts
+            maxAttempts = attempts,
+            allowOfflinePersistence = true
         )
 
     @After
