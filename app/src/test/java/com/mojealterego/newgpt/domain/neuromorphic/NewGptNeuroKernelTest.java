@@ -5,11 +5,13 @@ import static org.junit.Assert.*;
 import java.util.concurrent.TimeUnit;
 
 public final class NewGptNeuroKernelTest {
-    @Test public void cacheIsScopedToTenantAndEpoch() {
+    @Test public void statefulFramesNeverReplayCachedOutput() {
         try(NewGptNeuroKernel kernel=new NewGptNeuroKernel(500)){
             double[] input=new double[16];input[0]=0.3;
             assertEquals(NewGptNeuroKernel.Status.COMMITTED,kernel.execute(input,"a",1,0.7,2,0.8).status);
-            assertEquals(NewGptNeuroKernel.Status.CACHE_HIT,kernel.execute(input,"a",1,0.7,2,0.8).status);
+            NewGptNeuroKernel.Result repeated=kernel.execute(input,"a",1,0.7,2,0.8);
+            assertEquals(NewGptNeuroKernel.Status.COMMITTED,repeated.status);
+            assertEquals(0,repeated.cacheHits);
             assertEquals(NewGptNeuroKernel.Status.COMMITTED,kernel.execute(input,"b",1,0.7,2,0.8).status);
             assertEquals(NewGptNeuroKernel.Status.COMMITTED,kernel.execute(input,"a",2,0.7,2,0.8).status);
         }
