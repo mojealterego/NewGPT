@@ -28,4 +28,34 @@ class AgentGraphValidatorTest {
         val b = AgentDefinition("b", "B", "B", "prompt", handoffs = listOf("a"))
         assertFalse(AgentGraphValidator.validateGraph(listOf(a, b)).valid)
     }
+
+    @Test fun rejectsDuplicateHandoffs() {
+        val a = AgentDefinition("a", "A", "A", "prompt", handoffs = listOf("b", "b"))
+        val b = AgentDefinition("b", "B", "B", "prompt")
+        assertFalse(AgentGraphValidator.validateGraph(listOf(a, b)).valid)
+    }
+
+    @Test fun validatesDeepGraphWithoutRecursiveStackOverflow() {
+        val size = 3000
+        val agents = (0 until size).map { index ->
+            AgentDefinition(
+                id = "node-$index",
+                name = "Node $index",
+                description = "Graph validation stress test",
+                systemPrompt = "prompt",
+                handoffs = if (index == size - 1) listOf("node-0") else listOf("node-${index + 1}")
+            )
+        }
+        val result = AgentGraphValidator.validateGraph(agents)
+        assertFalse(result.valid)
+        assertTrue(result.errors.any { it.contains("cykl", ignoreCase = true) })
+    }
+
+    @Test fun rejectsRegistryAboveExplicitBound() {
+        val agents = (0..4096).map { index ->
+            AgentDefinition("agent-$index", "Agent $index", "description", "prompt")
+        }
+        assertFalse(AgentGraphValidator.validateGraph(agents).valid)
+    }
+
 }
