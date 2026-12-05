@@ -29,14 +29,22 @@ class WebAccessService @Inject constructor(
         val response = client.get(safeUrl) {
             header(HttpHeaders.UserAgent, "NewGPT-Mojealterego/2.0")
         }
-        require(response.status.isSuccess()) { "Web fetch returned a non-success status." }
-        val declaredLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-        require(declaredLength == null || declaredLength <= MAX_HTML_BYTES) {
-            "Web response exceeds the content limit."
+        val body = response.bodyAsChannel()
+        if (!response.status.isSuccess()) {
+            body.cancel()
+            throw IllegalStateException("Web fetch returned a non-success status.")
         }
-        val packet = response.bodyAsChannel().readRemaining(MAX_HTML_BYTES + 1L)
+        val declaredLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        if (declaredLength != null && declaredLength > MAX_HTML_BYTES) {
+            body.cancel()
+            throw IllegalStateException("Web response exceeds the content limit.")
+        }
+        val packet = body.readRemaining(MAX_HTML_BYTES + 1L)
         val bytes = packet.readBytes()
-        require(bytes.size <= MAX_HTML_BYTES) { "Web response exceeds the content limit." }
+        if (bytes.size > MAX_HTML_BYTES) {
+            body.cancel()
+            throw IllegalStateException("Web response exceeds the content limit.")
+        }
         val html = String(bytes, Charsets.UTF_8)
 
         return html
