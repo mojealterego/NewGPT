@@ -475,3 +475,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat gate test boundedness:** concurrency regression now uses 2-second joins and explicitly asserts both worker threads terminate, so a lock regression fails rather than hanging the suite (`28538d6`).
 
 **JNI native context allocation:** model load now uses `new (std::nothrow)` for the context wrapper and frees the successfully loaded llama model if wrapper allocation fails, avoiding `std::bad_alloc` crossing JNI (`aa5bff9`). NDK/llama build remains unavailable, so C++ compilation/device verification is still blocked.
+
+**Agent registry hash-order hardening:** `validateGraph` now completes all ID/field grammar checks and returns on invalid input before constructing its ID map, preventing oversized/malformed persisted IDs from being hashed/retained despite already-failed validation (`631c201`).
