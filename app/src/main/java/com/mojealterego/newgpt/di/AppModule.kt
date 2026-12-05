@@ -9,6 +9,7 @@ import com.mojealterego.newgpt.data.local.RoomWorkloadIdempotencyLedger
 import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.data.repository.ChatRepositoryImpl
 import com.mojealterego.newgpt.data.remote.SystemPublicAddressResolver
+import com.mojealterego.newgpt.data.remote.PublicOnlyOkHttpDns
 import com.mojealterego.newgpt.domain.cognitive.PublicAddressResolver
 import com.mojealterego.newgpt.domain.agent.AgentRepository
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadIdempotencyLedger
@@ -34,12 +35,13 @@ object AppModule {
         implementation
 
     @Provides @Singleton
-    fun provideHttpClient(): HttpClient = HttpClient(OkHttp) {
+    fun provideHttpClient(publicDns: PublicOnlyOkHttpDns): HttpClient = HttpClient(OkHttp) {
         followRedirects = false
         engine {
             config {
                 followRedirects(false)
                 followSslRedirects(false)
+                dns(publicDns)
             }
         }
         install(HttpTimeout) {
