@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 import zipfile
+import zlib
 
 import runner
 from android_validation import sdk_location
@@ -52,7 +53,7 @@ def is_fresh_valid_apk(path: Path, build_started_ns: int) -> bool:
                 content = stream.read(MAX_MANIFEST_BYTES + 1)
                 return 0 < len(content) <= MAX_MANIFEST_BYTES and stream.read(1) == b""
     except (OSError, EOFError, KeyError, RuntimeError, NotImplementedError,
-            lzma.LZMAError, zipfile.BadZipFile, zipfile.LargeZipFile):
+            lzma.LZMAError, zlib.error, zipfile.BadZipFile, zipfile.LargeZipFile):
         return False
 
 
