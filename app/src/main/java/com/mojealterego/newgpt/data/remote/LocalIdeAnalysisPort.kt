@@ -44,11 +44,14 @@ class LocalIdeAnalysisPort @Inject constructor() : IdeAnalysisPort {
         cancellation: WorkloadCancellation
     ): String {
         cancellation.throwIfCancelled()
-        require(workspaceId.isNotBlank() && workspaceId.length <= MAX_WORKSPACE_CHARS) {
+        require(workspaceId.matches(WORKSPACE_ID_PATTERN) &&
+            Utf8ByteLength.countUpTo(workspaceId, MAX_WORKSPACE_BYTES.toLong()) != null) {
             "Workspace ID is invalid."
         }
         require(relativePath.isNotBlank() && relativePath.length <= MAX_PATH_CHARS &&
+            Utf8ByteLength.countUpTo(relativePath, MAX_PATH_BYTES.toLong()) != null &&
             !relativePath.startsWith('/') && !relativePath.contains('\\') &&
+            relativePath.none { it.isISOControl() || it == ':' } &&
             relativePath.split('/').none { it == ".." || it == "." || it.isBlank() }) {
             "Source path must be a normalized relative path."
         }
@@ -120,7 +123,10 @@ class LocalIdeAnalysisPort @Inject constructor() : IdeAnalysisPort {
         const val MAX_LINES = 20_000
         const val MAX_FINDINGS = 200
         private const val MAX_WORKSPACE_CHARS = 128
+        private const val MAX_WORKSPACE_BYTES = 256
         private const val MAX_PATH_CHARS = 512
+        private const val MAX_PATH_BYTES = 1_024
+        private val WORKSPACE_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
         private val RULES = listOf(
             Rule("todo_marker", "info", "Unresolved TODO marker.", Regex("""\bTODO\b""")),
             Rule("fixme_marker", "info", "Unresolved FIXME marker.", Regex("""\bFIXME\b""")),
