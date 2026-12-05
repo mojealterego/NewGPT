@@ -21,6 +21,7 @@ class ToolCallGuardUrlTest {
             "http://198.18.0.1/",
             "http://203.0.113.1/",
             "http://192.0.0.8/",
+            "http://192.0.2.1/",
             "http://192.0.0.170/",
             "http://192.0.0.171/"
         ).forEach { url ->
@@ -60,6 +61,7 @@ class ToolCallGuardUrlTest {
     fun acceptsIanaGloballyReachableProtocolAnycastExceptions() {
         assertTrue(guard.validateHttpUrl("https://192.0.0.9/").isSuccess)
         assertTrue(guard.validateHttpUrl("https://192.0.0.10/").isSuccess)
+        assertTrue(guard.validateHttpUrl("https://192.0.1.1/").isSuccess)
     }
 
     @Test
