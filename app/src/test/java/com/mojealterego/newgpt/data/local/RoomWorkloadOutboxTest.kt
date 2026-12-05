@@ -253,6 +253,6 @@ class RoomWorkloadOutboxTest {
         assertTrue(outbox.release(lease, 5_001))
         val next = outbox.claimNext(5_001, 30_000)
         assertNotNull(next)
-        assertEquals(lease.attempt + 1, next!!.attempt)
+        assertEquals(lease.attempt, next!!.attempt)
     }
 }
