@@ -35,7 +35,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { rag.importUri(uri) }
                 .onSuccess(onDone)
-                .onFailure { onDone("Błąd RAG: " + (it.message ?: "nieznany")) }
+                .onFailure { onDone("Błąd RAG: dokument nie został zaimportowany.") }
         }
     }
 
@@ -51,14 +51,15 @@ class SettingsViewModel @Inject constructor(
                     )
                     onDone("Zaimportowano GGUF do pamięci aplikacji: " + file.name)
                 }
-                .onFailure { onDone("Błąd importu GGUF: " + (it.message ?: "nieznany")) }
+                .onFailure { onDone("Błąd importu GGUF: plik nie został zapisany.") }
         }
     }
 
     fun clearRag(onDone: (String) -> Unit) {
         viewModelScope.launch {
-            rag.clear()
-            onDone("Indeks RAG wyczyszczony.")
+            runCatching { rag.clear() }
+                .onSuccess { onDone("Indeks RAG wyczyszczony.") }
+                .onFailure { onDone("Nie udało się wyczyścić indeksu RAG.") }
         }
     }
 
@@ -70,19 +71,18 @@ class SettingsViewModel @Inject constructor(
         onDone: (String) -> Unit
     ) {
         viewModelScope.launch {
-            runCatching {
-                hf.download(repoId, fileName, revision, token.ifBlank { null }) { _, _ -> }
-            }.onSuccess { file ->
+            val result = runCatching {
+                val file = hf.download(repoId, fileName, revision, token.ifBlank { null }) { _, _ -> }
                 secureSettings.update(
                     config.value.copy(
                         localModelPath = file.absolutePath,
                         activeProvider = com.mojealterego.newgpt.domain.model.ProviderType.LOCAL_GGUF
                     )
                 )
-                onDone("Pobrano i ustawiono GGUF: " + file.name)
-            }.onFailure {
-                onDone("Błąd pobierania GGUF: " + (it.message ?: "nieznany"))
+                file
             }
+            result.onSuccess { file -> onDone("Pobrano i ustawiono GGUF: " + file.name) }
+                .onFailure { onDone("Błąd pobierania GGUF: model nie został ustawiony.") }
         }
     }
 }
