@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Chat request validator — lokalny harness:** skompilowano logikę kontraktu w `kotlinc 1.9.0`; PASS dla dokładnej granicy 128 KiB UTF-8, wielobajtowego overflow, prefiksowanego ID agenta, blank prompt i oversized system prompt. To izolowana walidacja, nie JUnit/Gradle.
+
 **Receipt invariant:** `AgentNodeResult` odrzuca retryable cancellation i error metadata >2048 znaków; scheduler normalizuje CANCELLED do `retryable=false` i nie przechowuje error/response od executor (`32aec1e`, `de4bca9`, `c4707db`).
 
 **Boundary alignment:** limit conversationId podniesiono do 160 znaków, aby legalny `agent:` + maksymalny ID agenta (128) nie był odrzucany przez walidator (`f8b8884`); test prefixed max-length ID (`e058029`).
