@@ -227,3 +227,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **ExecutionAudit hardening:** audit ring was count-bounded but each event could retain arbitrary-length actor/IDs/detail, and raw credential/Bearer strings could persist. `record` now clips all fields by Unicode code point, normalizes negative timestamps, redacts common keyed/Bearer secrets and preserves the 2,000-event cap; regression tests cover redaction, field limits and eviction (`868da55`, regex correction `a8a5ff7`, `74ad944`).
 
 **Audit redaction regex isolated verification:** compiled and ran the exact Kotlin raw-string patterns locally; keyed `token=...` and standalone JWT-like Bearer payloads both reduce to `[REDACTED]` (PASS). This validates regex behavior only; repository JUnit remains pending.
+
+**Supervisor verification bounds:** verifier trimmed potentially unbounded output before checking its 200k limit, accepted negative/over-window evidence requirements, and allowed NaN/out-of-range risk thresholds. It now checks size before trim, validates goal/evidence/risk input bounds and has regression tests for oversize and numeric edges (`ef420f0`, `e9669f4`).
