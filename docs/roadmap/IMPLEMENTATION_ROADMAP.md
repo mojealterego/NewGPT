@@ -295,3 +295,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Oversized HTTP stream cleanup:** creative-response and HF model-download byte caps now cancel the active channel immediately on overflow rather than leaving a response body draining/holding its connection after the exception (`45796dd`, `7a7f4cf`).
 
 **Agent graph validation regression additions:** explicit tests now cover invalid IDs, oversized declaration strings and supplementary-plane UTF-8 prompt overflow (`b9a15ff`).
+
+**Test description precision:** the agent prompt regression exercises the 32k UTF-16 character budget (not the 128 KiB UTF-8 byte budget, which is not the limiting threshold for valid text under that character cap); renamed accordingly (`6d8c228`).
