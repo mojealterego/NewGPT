@@ -291,3 +291,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Agent graph test contract preservation:** aligned the cycle diagnostic with the existing regression's Polish `cykl` assertion (`cb1fdcd`).
 
 **HF repository/revision segment validation:** hardened path segments against `.`/`..` and non-alphanumeric-leading repository/revision components before URL encoding (`892af58`).
+
+**Oversized HTTP stream cleanup:** creative-response and HF model-download byte caps now cancel the active channel immediately on overflow rather than leaving a response body draining/holding its connection after the exception (`45796dd`, `7a7f4cf`).
