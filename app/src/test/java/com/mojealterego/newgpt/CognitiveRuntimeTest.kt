@@ -29,8 +29,7 @@ class CognitiveRuntimeTest {
     }
 
     @Test fun httpGuardBlocksPrivateHosts() {
-        val resolver = PublicAddressResolver { listOf(InetAddress.getByName("8.8.8.8")) }
-        val guard = ToolCallGuard(PolicyEngine(), resolver)
+        val guard = ToolCallGuard(PolicyEngine())
         assertTrue(guard.validateHttpUrl("http://127.0.0.1:8080").isFailure)
         assertTrue(guard.validateHttpUrl("http://10.0.0.1").isFailure)
         assertTrue(guard.validateHttpUrl("https://example.com").isSuccess)
