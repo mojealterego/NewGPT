@@ -37,7 +37,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
-**History refill semantics:** oversized recent rows są pomijane, a selector skanuje dalszą część pobranego bounded batch, aż zbierze 40 kwalifikujących się messages lub wyczerpie batch; regression test 40 oversized + 40 valid (`f81a5ca`, `5054691`).
+**History refill semantics:** oversized recent rows są pomijane, a selector skanuje dalszą część pobranego bounded batch, aż zbierze 40 kwalifikujących się messages lub wyczerpie batch; regression test 40 oversized + 40 valid (`f81a5ca`, `5054691`); local `kotlinc 1.9.0` harness PASS dla chronology, stale rows, per-message UTF-8 cap i refill.
 
 **Supervisor metadata cap:** rejection reasons are clipped to `AgentNodeResult.MAX_ERROR_CHARS` before construction, so malicious/large verification output cannot trigger a second constructor failure/retry (`3c1c172`).
 
