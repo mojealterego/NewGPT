@@ -36,6 +36,7 @@ public final class NewGptNeuroKernelTest {
         for(java.util.concurrent.CompletableFuture<NewGptNeuroKernel.Result> future:futures){
             try{future.get(2,TimeUnit.SECONDS);}
             catch(java.util.concurrent.ExecutionException expected){/* queued work is cancelled on close */}
+            catch(java.util.concurrent.CancellationException expected){/* queued work is cancelled on close */}
             assertTrue("shutdown must resolve every submitted future",future.isDone());
         }
     }
