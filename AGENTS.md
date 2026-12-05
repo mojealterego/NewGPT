@@ -62,6 +62,12 @@ The message table retains full user-visible history. Provider requests query a b
 ## Offline-first memory persistence
 Bitemporal memory and the memory graph use serialized read-modify-write operations and Android `AtomicFile`. Persisted JSON is size-bounded; malformed/oversized state fails closed and is preserved instead of silently replacing user memory with an empty store. Memory and graph records have explicit field/retention bounds; graph edges are pruned to retained node IDs. This is local durable storage, not a cross-device sync/merge protocol.
 
+## Offline operation idempotency
+Bitemporal memory writes accept optional operation keys; only SHA-256 fingerprints are persisted. Exact retries return the existing record and a key reused with changed normalized input fails closed. Agent pipeline memory side effects use stable plan/node keys. Local RAG imports are serialized and keyed by a SHA-256 of the normalized document URI, so a retry replaces the same source instead of duplicating it. These keys are local retention-scoped; they are not a cross-device sync protocol.
+
+## Runtime deadlines and checkpoint retention
+The DAG scheduler bounds concurrency, each executor attempt, and total pipeline duration. Node timeout becomes a retryable safe failure; a pipeline deadline cancels running work and returns a partial ExecutionReport with remaining work marked CANCELLED. CheckpointStore is synchronized, LRU-by-save-order, and caps each payload at 32 KiB and total entries at 256. It is currently in-memory only; it does not yet provide durable process-death resume.
+
 ## Tool Catalog
 NewGPT contains a declarative AgentToolCatalog with explicit capability classes:
 - READ_ONLY
