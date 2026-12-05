@@ -228,7 +228,8 @@ def persist_report(report_dir: Path, report: dict[str, Any]) -> Path:
 
 def summarize(results: list[dict[str, Any]]) -> dict[str, int | str]:
     statuses = [item.get("status") for item in results]
-    invalid = sum(status not in VALID_STATUSES for status in statuses)
+    is_valid = lambda status: isinstance(status, str) and status in VALID_STATUSES
+    invalid = sum(not is_valid(status) for status in statuses)
     empty_pipeline = not statuses
     required_skips = sum(
         item.get("status") == "SKIPPED"
@@ -237,14 +238,14 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, int | str]:
     )
     no_successful_check = not any(status == "PASS" for status in statuses)
     failed = empty_pipeline or no_successful_check or required_skips > 0 or any(
-        status in ("FAIL", "BLOCKED") or status not in VALID_STATUSES
+        not is_valid(status) or status in ("FAIL", "BLOCKED")
         for status in statuses
     )
     return {
         "result": "FAIL" if failed else "PASS",
         "total": len(results),
         "passed": sum(status == "PASS" for status in statuses),
-        "failed": sum(status == "FAIL" or status not in VALID_STATUSES for status in statuses) + required_skips,
+        "failed": sum(status == "FAIL" or not is_valid(status) for status in statuses) + required_skips,
         "blocked": sum(status == "BLOCKED" for status in statuses),
         "skipped": sum(status == "SKIPPED" for status in statuses),
         "invalid": invalid,
