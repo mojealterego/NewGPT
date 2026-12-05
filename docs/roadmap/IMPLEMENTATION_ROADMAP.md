@@ -327,3 +327,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Bitemporal memory input normalization:** content/source are code-point capped before trimming, preventing unbounded whitespace scans; operation keys now reject malformed UTF-16 before UTF-8 hashing, avoiding replacement-byte identity ambiguity (`1de6f86`).
 
 **Chat conversation ID validation:** added control-character and UTF-8 byte validation alongside the existing length bound, rejecting malformed UTF-16 at the repository boundary (`5ecadb6`).
+
+**Chat ID malformed-input regressions:** added control-character and unpaired-surrogate conversation-ID cases; corrected fixture escaping so tests exercise actual runtime values (`103885c`, `b27f576`).
