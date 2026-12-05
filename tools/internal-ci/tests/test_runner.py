@@ -545,6 +545,12 @@ class RunnerContractTests(unittest.TestCase):
                 self.assertEqual(runner.main(), 2)
             execute.assert_not_called()
 
+    def test_report_directory_nul_is_rejected_before_actions(self):
+        with patch.object(runner, "execute") as execute, \
+             patch.object(sys, "argv", ["runner.py", "--report-dir", chr(0)]):
+            self.assertEqual(runner.main(), 2)
+        execute.assert_not_called()
+
     def test_report_directory_symlink_loop_is_rejected_before_actions(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             loop = Path(temp) / "report-loop"
