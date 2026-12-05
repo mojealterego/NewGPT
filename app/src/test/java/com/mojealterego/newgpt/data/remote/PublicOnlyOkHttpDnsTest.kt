@@ -36,6 +36,7 @@ class PublicOnlyOkHttpDnsTest {
             PublicAddressResolver {
                 listOf(
                     InetAddress.getByName("192.0.0.9"),
+                    InetAddress.getByName("192.0.1.1"),
                     InetAddress.getByName("2001:200::1")
                 )
             }
