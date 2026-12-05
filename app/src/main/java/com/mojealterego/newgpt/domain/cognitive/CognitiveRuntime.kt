@@ -97,7 +97,9 @@ class CognitiveRuntime @Inject constructor() {
                 Utf8ByteLength.countUpTo(node.label, MAX_LABEL_BYTES.toLong()) != null) {
                 "Decision node label is malformed or oversized."
             }
-            require(node.parentIds.size <= MAX_PARENTS && node.parentIds.distinct().size == node.parentIds.size &&
+            require(node.parentIds.size <= MAX_PARENTS &&
+                node.parentIds.all { it.length <= MAX_NODE_ID_CHARS && it.matches(NODE_ID_PATTERN) } &&
+                node.parentIds.distinct().size == node.parentIds.size &&
                 node.parentIds.all { it in seen }) {
                 "Decision node parent references are invalid or cyclic."
             }
