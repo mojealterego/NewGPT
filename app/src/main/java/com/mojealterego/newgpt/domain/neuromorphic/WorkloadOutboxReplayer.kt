@@ -22,9 +22,9 @@ class WorkloadOutboxReplayer @Inject constructor(
         var deferred = 0
         var dead = 0
 
-        repeat(maxItems) {
+        for (index in 0 until maxItems) {
             val now = clock()
-            val lease = outbox.claimNext(now, leaseDurationMs) ?: return@repeat
+            val lease = outbox.claimNext(now, leaseDurationMs) ?: break
             claimed++
             val result = try {
                 executor.execute(lease.request, WorkloadCancellation { false })
@@ -46,7 +46,7 @@ class WorkloadOutboxReplayer @Inject constructor(
                 }
                 is WorkloadResult.Failure -> {
                     val retryAt = clock() + retryDelayMillis(lease.attempt)
-                    if (outbox.fail(lease, result.reason, retryAt)) {
+                    if (outbox.fail(lease, result.reason, result.retryable, retryAt)) {
                         if (result.retryable && lease.attempt < lease.request.maxAttempts) deferred++
                         else dead++
                     }
