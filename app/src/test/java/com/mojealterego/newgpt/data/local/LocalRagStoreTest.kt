@@ -65,6 +65,16 @@ class LocalRagStoreTest {
     }
 
     @Test
+    fun concurrentRetriesOfSameUriRemainIdempotent() = runBlocking {
+        coroutineScope {
+            (0 until 24).map {
+                async(Dispatchers.IO) { store.importUri(Uri.fromFile(sourceFile)) }
+            }.awaitAll()
+        }
+        assertEquals(1, store.count())
+    }
+
+    @Test
     fun importedDocumentIsClippedAtDeclaredCharacterLimit() = runBlocking {
         sourceFile.writeText("z".repeat(300_000))
         store.importUri(Uri.fromFile(sourceFile))
