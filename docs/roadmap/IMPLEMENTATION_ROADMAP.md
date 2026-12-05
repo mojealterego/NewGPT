@@ -70,6 +70,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 4 — Pamięć i synchronizacja offline-first
 
+**Pamięć grafowa:** ten sam wzorzec lost-update/corrupt-write występował w `memory_graph.json`; dodano Mutex, AtomicFile, bounded read/write, fail-closed na uszkodzonym JSON, `AtomicFile.delete()` usuwające backup oraz filtr krawędzi do istniejących węzłów. Naprawiono Unicode tokenizer (`\p{L}/\p{Nd}`), który wcześniej literalnie gubił znaki `p/L/N/d`. Testy concurrency, integrity, corruption, clear backup i token `lamp` (`959a142`, `aa05d7f`, `5b9128c`, `f103276`).
+
 **Prewencyjna naprawa pamięci bitemporalnej wykryta przy testowaniu runtime:** zapis `memory_v2.json` był read-modify-write bez synchronizacji i mógł utracić równoległe wpisy; zapis nie był atomowy, a błąd JSON zamieniano na pustą listę (ryzyko nadpisania). Wprowadzono Mutex na wszystkie operacje, `AtomicFile`, odczyt limitowany do 16 MiB, kompaktowanie do 1000 wpisów i walidację/sanitizację pól. Dodano Robolectric testy współbieżności, granic i zachowania uszkodzonego pliku (`678047f`, `054016d`, `1f206af`).
 - Atomowość, deduplikacja, bitemporalność, wersjonowanie i konfliktowe merge.
 - Trwała kolejka, replay idempotentny, odzyskiwanie po przerwaniu i testy offline.
