@@ -1,6 +1,7 @@
 package com.mojealterego.newgpt.domain.agent
 
 import com.mojealterego.newgpt.domain.neuromorphic.OmegaXAgentDeadlinePolicy
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -66,8 +67,16 @@ class AgentDagScheduler @Inject constructor() {
                     val completed = node.dependsOn.mapNotNull { dependency ->
                         results[dependency]?.let { dependency to it }
                     }.toMap()
-                    val dependencyBytes = completed.values.sumOf {
-                        it.output.toByteArray(Charsets.UTF_8).size.toLong()
+                    var dependencyBytes = 0L
+                    for (dependencyResult in completed.values) {
+                        if (dependencyBytes > MAX_DEPENDENCY_OUTPUT_BYTES) break
+                        val remainingBudget = MAX_DEPENDENCY_OUTPUT_BYTES - dependencyBytes
+                        val bytes = Utf8ByteLength.countUpTo(dependencyResult.output, remainingBudget)
+                        if (bytes == null) {
+                            dependencyBytes = MAX_DEPENDENCY_OUTPUT_BYTES + 1
+                            break
+                        }
+                        dependencyBytes += bytes
                     }
                     if (dependencyBytes > MAX_DEPENDENCY_OUTPUT_BYTES) {
                         results[node.id] = AgentNodeResult(
@@ -92,8 +101,10 @@ class AgentDagScheduler @Inject constructor() {
             }
             running.remove(completedId)
             val boundedResult = if (result.status == AgentNodeStatus.SUCCEEDED) {
-                val outputBytes = result.output.toByteArray(Charsets.UTF_8).size.toLong()
-                if (outputBytes > MAX_NODE_OUTPUT_BYTES ||
+                val outputBytes = Utf8ByteLength.countUpTo(
+                    result.output, MAX_NODE_OUTPUT_BYTES.toLong()
+                )
+                if (outputBytes == null ||
                     retainedOutputBytes + outputBytes > MAX_TOTAL_OUTPUT_BYTES) {
                     result.copy(
                         status = AgentNodeStatus.FAILED,
@@ -138,7 +149,7 @@ class AgentDagScheduler @Inject constructor() {
                         finishedAt = System.currentTimeMillis()
                     )
                 }
-                if (receipt.output.toByteArray(Charsets.UTF_8).size > MAX_NODE_OUTPUT_BYTES) {
+                if (Utf8ByteLength.countUpTo(receipt.output, MAX_NODE_OUTPUT_BYTES.toLong()) == null) {
                     return AgentNodeResult(
                         nodeId = node.id, agentId = node.agentId,
                         status = AgentNodeStatus.FAILED,
@@ -204,15 +215,17 @@ class AgentDagScheduler @Inject constructor() {
         }
         val byId = plan.nodes.associateBy { it.id }
         require(byId.size == plan.nodes.size) { "Duplicate node id." }
-        require(plan.nodes.sumOf { it.input.toByteArray(Charsets.UTF_8).size.toLong() } <=
-            MAX_TOTAL_INPUT_BYTES) { "Execution plan inputs exceed the total UTF-8 byte limit." }
+        var totalInputBytes = 0L
         val indegrees = linkedMapOf<String, Int>()
         val successors = mutableMapOf<String, MutableList<String>>()
         plan.nodes.forEach { node ->
             require(node.id.isNotBlank() && node.id.length <= 128) { "Invalid node id." }
             require(node.agentId.isNotBlank() && node.agentId.length <= 128) { "Invalid agent id." }
-            require(node.input.toByteArray(Charsets.UTF_8).size <= MAX_NODE_INPUT_BYTES) {
-                "Node input exceeds the UTF-8 byte limit."
+            val nodeInputBytes = Utf8ByteLength.countUpTo(node.input, MAX_NODE_INPUT_BYTES.toLong())
+            require(nodeInputBytes != null) { "Node input exceeds the UTF-8 byte limit or is malformed." }
+            totalInputBytes += nodeInputBytes
+            require(totalInputBytes <= MAX_TOTAL_INPUT_BYTES) {
+                "Execution plan inputs exceed the total UTF-8 byte limit."
             }
             require(node.maxRetries in 0..5) { "maxRetries must be 0..5." }
             require(node.dependsOn.size <= 64 && node.dependsOn.distinct().size == node.dependsOn.size) {
