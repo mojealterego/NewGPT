@@ -30,6 +30,25 @@ object Utf8ByteLength {
         return total
     }
 
+    /** Truncates by Unicode code point and never emits a half-surrogate pair. */
+    fun truncateToCodePoints(value: String, maximumCodePoints: Int): String {
+        require(maximumCodePoints >= 0) { "maximumCodePoints must be non-negative." }
+        var index = 0
+        var count = 0
+        while (index < value.length && count < maximumCodePoints) {
+            val current = value[index]
+            when {
+                Character.isHighSurrogate(current) &&
+                    index + 1 < value.length &&
+                    Character.isLowSurrogate(value[index + 1]) -> index += 2
+                Character.isSurrogate(current) -> break
+                else -> index++
+            }
+            count++
+        }
+        return value.substring(0, index)
+    }
+
     fun fits(value: String, maximumBytes: Long): Boolean =
         countUpTo(value, maximumBytes) != null
 }
