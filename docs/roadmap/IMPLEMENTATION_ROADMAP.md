@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Local RAG safety/performance:** `LocalRagStore` teraz ma serializowany Mutex dla import/clear/read, import stream z limitem 256 KiB chars, limit 100 docs/16 MiB state, AtomicFile rollback, zachowanie i jawny błąd na uszkodzonym JSON, ograniczony query term/occurrence i snippet 6k; testy concurrent import, clip, corruption preservation i backup cleanup (`2a0b4b4`, `LocalRagStoreTest`).
+
 **Grounding context budget:** RAG documents, retrieved memory and web response są przycinane per-source i łącznie do 24k znaków przed złożeniem system promptu (≤32k); pętle kończą materializację po wyczerpaniu budget. TopK prefs już mają clamp1..12 (`815faed`, `37ee617`).
 
 **History refill semantics:** oversized recent rows są pomijane, a selector skanuje dalszą część pobranego bounded batch, aż zbierze 40 kwalifikujących się messages lub wyczerpie batch; regression test 40 oversized + 40 valid (`f81a5ca`, `5054691`); local `kotlinc 1.9.0` harness PASS dla chronology, stale rows, per-message UTF-8 cap i refill.
