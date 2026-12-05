@@ -24,7 +24,8 @@ class ToolCallGuardUrlTest {
             "http://169.254.169.254/latest/meta-data/",
             "http://100.64.0.1/",
             "http://198.18.0.1/",
-            "http://203.0.113.1/"
+            "http://203.0.113.1/",
+            "http://192.0.0.9/"
         ).forEach { url ->
             assertFalse("Expected blocked: $url", guard.validateHttpUrl(url).isSuccess)
         }
@@ -38,7 +39,9 @@ class ToolCallGuardUrlTest {
             "http://[fe80::1]/",
             "http://[2001:0::1]/",
             "http://[2002:7f00:1::1]/",
-            "http://[2001:db8::1]/"
+            "http://[2001:db8::1]/",
+            "http://[3fff::1]/",
+            "http://[::ffff:10.0.0.1]/"
         ).forEach { url ->
             assertFalse("Expected blocked: $url", guard.validateHttpUrl(url).isSuccess)
         }
