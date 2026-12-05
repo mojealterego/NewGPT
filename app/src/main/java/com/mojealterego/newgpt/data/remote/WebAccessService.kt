@@ -17,7 +17,7 @@ class WebAccessService @Inject constructor(
     private val client: HttpClient,
     private val guard: ToolCallGuard
 ) {
-    private val urlPattern = Regex("""https?://[^\\s<>]+""", RegexOption.IGNORE_CASE)
+    private val urlPattern = Regex("""https?://[^\s<>]+""", RegexOption.IGNORE_CASE)
 
     suspend fun fetchUrlFromPrompt(prompt: String): String? {
         val url = urlPattern.find(prompt)?.value?.trimEnd('.', ',', ')', ']', '}', ';') ?: return null
@@ -45,7 +45,7 @@ class WebAccessService @Inject constructor(
             .replace(Regex("(?is)<[^>]+>"), " ")
             .replace(Regex("&nbsp;"), " ")
             .replace(Regex("&amp;"), "&")
-            .replace(Regex("""\\s+"""), " ")
+            .replace(Regex("""\s+"""), " ")
             .trim()
             .take(MAX_EXTRACTED_CHARS)
     }
