@@ -162,7 +162,8 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, int | str]:
         and item.get("classification") != "OPT_IN_REQUIRED"
         for item in results
     )
-    failed = empty_pipeline or required_skips > 0 or any(
+    no_successful_check = not any(status == "PASS" for status in statuses)
+    failed = empty_pipeline or no_successful_check or required_skips > 0 or any(
         status in ("FAIL", "BLOCKED") or status not in VALID_STATUSES
         for status in statuses
     )
