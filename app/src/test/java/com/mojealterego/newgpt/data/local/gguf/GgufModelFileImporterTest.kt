@@ -1,0 +1,49 @@
+package com.mojealterego.newgpt.data.local.gguf
+
+import android.content.Context
+import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowContentResolver
+import java.io.ByteArrayInputStream
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+class GgufModelFileImporterTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun copiesSafDocumentIntoAppOwnedPathAndReusesSameUri() = kotlinx.coroutines.runBlocking {
+        val uri = Uri.parse("content://test-provider/models/tiny.gguf")
+        val bytes = byteArrayOf(0x47, 0x47, 0x55, 0x46, 1, 2, 3, 4)
+        ShadowContentResolver.registerInputStream(uri, ByteArrayInputStream(bytes))
+        File(context.filesDir, "models").deleteRecursively()
+
+        val importer = GgufModelFileImporter(context)
+        val first = importer.import(uri)
+        assertTrue(first.isFile)
+        assertFalse(first.absolutePath.startsWith("content://"))
+        assertEquals(bytes.size.toLong(), first.length())
+        assertTrue(first.readBytes().take(4).toByteArray().contentEquals(bytes.take(4).toByteArray()))
+
+        val second = importer.import(uri)
+        assertEquals(first.absolutePath, second.absolutePath)
+    }
+
+    @Test
+    fun rejectsNonGgufMagicAndNonGgufFilename() = kotlinx.coroutines.runBlocking {
+        val invalidMagicUri = Uri.parse("content://test-provider/models/bad.gguf")
+        ShadowContentResolver.registerInputStream(invalidMagicUri, ByteArrayInputStream(byteArrayOf(1, 2, 3, 4, 5)))
+        val importer = GgufModelFileImporter(context)
+        assertFalse(runCatching { importer.import(invalidMagicUri) }.isSuccess)
+
+        val invalidNameUri = Uri.parse("content://test-provider/models/not-a-model.txt")
+        ShadowContentResolver.registerInputStream(invalidNameUri, ByteArrayInputStream(byteArrayOf(0x47, 0x47, 0x55, 0x46)))
+        assertFalse(runCatching { importer.import(invalidNameUri) }.isSuccess)
+    }
+}
