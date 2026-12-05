@@ -133,9 +133,15 @@ object ConnectedAppManifestValidator {
 
     private fun isTrustedHttpsUrl(raw: String): Boolean = runCatching {
         val uri = URI(raw)
-        val host = uri.host ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        val validDnsName = host.contains('.') && !host.endsWith('.') &&
+            host.split('.').all { label ->
+                label.length in 1..63 && label.first().isLetterOrDigit() &&
+                    label.last().isLetterOrDigit() &&
+                    label.all { it.isLetterOrDigit() || it == '-' }
+            }
         uri.scheme.equals("https", true) && uri.rawUserInfo == null &&
-            (uri.port == -1 || uri.port == 443) && host.isNotBlank()
+            (uri.port == -1 || uri.port == 443) && validDnsName
     }.getOrDefault(false)
 
     const val MAX_VALIDATION_ERRORS = 32
