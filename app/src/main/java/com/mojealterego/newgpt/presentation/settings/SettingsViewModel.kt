@@ -7,6 +7,7 @@ import com.mojealterego.newgpt.data.local.AppPreferences
 import com.mojealterego.newgpt.data.local.AppPreferencesStore
 import com.mojealterego.newgpt.data.local.LocalRagStore
 import com.mojealterego.newgpt.data.local.SecureSettings
+import com.mojealterego.newgpt.data.local.gguf.GgufModelFileImporter
 import com.mojealterego.newgpt.data.remote.HuggingFaceModelService
 import com.mojealterego.newgpt.domain.model.ProviderConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,7 +20,8 @@ class SettingsViewModel @Inject constructor(
     private val secureSettings: SecureSettings,
     private val appPreferences: AppPreferencesStore,
     private val rag: LocalRagStore,
-    private val hf: HuggingFaceModelService
+    private val hf: HuggingFaceModelService,
+    private val ggufImporter: GgufModelFileImporter
 ) : ViewModel() {
     val config: StateFlow<ProviderConfig> = secureSettings.config
     val preferences: StateFlow<AppPreferences> = appPreferences.preferences
@@ -34,6 +36,22 @@ class SettingsViewModel @Inject constructor(
             runCatching { rag.importUri(uri) }
                 .onSuccess(onDone)
                 .onFailure { onDone("Błąd RAG: " + (it.message ?: "nieznany")) }
+        }
+    }
+
+    fun importGguf(uri: Uri, onDone: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { ggufImporter.import(uri) }
+                .onSuccess { file ->
+                    secureSettings.update(
+                        config.value.copy(
+                            localModelPath = file.absolutePath,
+                            activeProvider = com.mojealterego.newgpt.domain.model.ProviderType.LOCAL_GGUF
+                        )
+                    )
+                    onDone("Zaimportowano GGUF do pamięci aplikacji: " + file.name)
+                }
+                .onFailure { onDone("Błąd importu GGUF: " + (it.message ?: "nieznany")) }
         }
     }
 
@@ -55,7 +73,13 @@ class SettingsViewModel @Inject constructor(
             runCatching {
                 hf.download(repoId, fileName, revision, token.ifBlank { null }) { _, _ -> }
             }.onSuccess { file ->
-                onDone("Pobrano GGUF: " + file.absolutePath)
+                secureSettings.update(
+                    config.value.copy(
+                        localModelPath = file.absolutePath,
+                        activeProvider = com.mojealterego.newgpt.domain.model.ProviderType.LOCAL_GGUF
+                    )
+                )
+                onDone("Pobrano i ustawiono GGUF: " + file.name)
             }.onFailure {
                 onDone("Błąd pobierania GGUF: " + (it.message ?: "nieznany"))
             }
