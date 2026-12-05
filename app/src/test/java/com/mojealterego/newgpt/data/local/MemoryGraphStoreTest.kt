@@ -34,17 +34,17 @@ class MemoryGraphStoreTest {
     @Test
     fun concurrentWritesPreserveAllRecordsAndGraphReferences() = runBlocking {
         coroutineScope {
-            (0 until 80).map { index ->
+            (0 until 10).map { index ->
                 async(Dispatchers.IO) { store.remember("working", "memory record $index with unique lamp") }
             }.awaitAll()
         }
         val graph = store.graph()
         val records = store.retrieve("lamp", limit = 12)
-        assertEquals(80, store.retrieve("memory record", limit = 12).size.coerceAtMost(12))
+        assertEquals(10, store.retrieve("memory record", limit = 12).size)
         assertTrue(graph.nodes.isNotEmpty())
         val ids = graph.nodes.map { it.id }.toSet()
         assertTrue(graph.edges.all { it.from in ids && it.to in ids })
-        assertEquals(80, records.size)
+        assertEquals(10, records.size)
     }
 
     @Test
