@@ -87,7 +87,7 @@ class RoomWorkloadOutboxTest {
         val outbox = RoomWorkloadOutbox(openDatabase())
         assertEquals(
             WorkloadEnqueueResult.ENQUEUED,
-            outbox.enqueue(request(payload = "prefix\\u0000suffix"), 2_000)
+            outbox.enqueue(request(payload = "prefix\u0000suffix"), 2_000)
         )
         assertEquals(
             WorkloadEnqueueResult.KEY_CONFLICT,
