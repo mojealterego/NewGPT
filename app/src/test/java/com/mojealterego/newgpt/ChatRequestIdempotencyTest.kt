@@ -38,6 +38,31 @@ class ChatRequestIdempotencyTest {
     }
 
     @Test
+    fun lengthPrefixedFingerprintPreventsEmbeddedSeparatorCollisions() {
+        val first = ChatRequestIdempotency.fingerprint("a\u0000b", "c", ProviderConfig())
+        val second = ChatRequestIdempotency.fingerprint("a", "b\u0000c", ProviderConfig())
+        assertNotEquals(first, second)
+        assertNotEquals(
+            ChatRequestIdempotency.fingerprintFields("a\u0000b", "c"),
+            ChatRequestIdempotency.fingerprintFields("a", "b\u0000c")
+        )
+    }
+
+    @Test
+    fun fingerprintRejectsOversizedPromptAndInvalidProviderConfig() {
+        assertFalse(runCatching {
+            ChatRequestIdempotency.fingerprint(
+                "p".repeat(ChatRequestIdempotency.MAX_PROMPT_BYTES + 1), null, ProviderConfig()
+            )
+        }.isSuccess)
+        assertFalse(runCatching {
+            ChatRequestIdempotency.fingerprint(
+                "prompt", null, ProviderConfig(openAiKey = "k".repeat(9_000))
+            )
+        }.isSuccess)
+    }
+
+    @Test
     fun responseReuseRejectsPendingUserBlankAndSafeFailureRows() {
         assertTrue(ChatRequestIdempotency.isReusableAssistant("completed", false, false))
         assertFalse(ChatRequestIdempotency.isReusableAssistant("in progress", false, true))
