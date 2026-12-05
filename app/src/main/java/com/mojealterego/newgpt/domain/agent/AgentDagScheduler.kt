@@ -63,8 +63,22 @@ class AgentDagScheduler @Inject constructor() {
                 ).take(available).forEach { node ->
                     pending.remove(node.id)
                     // Each running task receives a snapshot of *completed* prerequisite outputs.
-                    val completed = results.toMap()
-                    running[node.id] = async { runWithRetry(node, completed, executor) }
+                    val completed = node.dependsOn.mapNotNull { dependency ->
+                        results[dependency]?.let { dependency to it }
+                    }.toMap()
+                    val dependencyBytes = completed.values.sumOf {
+                        it.output.toByteArray(Charsets.UTF_8).size.toLong()
+                    }
+                    if (dependencyBytes > MAX_DEPENDENCY_OUTPUT_BYTES) {
+                        results[node.id] = AgentNodeResult(
+                            nodeId = node.id,
+                            agentId = node.agentId,
+                            status = AgentNodeStatus.FAILED,
+                            error = "Direct dependency outputs exceeded the node input budget."
+                        )
+                    } else {
+                        running[node.id] = async { runWithRetry(node, completed, executor) }
+                    }
                 }
             }
 
