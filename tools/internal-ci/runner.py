@@ -145,16 +145,9 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
         # buffers the entire child output in RAM and can OOM the host on noisy tools.
         captured: list[str] = []
         captured_length = 0
-        sensitive_key = re.compile(
-            r"(?:TOKEN|PASSWORD|SECRET|CREDENTIAL|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|AUTH)",
-            re.IGNORECASE,
-        )
-        longest_secret = max(
-            (len(value) for key, value in base.items()
-             if sensitive_key.search(key) and isinstance(value, str) and value),
-            default=0,
-        )
-        capture_limit = MAX_LOG_CHARS + min(longest_secret, MAX_REDACTION_OVERLAP)
+        # Keep enough context before the visible tail for env secrets and
+        # credential/Bearer patterns that cross the truncation boundary.
+        capture_limit = MAX_LOG_CHARS + MAX_REDACTION_OVERLAP
 
         def drain_output() -> None:
             nonlocal captured_length
