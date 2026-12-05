@@ -114,11 +114,13 @@ class ChatRepositoryImpl @Inject constructor(
             }
             if (pref.ragEnabled) {
                 rag.retrieve(prompt, pref.ragTopK).forEach { doc ->
+                    if (retainedContextChars >= MAX_CONTEXT_CHARS) return@forEach
                     appendBoundedContext("[RAG: ${doc.name.take(MAX_CONTEXT_LABEL_CHARS)}]", doc.text, MAX_RAG_ITEM_CHARS)
                 }
             }
             if (pref.permanentMemoryEnabled) {
                 memory.retrieve(prompt, pref.memoryTopK).forEach { item ->
+                    if (retainedContextChars >= MAX_CONTEXT_CHARS) return@forEach
                     appendBoundedContext("[MEMORY ${item.kind.name}]", item.text, MAX_MEMORY_ITEM_CHARS)
                 }
             }
