@@ -479,3 +479,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Agent registry hash-order hardening:** `validateGraph` now completes all ID/field grammar checks and returns on invalid input before constructing its ID map, preventing oversized/malformed persisted IDs from being hashed/retained despite already-failed validation (`631c201`).
 
 **Agent registry pre-hash regression:** added a 1,000,000-character persisted agent ID fixture, confirming fail-closed validation of oversized identity before map construction (`9dc8cfb`).
+
+**Single-agent graph validation ordering:** the `validate(agent, all)` overload now validates all supplied registry definitions before constructing its ID set, closing the same oversized-ID hashing path outside `validateGraph` (`0ae2d9f`).
