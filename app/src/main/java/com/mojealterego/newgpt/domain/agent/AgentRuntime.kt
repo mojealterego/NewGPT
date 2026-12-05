@@ -153,6 +153,7 @@ class AgentRuntime @Inject constructor(
     companion object {
         private const val MAX_DEPENDENCY_CONTEXT_CHARS = 32_000
         private const val MAX_AGENT_INPUT_CHARS = 32_000
-        private val PIPELINE_OPERATION_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")\n    }
+        private val PIPELINE_OPERATION_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+    }
 
 }
