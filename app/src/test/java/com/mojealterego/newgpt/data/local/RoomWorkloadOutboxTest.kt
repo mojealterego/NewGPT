@@ -121,6 +121,9 @@ class RoomWorkloadOutboxTest {
         assertNotNull(lease)
         assertEquals("valid-key", lease!!.request.idempotencyKey)
         assertEquals(1, outbox.deadCount())
+        val dead = db.workloadOutboxDao().find("offline-scope", 1, "corrupt-key")
+        assertEquals("", dead?.payloadUtf8)
+        assertEquals(0L, dead?.payloadBytes)
     }
 
     @Test
