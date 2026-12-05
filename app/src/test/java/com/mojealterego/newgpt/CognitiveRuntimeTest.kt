@@ -18,6 +18,18 @@ class CognitiveRuntimeTest {
         assertEquals(cycle.root.id, result.nodes[1].parentIds.single())
     }
 
+    @Test fun rejectsOversizedParentBeforeGraphLookupAndDuplicateIds() {
+        val runtime = CognitiveRuntime()
+        val cycle = runtime.decisionCycle("goal")
+        assertTrue(runCatching {
+            runtime.add(cycle, "node", DecisionKind.PLAN, parents = listOf("x".repeat(10_000)))
+        }.isFailure)
+        val duplicate = cycle.copy(nodes = listOf(cycle.root, cycle.root.copy(label = "second")))
+        assertTrue(runCatching {
+            runtime.add(duplicate, "next", DecisionKind.PLAN)
+        }.isFailure)
+    }
+
     @Test fun policyRequiresApprovalForExecution() {
         val policy = PolicyEngine()
         val tool = AgentTool("shell", "Shell", "test", AgentTool.Capability.CODE_EXECUTION)
