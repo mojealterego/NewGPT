@@ -15,3 +15,7 @@ interface ChatRepository {
     ): String
     suspend fun clearHistory(conversationId: String)
 }
+
+
+/** Safe domain failure surfaced when provider inference did not complete. */
+class ChatInferenceException : Exception("Inference request failed.")
