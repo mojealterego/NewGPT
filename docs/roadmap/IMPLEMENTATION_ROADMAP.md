@@ -391,3 +391,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Hybrid RAG contract:** query/topK/temporal bounds are enforced, retrieved text/source payloads are capped, document rank scores and memory confidence/importance are normalized into comparable bounded scores, and duplicate identity uses exact source+text rather than a lossy 160-character prefix (`2897c23`, explicit finite-score handling `ace3da3`).
 
 **Chat completion empty-result handling:** an inference flow that completes without emitting any non-whitespace content is now routed through the fixed inference-error marker/exception path instead of persisting an empty assistant success (`f0a3d5a`).
+
+**Chat rapid-submit race:** send admission previously checked `sending` before launching a coroutine, allowing multiple taps to enqueue and serialize duplicate requests before the flag flipped. It now atomically acquires the StateFlow gate synchronously (`b070845`).
