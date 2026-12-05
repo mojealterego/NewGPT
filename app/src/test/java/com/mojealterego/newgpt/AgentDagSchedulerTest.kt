@@ -157,4 +157,49 @@ class AgentDagSchedulerTest {
         assertEquals(AgentNodeStatus.FAILED, notTerminal.results.single().status)
     }
 
+
+    @Test
+    fun executorReceivesOnlyDeclaredDependencyResults() = runBlocking {
+        val plan = AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "unrelated", agentId = "a", input = ""),
+            AgentExecutionNode(id = "source", agentId = "b", input = ""),
+            AgentExecutionNode(id = "consumer", agentId = "c", input = "", dependsOn = listOf("source"))
+        ))
+        val report = AgentDagScheduler().execute(plan, maxParallel = 1) { node, previous ->
+            if (node.id == "consumer") {
+                assertEquals(setOf("source"), previous.keys)
+            }
+            AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED,
+                output = if (node.id == "unrelated") "private unrelated result" else "dependency result")
+        }
+        assertTrue(report.success)
+    }
+
+    @Test
+    fun rejectsOversizedExecutorOutputAndDoesNotRetainIt() = runBlocking {
+        val report = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "large", agentId = "a", input = "")
+        ))) { node, _ ->
+            AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED,
+                output = "x".repeat(256 * 1024 + 1))
+        }
+        assertFalse(report.success)
+        assertEquals(AgentNodeStatus.FAILED, report.results.single().status)
+        assertEquals("", report.results.single().output)
+    }
+
+    @Test
+    fun rejectsNodeInputByUtf8BytesNotUtf16Length() = runBlocking {
+        val invalidInput = "é".repeat(32 * 1024 + 1)
+        var rejected = false
+        try {
+            AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+                AgentExecutionNode(id = "utf8", agentId = "a", input = invalidInput)
+            ))) { node, _ -> AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED) }
+        } catch (_: IllegalArgumentException) {
+            rejected = true
+        }
+        assertTrue(rejected)
+    }
+
 }
