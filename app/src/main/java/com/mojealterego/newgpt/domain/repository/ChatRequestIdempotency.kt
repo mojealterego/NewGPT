@@ -79,7 +79,7 @@ object ChatRequestIdempotency {
     private const val MAX_KEY_BYTES = 1_024L
     private const val MAX_CONVERSATION_ID_CHARS = 160
     private const val MAX_CONVERSATION_ID_BYTES = 512L
-    private const val MAX_PROMPT_BYTES = 128 * 1024L
+    const val MAX_PROMPT_BYTES = 128 * 1024L
     private const val MAX_SYSTEM_PROMPT_CHARS = 32_000
     private const val MAX_SYSTEM_PROMPT_BYTES = 128 * 1024L
     private val FINGERPRINT_PATTERN = Regex("[0-9a-f]{64}")
