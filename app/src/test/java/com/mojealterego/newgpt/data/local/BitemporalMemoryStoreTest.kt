@@ -12,7 +12,6 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,16 +68,18 @@ class BitemporalMemoryStoreTest {
         assertEquals(first.id, retry.id)
         assertEquals(1, store.all().size)
 
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                store.remember(
-                    content = "different payload",
-                    kind = MemoryKind.SEMANTIC,
-                    source = "agent",
-                    idempotencyKey = "pipeline:node:memory"
-                )
-            }
+        var conflictRejected = false
+        try {
+            store.remember(
+                content = "different payload",
+                kind = MemoryKind.SEMANTIC,
+                source = "agent",
+                idempotencyKey = "pipeline:node:memory"
+            )
+        } catch (_: IllegalArgumentException) {
+            conflictRejected = true
         }
+        assertTrue(conflictRejected)
         assertEquals(1, store.all().size)
     }
 
