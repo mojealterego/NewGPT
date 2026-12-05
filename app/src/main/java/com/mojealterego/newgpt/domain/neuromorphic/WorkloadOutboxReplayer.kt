@@ -1,6 +1,8 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import javax.inject.Inject
 
 /** Deterministic bounded replay policy; scheduling cadence belongs to the platform worker. */
@@ -28,7 +30,8 @@ class WorkloadOutboxReplayer @Inject constructor(
             val lease = outbox.claimNext(now, leaseDurationMs) ?: break
             claimed++
             val result = try {
-                executor.execute(lease.request, WorkloadCancellation { false })
+                val job = currentCoroutineContext()[Job]
+                executor.execute(lease.request, WorkloadCancellation { job?.isActive == false })
             } catch (cancelled: CancellationException) {
                 outbox.release(lease, clock())
                 throw cancelled
