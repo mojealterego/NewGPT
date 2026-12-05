@@ -30,7 +30,7 @@ Run deterministic local infrastructure simulations when hosted CI, Gradle, or An
 python3 tools/internal-ci/simulate_environment.py
 ```
 
-The simulator uses the actual checked-in runner and locally induces a missing executable, subprocess timeout, secret-redaction/JSON-integrity case, and fail-closed summary cases. It does not access GitHub Actions, a network service, Gradle, Android SDK, or a device. A simulation PASS validates these runner contracts only; it is not an Android build or JVM-suite PASS.
+The simulator uses the actual checked-in runner and locally induces a missing executable, subprocess timeout, secret-redaction/JSON-integrity case, fail-closed summary cases, and end-to-end `main()` exit/report consistency. It does not access GitHub Actions, a network service, Gradle, Android SDK, or a device. A simulation PASS validates these runner contracts only; it is not an Android build or JVM-suite PASS.
 
 To explicitly opt in to installing the verified debug APK on a connected device:
 
