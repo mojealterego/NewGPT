@@ -297,3 +297,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Agent graph validation regression additions:** explicit tests now cover invalid IDs, oversized declaration strings and supplementary-plane UTF-8 prompt overflow (`b9a15ff`).
 
 **Test description precision:** the agent prompt regression exercises the 32k UTF-16 character budget (not the 128 KiB UTF-8 byte budget, which is not the limiting threshold for valid text under that character cap); renamed accordingly (`6d8c228`).
+
+**Offline IDE analysis identifier/path validation:** workspace identifiers now use a bounded portable allowlist and UTF-8 byte budget; paths reject Windows drive/colon forms, control characters, malformed UTF-16, traversal and oversized encodings. Regression tests cover `C:/` and control-bearing workspace IDs (`e4794e0`, `a96d3a5`).
