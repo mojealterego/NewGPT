@@ -163,21 +163,18 @@ def simulate_unavailable_android_toolchain() -> dict:
     sdk_root = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
     with tempfile.TemporaryDirectory(prefix=".newgpt-gradle-adapter-", dir=ROOT) as temp:
         sandbox = Path(temp)
-        fake_gradle = sandbox / "gradle"
         argv_log = sandbox / "gradle-argv.json"
-        fake_gradle.write_text(
-            "#!" + sys.executable + "\n"
-            "import json, os, sys\n"
-            "with open(os.environ['SIM_GRADLE_ARGV_LOG'], 'w', encoding='utf-8') as f: "
-            "json.dump(sys.argv[1:], f)\n"
-            "print('SIMULATED_GRADLE_TASK_OK')\n",
-            encoding="utf-8",
+        fake_gradle_code = (
+            "import json, os, sys; "
+            "open(os.environ['SIM_GRADLE_ARGV_LOG'], 'w', encoding='utf-8').write("
+            "json.dumps(sys.argv[1:])); "
+            "print('SIMULATED_GRADLE_TASK_OK')"
         )
-        fake_gradle.chmod(0o700)
         for task in ("testDebugUnitTest", "assembleDebug"):
+            expected = ["--no-daemon", "--offline", task]
             action = {
                 "id": "sim-gradle-" + task,
-                "command": [str(fake_gradle), "--no-daemon", "--offline", task],
+                "command": [sys.executable, "-c", fake_gradle_code, *expected],
                 "_resolved_cwd": ROOT,
                 "timeout_seconds": 5,
             }
