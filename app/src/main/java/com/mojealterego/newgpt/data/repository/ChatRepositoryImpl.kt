@@ -78,6 +78,7 @@ class ChatRepositoryImpl @Inject constructor(
         com.mojealterego.newgpt.domain.repository.ChatRequestValidator.validate(
             conversationId, prompt, systemPrompt
         )
+        com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validate(config)
         val stableIds = idempotencyKey?.let { ChatRequestIdempotency.messageIds(conversationId, it) }
         val userId = stableIds?.userId ?: UUID.randomUUID().toString()
         val aiId = stableIds?.assistantId ?: UUID.randomUUID().toString()
