@@ -25,6 +25,10 @@ class GgufModelFileImporter @Inject constructor(
         val displayName = queryDisplayName(uri)
             ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: throw IllegalArgumentException("The selected model has no filename.")
+        require(displayName.length <= MAX_SOURCE_FILENAME_CHARS &&
+            displayName.none { it.isISOControl() }) {
+            "The selected model filename is invalid or too long."
+        }
         val safeName = displayName
             .replace(UNSAFE_FILENAME_PATTERN, "_")
             .take(MAX_FILENAME_CHARS)
@@ -124,6 +128,7 @@ class GgufModelFileImporter @Inject constructor(
         private const val RESERVED_DISK_BYTES = 128L * 1024L * 1024L
         private const val GGUF_HEADER_BYTES = 4
         private const val COPY_BUFFER_BYTES = 64 * 1024
+        private const val MAX_SOURCE_FILENAME_CHARS = 512
         private const val MAX_FILENAME_CHARS = 120
         private val GGUF_MAGIC = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte())
         private val UNSAFE_FILENAME_PATTERN = Regex("[^A-Za-z0-9._-]")
