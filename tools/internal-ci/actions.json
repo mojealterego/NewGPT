@@ -25,6 +25,15 @@
       "timeout_seconds": 120
     },
     {
+      "id": "runner-environment-simulations",
+      "name": "Deterministic local CI infrastructure fault simulations",
+      "command": [
+        "python3",
+        "tools/internal-ci/simulate_environment.py"
+      ],
+      "timeout_seconds": 90
+    },
+    {
       "id": "android-jvm-tests",
       "name": "Android JVM and domain contract tests",
       "command": [
