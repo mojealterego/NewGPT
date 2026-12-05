@@ -153,7 +153,17 @@ class AgentDagScheduler @Inject constructor() {
                         startedAt = receipt.startedAt ?: firstStartedAt,
                         finishedAt = receipt.finishedAt ?: System.currentTimeMillis()
                     )
-                    AgentNodeStatus.FAILED -> lastFailure = "Executor reported failure."
+                    AgentNodeStatus.FAILED -> {
+                        if (!receipt.retryable) {
+                            return receipt.copy(
+                                error = "Executor reported a non-retryable failure.",
+                                attempts = attempts,
+                                startedAt = receipt.startedAt ?: firstStartedAt,
+                                finishedAt = receipt.finishedAt ?: System.currentTimeMillis()
+                            )
+                        }
+                        lastFailure = "Executor reported failure."
+                    }
                     AgentNodeStatus.BLOCKED, AgentNodeStatus.PENDING, AgentNodeStatus.RUNNING -> {
                         return AgentNodeResult(
                             nodeId = node.id, agentId = node.agentId,
