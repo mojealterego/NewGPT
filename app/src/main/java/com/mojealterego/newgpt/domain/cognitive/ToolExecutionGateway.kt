@@ -35,6 +35,12 @@ class ToolExecutionGateway @Inject constructor(
 
     companion object {
         const val MAX_TOOL_OUTPUT_BYTES = 262_144
+        const val MAX_ARGUMENT_BYTES = 65_536
+        const val MAX_ARGUMENT_COUNT = 32
+        const val MAX_ARGUMENT_KEY_CHARS = 128
+        const val MAX_ARGUMENT_VALUE_CHARS = 16_384
+        const val MAX_ACTOR_CHARS = 128
+        private val REQUEST_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
     }
 
     @Synchronized
@@ -42,7 +48,30 @@ class ToolExecutionGateway @Inject constructor(
         adapters[adapter.toolId] = adapter
     }
 
+    private fun isBoundedRequest(request: ToolExecutionRequest): Boolean {
+        if (!request.executionId.matches(REQUEST_ID_PATTERN)) return false
+        if (request.actor.length !in 1..MAX_ACTOR_CHARS ||
+            request.actor.any { it.isISOControl() }) return false
+        if (request.arguments.size > MAX_ARGUMENT_COUNT) return false
+        var totalBytes = 0L
+        for ((key, value) in request.arguments) {
+            if (key.isEmpty() || key.length > MAX_ARGUMENT_KEY_CHARS ||
+                value.length > MAX_ARGUMENT_VALUE_CHARS) return false
+            val keyBytes = com.mojealterego.newgpt.domain.util.Utf8ByteLength
+                .countUpTo(key, MAX_ARGUMENT_BYTES.toLong()) ?: return false
+            val valueBytes = com.mojealterego.newgpt.domain.util.Utf8ByteLength
+                .countUpTo(value, MAX_ARGUMENT_BYTES.toLong()) ?: return false
+            totalBytes += keyBytes + valueBytes
+            if (totalBytes > MAX_ARGUMENT_BYTES) return false
+        }
+        return true
+    }
+
     suspend fun execute(request: ToolExecutionRequest): ToolExecutionResult {
+        if (!isBoundedRequest(request)) {
+            return ToolExecutionResult("invalid-request", CapabilityStatus.DENIED,
+                reason = "Tool request exceeded the gateway input limits.")
+        }
         val authorization = broker.authorize(
             CapabilityRequest(
                 requestId = request.executionId,
