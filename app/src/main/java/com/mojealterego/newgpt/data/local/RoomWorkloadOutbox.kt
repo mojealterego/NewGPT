@@ -67,6 +67,16 @@ interface WorkloadOutboxDao {
     @Query("SELECT COUNT(*) FROM workload_outbox WHERE status = 'QUEUED'")
     suspend fun queuedCount(): Int
 
+    @Query("SELECT COUNT(*) FROM workload_outbox")
+    suspend fun totalCount(): Int
+
+    @Query(
+        "DELETE FROM workload_outbox WHERE rowid IN " +
+            "(SELECT rowid FROM workload_outbox WHERE status = 'DEAD' " +
+            "ORDER BY createdAtEpochMs ASC LIMIT :limit)"
+    )
+    suspend fun deleteOldestDead(limit: Int): Int
+
     @Query("SELECT COUNT(*) FROM workload_outbox WHERE status = 'DEAD'")
     suspend fun deadCount(): Int
 
@@ -130,11 +140,17 @@ class RoomWorkloadOutbox @Inject constructor(
                 val existing = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
                 if (existing != null) {
                     return@withTransaction if (existing.fingerprint == fingerprint) {
-                        WorkloadEnqueueResult.ALREADY_QUEUED
+                        WorkloadEnqueueResult.ALREADY_EXISTS
                     } else WorkloadEnqueueResult.KEY_CONFLICT
                 }
                 if (dao.queuedCount() >= MAX_QUEUED_ITEMS) {
                     return@withTransaction WorkloadEnqueueResult.CAPACITY_REACHED
+                }
+                if (dao.totalCount() >= MAX_TOTAL_ITEMS) {
+                    dao.deleteOldestDead(PRUNE_DEAD_BATCH_SIZE)
+                    if (dao.totalCount() >= MAX_TOTAL_ITEMS) {
+                        return@withTransaction WorkloadEnqueueResult.CAPACITY_REACHED
+                    }
                 }
                 val inserted = dao.insertIgnore(
                     WorkloadOutboxEntity(
@@ -160,7 +176,7 @@ class RoomWorkloadOutbox @Inject constructor(
                 if (inserted != -1L) WorkloadEnqueueResult.ENQUEUED
                 else {
                     val raced = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
-                    if (raced?.fingerprint == fingerprint) WorkloadEnqueueResult.ALREADY_QUEUED
+                    if (raced?.fingerprint == fingerprint) WorkloadEnqueueResult.ALREADY_EXISTS
                     else WorkloadEnqueueResult.KEY_CONFLICT
                 }
             }
@@ -175,6 +191,7 @@ class RoomWorkloadOutbox @Inject constructor(
         require(leaseDurationMs in MIN_LEASE_MILLIS..MAX_LEASE_MILLIS) {
             "Outbox lease duration is invalid."
         }
+        require(nowEpochMs <= Long.MAX_VALUE - leaseDurationMs) { "Outbox lease timestamp overflows." }
         mutex.withLock {
             database.withTransaction {
                 val dao = database.workloadOutboxDao()
@@ -270,6 +287,8 @@ class RoomWorkloadOutbox @Inject constructor(
 
     companion object {
         const val MAX_QUEUED_ITEMS = 5_000
+        private const val MAX_TOTAL_ITEMS = 10_000
+        private const val PRUNE_DEAD_BATCH_SIZE = 1_000
         private const val RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1_000L
         private const val MIN_LEASE_MILLIS = 1_000L
         private const val MAX_LEASE_MILLIS = 300_000L
