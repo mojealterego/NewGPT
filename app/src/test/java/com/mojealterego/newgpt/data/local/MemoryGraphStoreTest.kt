@@ -49,6 +49,27 @@ class MemoryGraphStoreTest {
     }
 
     @Test
+    fun persistentRecordTruncationNeverSplitsSurrogatePairs() = runBlocking {
+        val rocket = String(Character.toChars(0x1F680))
+        store.rememberPermanent("x".repeat(MemoryGraphStore.MAX_RECORD_CHARS - 1) + rocket + "tail")
+        val stored = store.retrieve("x".repeat(4), limit = 12).single().text
+        assertTrue(stored.endsWith(rocket))
+        assertTrue(stored.codePoints().toArray().isNotEmpty())
+        var index = 0
+        while (index < stored.length) {
+            val current = stored[index]
+            if (Character.isHighSurrogate(current)) {
+                assertTrue(index + 1 < stored.length)
+                assertTrue(Character.isLowSurrogate(stored[index + 1]))
+                index += 2
+            } else {
+                assertFalse(Character.isLowSurrogate(current))
+                index++
+            }
+        }
+    }
+
+    @Test
     fun tokenizerKeepsShortWordsContainingExcludedRegexCharacters() = runBlocking {
         store.rememberPermanent("lamp")
         assertEquals("lamp", store.retrieve("lamp").single().text)
