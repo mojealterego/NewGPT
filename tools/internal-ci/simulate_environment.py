@@ -266,6 +266,22 @@ def main() -> int:
             simulate_fail_closed(),
         ]
     elapsed = round(time.monotonic() - started, 3)
+    expected_scenarios = {
+        "missing-executable",
+        "timeout",
+        "secret-redaction",
+        "pipeline-exit-report-integrity",
+        "atomic-concurrent-report-writers",
+        "unavailable-gradle-android-sdk-adapter",
+        "atomic-report-performance",
+        "fail-closed-contract",
+    }
+    observed_scenarios = {item.get("simulation") for item in results}
+    require(
+        len(results) == len(expected_scenarios)
+        and observed_scenarios == expected_scenarios,
+        "simulation inventory is incomplete, duplicated, or unexpected",
+    )
     print(json.dumps({
         "schema_version": 1,
         "suite": "NewGPT internal CI environment simulations",
