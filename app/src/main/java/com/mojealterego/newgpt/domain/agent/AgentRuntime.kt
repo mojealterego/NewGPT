@@ -82,7 +82,7 @@ class AgentRuntime @Inject constructor(
         conversationId: String,
         prompt: String,
         config: ProviderConfig
-    ): List<AgentRunResult> {
+    ): ExecutionReport {
         require(agentIds.isNotEmpty()) { "Pipeline wymaga co najmniej jednego agenta." }
 
         val registry = agents.agents.first()
@@ -123,12 +123,6 @@ class AgentRuntime @Inject constructor(
                 "success=" + report.success + ";durationMs=" + report.durationMs
             )
         )
-        return report.results.mapNotNull { node ->
-            if (node.status == AgentNodeStatus.SUCCEEDED) {
-                AgentRunResult(node.agentId, node.output)
-            } else {
-                null
-            }
-        }
+        return report
     }
 }
