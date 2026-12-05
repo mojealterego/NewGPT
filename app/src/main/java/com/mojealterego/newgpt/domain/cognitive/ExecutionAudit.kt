@@ -29,7 +29,7 @@ class ExecutionAudit @Inject constructor() {
         const val MAX_DECISION_CHARS = 64
         const MAX_ID_CHARS = 128
         private val KEYED_SECRET = Regex(
-            """(?i)((?:token|secret|password|api[_-]?key|authorization)\s*[:=]\s*["']?)[^\s,;}"']+"""
+            """(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:token|secret|password|api[_-]?key|authorization)["']?\s*[:=]\s*))(?:(["'])(.*?)\2|([^\s,;}\]]+))"""
         )
         private val BEARER_SECRET = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*""")
     }
@@ -58,7 +58,9 @@ class ExecutionAudit @Inject constructor() {
 
     private fun redact(value: String): String {
         val keyed = KEYED_SECRET.replace(value) { match ->
-            match.groupValues[1] + "[REDACTED]"
+            val quote = match.groupValues[2]
+            if (quote.isNotEmpty()) match.groupValues[1] + quote + "[REDACTED]" + quote
+            else match.groupValues[1] + "[REDACTED]"
         }
         return BEARER_SECRET.replace(keyed, "Bearer [REDACTED]")
     }
