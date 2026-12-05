@@ -42,6 +42,61 @@ class MessageDaoRecentTest {
     }
 
     @Test
+    fun conversationRetentionPrunesOldestRowsAtCountBoundary() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ChatDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.messageDao()
+            repeat(MessageDao.MAX_RETAINED_MESSAGES + 1) { index ->
+                dao.insert(MessageEntity(
+                    id = "retained-$index",
+                    conversationId = "bounded",
+                    content = "message-$index",
+                    isUser = index % 2 == 0,
+                    timestamp = index.toLong(),
+                    isPending = false
+                ))
+            }
+            dao.pruneConversation("bounded")
+            val recent = dao.recent("bounded", Int.MAX_VALUE)
+            assertEquals(MessageDao.MAX_RETAINED_MESSAGES, dao.countConversation("bounded").toInt())
+            assertEquals(MessageDao.MAX_RECENT_QUERY, recent.size)
+            assertEquals("retained-1", dao.observe("bounded").first().first().id)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun conversationRetentionPrunesByAggregateUtf8Bytes() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ChatDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.messageDao()
+            val oneMiB = "M".repeat(1024 * 1024)
+            repeat(17) { index ->
+                dao.insert(MessageEntity(
+                    id = "large-$index",
+                    conversationId = "large-conversation",
+                    content = oneMiB,
+                    isUser = index % 2 == 0,
+                    timestamp = index.toLong(),
+                    isPending = false
+                ))
+            }
+            dao.pruneConversation("large-conversation")
+            assertTrue(dao.conversationContentBytes("large-conversation") <= MessageDao.MAX_TOTAL_CONTENT_BYTES)
+            assertEquals(16, dao.countConversation("large-conversation").toInt())
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun recentQueryReturnsOnlyNewestRowsInDescendingOrder() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, ChatDatabase::class.java)
