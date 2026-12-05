@@ -70,6 +70,16 @@ class RoomWorkloadOutboxTest {
     }
 
     @Test
+    fun durableOutboxRejectsPayloadWithoutExplicitConsent() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        assertEquals(
+            WorkloadEnqueueResult.CONSENT_REQUIRED,
+            outbox.enqueue(request().copy(allowOfflinePersistence = false), 900L)
+        )
+        assertEquals(0, outbox.queuedCount())
+    }
+
+    @Test
     fun enqueueIsIdempotentAndRejectsChangedFingerprint() = runBlocking {
         val db = openDatabase()
         val outbox = RoomWorkloadOutbox(db)
