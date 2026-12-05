@@ -343,3 +343,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Digital genotype regex CPU bounds:** validates agent ID/trait key lengths and exact parent-hash length before regex matching (`450d1f8`).
 
 **Evidence ledger normalization bound:** clips source/statement to their code-point limits before trimming, avoiding an unbounded scan of oversized whitespace inputs (`5808a63`).
+
+**Checkpoint ID/stage boundary:** write validation now rejects controls and malformed UTF-16 for run/stage IDs; load/clear short-circuit invalid or overlong lookup keys before map hashing (`906eab7`).
