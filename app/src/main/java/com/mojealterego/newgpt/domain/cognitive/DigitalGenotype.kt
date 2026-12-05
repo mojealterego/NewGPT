@@ -36,6 +36,7 @@ class DigitalGenotypeEngine @Inject constructor() {
     ): AgentGenotype {
         validate(parent)
         require(parent.version < MAX_VERSION) { "Genotype version reached its maximum." }
+        require(changes.isNotEmpty()) { "Genotype mutation must change at least one trait." }
         validateTraits(changes)
         val child = parent.copy(
             version = parent.version + 1,
