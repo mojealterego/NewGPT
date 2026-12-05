@@ -9,6 +9,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readRemaining
 import io.ktor.utils.io.core.readBytes
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,7 +27,7 @@ class WebAccessService @Inject constructor(
     }
 
     suspend fun fetch(url: String): String {
-        val safeUrl = guard.validateHttpUrl(url).getOrThrow()
+        val safeUrl = withContext(Dispatchers.IO) { guard.validateHttpUrl(url).getOrThrow() }
         val response = client.get(safeUrl) {
             header(HttpHeaders.UserAgent, "NewGPT-Mojealterego/2.0")
         }
