@@ -51,6 +51,12 @@ class LocalIdeAnalysisPortTest {
             runBlocking { port.analyze("workspace", "../secret.kt", "safe", 1, cancellation) }
         }
         assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { port.analyze("workspace", "C:/private.kt", "safe", 1, cancellation) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { port.analyze("bad\\nworkspace", "src/File.kt", "safe", 1, cancellation) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
             runBlocking { port.analyze("workspace", "src/File.kt", "x".repeat(262_145), 1, cancellation) }
         }
         assertThrows(IllegalArgumentException::class.java) {
