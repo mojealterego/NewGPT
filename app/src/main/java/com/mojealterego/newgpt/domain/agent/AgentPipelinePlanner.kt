@@ -1,0 +1,57 @@
+package com.mojealterego.newgpt.domain.agent
+
+/**
+ * Converts directed handoff declarations (source -> target) into scheduler dependencies.
+ * A handoff target runs after the agent that hands work to it has completed.
+ */
+object AgentPipelinePlanner {
+    fun createPlan(
+        agentIds: List<String>,
+        registry: List<AgentDefinition>,
+        prompt: String,
+        maxRetries: Int = 1
+    ): AgentExecutionPlan {
+        require(agentIds.isNotEmpty()) { "Pipeline requires at least one root agent." }
+        require(agentIds.size <= MAX_PIPELINE_NODES) { "Too many root agents." }
+        require(agentIds.distinct().size == agentIds.size) { "Duplicate root agent id." }
+        require(maxRetries in 0..5) { "maxRetries must be 0..5." }
+
+        val graph = AgentGraphValidator.validateGraph(registry)
+        check(graph.valid) { graph.errors.joinToString(" ") }
+        val byId = registry.associateBy { it.id }
+        val selected = LinkedHashSet<String>()
+        val pending = java.util.ArrayDeque<String>()
+        agentIds.forEach(pending::addLast)
+
+        // Iterative expansion avoids call-stack growth from imported/custom registries.
+        while (pending.isNotEmpty()) {
+            val id = pending.removeFirst()
+            if (!selected.add(id)) continue
+            require(selected.size <= MAX_PIPELINE_NODES) {
+                "Expanded pipeline exceeds $MAX_PIPELINE_NODES nodes."
+            }
+            val agent = byId[id] ?: error("Unknown pipeline agent: $id")
+            check(agent.enabled) { "Agent is disabled: ${agent.name}" }
+            agent.handoffs.forEach(pending::addLast)
+        }
+
+        val predecessors = selected.associateWith { mutableListOf<String>() }
+        selected.forEach { sourceId ->
+            byId.getValue(sourceId).handoffs.forEach { targetId ->
+                if (targetId in selected) predecessors.getValue(targetId).add(sourceId)
+            }
+        }
+        val nodes = selected.map { id ->
+            AgentExecutionNode(
+                id = id,
+                agentId = id,
+                dependsOn = predecessors.getValue(id).toList(),
+                input = prompt,
+                maxRetries = maxRetries
+            )
+        }
+        return AgentExecutionPlan(nodes = nodes)
+    }
+
+    private const val MAX_PIPELINE_NODES = 1024
+}
