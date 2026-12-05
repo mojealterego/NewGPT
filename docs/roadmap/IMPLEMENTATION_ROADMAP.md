@@ -10,7 +10,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - [x] Kontrakt stanów PASS/FAIL/BLOCKED/SKIPPED oraz fail-closed dla statusów nieznanych i pustego pipeline.
 - [x] Walidacja konfiguracji: struktura, ID, timeout, typy, ścieżki repo, brak shell-stringów.
 - [x] Izolacja subprocess: bez shell, stdin zamknięte, timeout, kontrola błędów narzędzi i kodów wyjścia.
-- [x] Redakcja sekretów z environment i pól credential/token/password/secret/API/access/private key; limity logów.
+- [x] Redakcja sekretów z environment i pól credential/token/password/secret/API/access/private key; limity logów. Runner simulator `secret-redaction` został rozszerzony o JSON-escaped env-secret, rzeczywiste subprocessy przecinające tail boundary (env secret + Bearer), a fail-closed simulator obejmuje null/list/map status (`4ea3425`); pełny suite nadal nie został wykonany.
 - [x] Raport atomic replace, cleanup po błędzie, test współbieżnych writerów.
 - [x] Testy runnera obejmują kontrakt, fail-closed, timeout, nieobecne narzędzie, błędne argv, ścieżki, duplikaty, redakcję i raport.
 - [x] Pipeline `tools/internal-ci/runner.py` jest skonfigurowany do uruchamiania testów kontraktowych runnera oraz symulacji środowiskowych; hosted Actions nie jest wymagany. Konfiguracja pipeline nie stanowi dowodu, że pełny zestaw został wykonany w bieżącym środowisku.
