@@ -2,11 +2,103 @@
 #include <jni.h>
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <vector>
 
 static std::once_flag g_backendInit;
+
+static void appendUtf8(std::string& output, uint32_t codePoint) {
+    if (codePoint <= 0x7f) {
+        output.push_back(static_cast<char>(codePoint));
+    } else if (codePoint <= 0x7ff) {
+        output.push_back(static_cast<char>(0xc0 | (codePoint >> 6)));
+        output.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+    } else if (codePoint <= 0xffff) {
+        output.push_back(static_cast<char>(0xe0 | (codePoint >> 12)));
+        output.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3f)));
+        output.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+    } else {
+        output.push_back(static_cast<char>(0xf0 | (codePoint >> 18)));
+        output.push_back(static_cast<char>(0x80 | ((codePoint >> 12) & 0x3f)));
+        output.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3f)));
+        output.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+    }
+}
+
+static std::string jstringToUtf8(JNIEnv* env, jstring value) {
+    std::string output;
+    if (!value) return output;
+    const jsize length = env->GetStringLength(value);
+    const jchar* chars = env->GetStringChars(value, nullptr);
+    if (!chars) return output;
+    output.reserve(static_cast<size_t>(length) * 3);
+    for (jsize i = 0; i < length; ++i) {
+        uint32_t codePoint = chars[i];
+        if (codePoint >= 0xd800 && codePoint <= 0xdbff) {
+            if (i + 1 < length && chars[i + 1] >= 0xdc00 && chars[i + 1] <= 0xdfff) {
+                codePoint = 0x10000 + ((codePoint - 0xd800) << 10) + (chars[++i] - 0xdc00);
+            } else {
+                codePoint = 0xfffd;
+            }
+        } else if (codePoint >= 0xdc00 && codePoint <= 0xdfff) {
+            codePoint = 0xfffd;
+        }
+        appendUtf8(output, codePoint);
+    }
+    env->ReleaseStringChars(value, chars);
+    return output;
+}
+
+static jstring utf8ToJstring(JNIEnv* env, const std::string& input) {
+    std::vector<jchar> output;
+    output.reserve(input.size());
+    size_t i = 0;
+    while (i < input.size()) {
+        const auto first = static_cast<unsigned char>(input[i]);
+        uint32_t codePoint = 0xfffd;
+        size_t width = 1;
+        if (first <= 0x7f) {
+            codePoint = first;
+        } else if (first >= 0xc2 && first <= 0xdf && i + 1 < input.size()) {
+            const auto b1 = static_cast<unsigned char>(input[i + 1]);
+            if ((b1 & 0xc0) == 0x80) {
+                codePoint = ((first & 0x1f) << 6) | (b1 & 0x3f);
+                width = 2;
+            }
+        } else if (first >= 0xe0 && first <= 0xef && i + 2 < input.size()) {
+            const auto b1 = static_cast<unsigned char>(input[i + 1]);
+            const auto b2 = static_cast<unsigned char>(input[i + 2]);
+            if ((b1 & 0xc0) == 0x80 && (b2 & 0xc0) == 0x80 &&
+                !(first == 0xe0 && b1 < 0xa0) && !(first == 0xed && b1 >= 0xa0)) {
+                codePoint = ((first & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f);
+                width = 3;
+            }
+        } else if (first >= 0xf0 && first <= 0xf4 && i + 3 < input.size()) {
+            const auto b1 = static_cast<unsigned char>(input[i + 1]);
+            const auto b2 = static_cast<unsigned char>(input[i + 2]);
+            const auto b3 = static_cast<unsigned char>(input[i + 3]);
+            if ((b1 & 0xc0) == 0x80 && (b2 & 0xc0) == 0x80 && (b3 & 0xc0) == 0x80 &&
+                !(first == 0xf0 && b1 < 0x90) && !(first == 0xf4 && b1 > 0x8f)) {
+                codePoint = ((first & 0x07) << 18) | ((b1 & 0x3f) << 12) |
+                    ((b2 & 0x3f) << 6) | (b3 & 0x3f);
+                width = 4;
+            }
+        }
+        i += width;
+        if (codePoint <= 0xffff) {
+            output.push_back(static_cast<jchar>(codePoint));
+        } else {
+            codePoint -= 0x10000;
+            output.push_back(static_cast<jchar>(0xd800 + (codePoint >> 10)));
+            output.push_back(static_cast<jchar>(0xdc00 + (codePoint & 0x3ff)));
+        }
+    }
+    if (output.size() > static_cast<size_t>(std::numeric_limits<jsize>::max())) return nullptr;
+    return env->NewString(output.data(), static_cast<jsize>(output.size()));
+}
 
 struct NativeContext {
     llama_model* model = nullptr;
@@ -22,7 +114,7 @@ static void notifyToken(JNIEnv* env, jobject callback, const std::string& token)
         env->DeleteLocalRef(clazz);
         return;
     }
-    jstring value = env->NewStringUTF(token.c_str());
+    jstring value = utf8ToJstring(env, token);
     env->CallVoidMethod(callback, method, value);
     env->DeleteLocalRef(value);
     env->DeleteLocalRef(clazz);
@@ -40,8 +132,8 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_loadModelNative(
         JNIEnv* env, jobject, jstring modelPath, jint gpuLayers) {
     if (!modelPath) return 0;
 
-    const char* path = env->GetStringUTFChars(modelPath, nullptr);
-    if (!path) return 0;
+    const std::string path = jstringToUtf8(env, modelPath);
+    if (path.empty()) return 0;
 
     std::call_once(g_backendInit, []() {
         llama_backend_init();
@@ -51,8 +143,7 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_loadModelNative(
     llama_model_params modelParams = llama_model_default_params();
     modelParams.n_gpu_layers = std::max(0, static_cast<int>(gpuLayers));
 
-    llama_model* model = llama_model_load_from_file(path, modelParams);
-    env->ReleaseStringUTFChars(modelPath, path);
+    llama_model* model = llama_model_load_from_file(path.c_str(), modelParams);
 
     if (!model) return 0;
 
@@ -92,20 +183,8 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_formatChatNative(
             return nullptr;
         }
 
-        const char* roleChars = env->GetStringUTFChars(roleObj, nullptr);
-        const char* contentChars = env->GetStringUTFChars(contentObj, nullptr);
-        if (!roleChars || !contentChars) {
-            if (roleChars) env->ReleaseStringUTFChars(roleObj, roleChars);
-            if (contentChars) env->ReleaseStringUTFChars(contentObj, contentChars);
-            env->DeleteLocalRef(roleObj);
-            env->DeleteLocalRef(contentObj);
-            return nullptr;
-        }
-
-        roleStorage.emplace_back(roleChars);
-        contentStorage.emplace_back(contentChars);
-        env->ReleaseStringUTFChars(roleObj, roleChars);
-        env->ReleaseStringUTFChars(contentObj, contentChars);
+        roleStorage.emplace_back(jstringToUtf8(env, roleObj));
+        contentStorage.emplace_back(jstringToUtf8(env, contentObj));
         env->DeleteLocalRef(roleObj);
         env->DeleteLocalRef(contentObj);
 
@@ -124,8 +203,7 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_formatChatNative(
         tmpl, messages.data(), messages.size(), true, buffer.data(), required + 1);
     if (written < 0) return nullptr;
 
-    return env->NewStringUTF(
-        std::string(buffer.data(), static_cast<size_t>(written)).c_str());
+    return utf8ToJstring(env, std::string(buffer.data(), static_cast<size_t>(written)));
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -137,10 +215,7 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_generateNative(
     auto* native = reinterpret_cast<NativeContext*>(contextPtr);
     if (!native->model) return;
 
-    const char* promptChars = env->GetStringUTFChars(prompt, nullptr);
-    if (!promptChars) return;
-    std::string promptText(promptChars);
-    env->ReleaseStringUTFChars(prompt, promptChars);
+    std::string promptText = jstringToUtf8(env, prompt);
 
     const llama_vocab* vocab = llama_model_get_vocab(native->model);
     const int nPrompt = -llama_tokenize(
@@ -182,6 +257,10 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_generateNative(
 
     llama_sampler_chain_params samplerParams = llama_sampler_chain_default_params();
     llama_sampler* sampler = llama_sampler_chain_init(samplerParams);
+    if (!sampler) {
+        notifyComplete(env, callback);
+        return;
+    }
     llama_sampler_chain_add(sampler, llama_sampler_init_temp(std::max(0.0f, static_cast<float>(temperature))));
     llama_sampler_chain_add(sampler, llama_sampler_init_top_p(std::clamp(static_cast<float>(topP), 0.05f, 1.0f), 1));
     llama_sampler_chain_add(sampler, llama_sampler_init_dist(1234));
