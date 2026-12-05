@@ -411,3 +411,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Partial legacy credential migration regression:** corrected migration so a legacy file containing only one API key cannot overwrite the other already-encrypted credential with an empty value; added test (`a54ed81`, `c297ae8`).
 
 **SAF importer metadata bound:** reject oversized/control-containing provider display names before regex sanitization, bounding CPU and filesystem metadata (`a226338`).
+
+**GGUF token callback backpressure:** native callback previously ignored failed `trySend`, silently losing generated tokens when a slow consumer filled the channel. It now requests native stop and closes with a fixed failure instead of corrupting output or using unbounded buffering (`c7756fd`). Native runtime stress validation remains device/NDK-blocked.
