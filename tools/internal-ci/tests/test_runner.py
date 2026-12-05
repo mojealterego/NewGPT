@@ -55,6 +55,11 @@ class RunnerContractTests(unittest.TestCase):
             "fail-closed-contract",
         })
         self.assertEqual(len(result["simulations"]), len(scenario_names))
+        report_sim = next(
+            item for item in result["simulations"]
+            if item.get("simulation") == "pipeline-exit-report-integrity"
+        )
+        self.assertTrue(report_sim["report_path_containment_checked"])
         gradle_sim = next(
             item for item in result["simulations"]
             if item.get("simulation") == "unavailable-gradle-android-sdk-adapter"
