@@ -9,6 +9,8 @@ never invokes GitHub Actions, Gradle, Android SDK, adb, or a network service.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -81,6 +83,39 @@ def simulate_secret_redaction() -> dict:
     return {"simulation": "secret-redaction", "result": "PASS", "json_parseable": True}
 
 
+def simulate_pipeline_exit_and_report() -> dict:
+    """Exercise main() end-to-end with a blocked mandatory tool."""
+    with tempfile.TemporaryDirectory(prefix=".newgpt-main-sim-", dir=ROOT) as temp:
+        base = Path(temp)
+        config = base / "actions.json"
+        report_dir = base / "report"
+        config.write_text(json.dumps({"actions": [{
+            "id": "sim-main-blocked",
+            "command": ["newgpt-main-simulation-tool-missing"],
+            "timeout_seconds": 2,
+        }]}), encoding="utf-8")
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            # argv is restored even if main raises unexpectedly.
+            old_argv = sys.argv
+            try:
+                sys.argv = [
+                    "runner.py",
+                    "--config", str(config.relative_to(ROOT)),
+                    "--report-dir", str(report_dir.relative_to(ROOT)),
+                ]
+                exit_code = runner.main()
+            finally:
+                sys.argv = old_argv
+        report = json.loads((report_dir / "latest.json").read_text(encoding="utf-8"))
+        require(exit_code == 1, "main() must return nonzero for a blocked mandatory action")
+        require(report["summary"]["result"] == "FAIL", "persisted summary must fail closed")
+        require(report["actions"][0]["status"] == "BLOCKED", "persisted action must retain BLOCKED")
+        require("Report:" in stdout.getvalue(), "main() did not confirm report persistence")
+    return {"simulation": "pipeline-exit-report-integrity", "result": "PASS"}
+
+
 def simulate_fail_closed() -> dict:
     cases = {
         "empty": [],
@@ -107,6 +142,7 @@ def main() -> int:
             simulate_missing_executable(reports),
             simulate_timeout(reports),
             simulate_secret_redaction(),
+            simulate_pipeline_exit_and_report(),
             simulate_fail_closed(),
         ]
     elapsed = round(time.monotonic() - started, 3)
