@@ -365,3 +365,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Tool adapter registration boundary:** only catalog-known, bounded capability IDs may be registered; duplicate adapter replacement is rejected and registry capacity is fixed. Request/tool ID scans are bounded before regex evaluation (`bb0d9af`).
 
 **Tool adapter registry regression:** tests reject unknown catalog capabilities and replacement of an already registered adapter (`02744b5`).
+
+**Capability broker direct-call boundary:** broker now independently bounds/validates request and capability IDs instead of relying exclusively on the gateway wrapper; UTF-8 helper rejects malformed surrogate input (`91c08ba`, corrected shared validator `7fe3240`).
