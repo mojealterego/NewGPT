@@ -39,28 +39,61 @@ class BitemporalMemoryStore @Inject constructor(
         validAt: Long = System.currentTimeMillis(),
         confidence: Float = 0.5f,
         importance: Float = 0.5f,
-        provenance: List<String> = emptyList()
+        provenance: List<String> = emptyList(),
+        idempotencyKey: String? = null
     ): CognitiveMemoryItem = withContext(Dispatchers.IO) {
         mutex.withLock {
             require(validAt >= 0L) { "validAt must be non-negative." }
             val clean = content.trim().take(MAX_CONTENT_CHARS)
             require(clean.isNotBlank()) { "Memory content must not be blank." }
+            val cleanSource = source.trim().take(MAX_SOURCE_CHARS)
+            val cleanConfidence = confidence.safeUnitInterval()
+            val cleanImportance = importance.safeUnitInterval()
+            val cleanProvenance = provenance.take(MAX_PROVENANCE_ITEMS).map { it.take(MAX_PROVENANCE_CHARS) }
+            val operationKey = idempotencyKey?.let { rawKey ->
+                require(rawKey.isNotBlank() && rawKey.length <= MAX_IDEMPOTENCY_KEY_CHARS) {
+                    "Memory idempotency key is invalid."
+                }
+                sha256(rawKey)
+            }
+            val existing = load()
+            if (operationKey != null) {
+                val previous = existing.firstOrNull { it.operationKey == operationKey }
+                if (previous != null) {
+                    require(
+                        previous.kind == kind &&
+                            previous.content == clean &&
+                            previous.source == cleanSource &&
+                            previous.interval.validFrom == validAt &&
+                            previous.confidence == cleanConfidence &&
+                            previous.importance == cleanImportance &&
+                            previous.provenance == cleanProvenance
+                    ) { "Memory idempotency key was reused with different input." }
+                    return@withLock previous
+                }
+            }
             val now = System.currentTimeMillis()
             val item = CognitiveMemoryItem(
                 id = UUID.randomUUID().toString(),
                 kind = kind,
                 content = clean,
-                source = source.trim().take(MAX_SOURCE_CHARS),
-                confidence = confidence.safeUnitInterval(),
+                source = cleanSource,
+                confidence = cleanConfidence,
                 interval = BitemporalInterval(validFrom = validAt, recordedFrom = now),
                 concepts = extractConcepts(clean),
-                provenance = provenance.take(MAX_PROVENANCE_ITEMS).map { it.take(MAX_PROVENANCE_CHARS) },
-                importance = importance.safeUnitInterval()
+                provenance = cleanProvenance,
+                importance = cleanImportance,
+                operationKey = operationKey
             )
-            save((load() + item).takeLast(MAX_ITEMS))
+            save((existing + item).takeLast(MAX_ITEMS))
             item
         }
     }
+
+    private fun sha256(value: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     suspend fun query(
         query: String,
@@ -196,6 +229,7 @@ class BitemporalMemoryStore @Inject constructor(
         private const val MAX_ITEMS = 1_000
         private const val MAX_CONTENT_CHARS = 8_192
         private const val MAX_SOURCE_CHARS = 256
+        private const val MAX_IDEMPOTENCY_KEY_CHARS = 256
         private const val MAX_PROVENANCE_ITEMS = 8
         private const val MAX_PROVENANCE_CHARS = 256
         private const val MAX_CONCEPT_CHARS = 128
