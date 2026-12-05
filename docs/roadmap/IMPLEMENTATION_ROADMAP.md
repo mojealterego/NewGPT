@@ -359,3 +359,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Local model registry bound tests:** added invalid overlength model ID/capability and oversized capability lookup/removal regressions (`64e02c8`).
 
 **Audit redaction regex resource cap:** source detail is now code-point bounded before secret regex evaluation, preventing arbitrarily large strings from driving redaction CPU while preserving bounded diagnostic text (`dbfe850`).
+
+**Audit redaction cap regression:** test confirms detail beyond the 8 Ki-character raw scan budget is not processed or retained (`6caf48c`).
