@@ -61,7 +61,8 @@ abstract class ChatDatabase : RoomDatabase() {
                     "CREATE TABLE IF NOT EXISTS workload_outbox (" +
                         "scopeId TEXT NOT NULL, epoch INTEGER NOT NULL, " +
                         "idempotencyKey TEXT NOT NULL, workloadId TEXT NOT NULL, " +
-                        "kind TEXT NOT NULL, mode TEXT NOT NULL, payloadUtf8 TEXT NOT NULL, " +
+                        "kind TEXT NOT NULL, mode TEXT NOT NULL, payloadBytes INTEGER NOT NULL, " +
+                        "payloadUtf8 TEXT NOT NULL, " +
                         "budgetMs INTEGER NOT NULL, maxAttempts INTEGER NOT NULL, " +
                         "fingerprint TEXT NOT NULL, attemptCount INTEGER NOT NULL, " +
                         "status TEXT NOT NULL, availableAtEpochMs INTEGER NOT NULL, " +
