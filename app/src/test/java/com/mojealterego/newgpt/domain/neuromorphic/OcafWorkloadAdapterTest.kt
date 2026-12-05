@@ -150,6 +150,16 @@ class OcafWorkloadAdapterTest {
         assertEquals(1, calls)
     }
 
+    @Test fun malformedSurrogateOutputIsClippedBeforeSuccessResult() = runBlocking {
+        val adapter = OcafWorkloadAdapter(
+            OcafTaskPort { _, _, _, _, _ -> "stable\uD800tail" },
+            Ledger()
+        )
+        val result = adapter.execute(request(), WorkloadCancellation { false })
+        assertTrue(result is WorkloadResult.Success)
+        assertEquals("stable", (result as WorkloadResult.Success).outputUtf8)
+    }
+
     @Test fun concurrentReplayExecutesTaskExactlyOnce() = runBlocking {
         var calls = 0
         val adapter = OcafWorkloadAdapter(
