@@ -9,12 +9,14 @@ object AgentPipelinePlanner {
         agentIds: List<String>,
         registry: List<AgentDefinition>,
         prompt: String,
-        maxRetries: Int = 1
+        maxRetries: Int = 1,
+        planId: String = java.util.UUID.randomUUID().toString()
     ): AgentExecutionPlan {
         require(agentIds.isNotEmpty()) { "Pipeline requires at least one root agent." }
         require(agentIds.size <= MAX_PIPELINE_NODES) { "Too many root agents." }
         require(agentIds.distinct().size == agentIds.size) { "Duplicate root agent id." }
         require(maxRetries in 0..5) { "maxRetries must be 0..5." }
+        require(planId.matches(PLAN_ID_PATTERN)) { "Invalid pipeline operation ID." }
 
         val graph = AgentGraphValidator.validateGraph(registry)
         check(graph.valid) { graph.errors.joinToString(" ") }
@@ -50,8 +52,8 @@ object AgentPipelinePlanner {
                 maxRetries = maxRetries
             )
         }
-        return AgentExecutionPlan(nodes = nodes)
+        return AgentExecutionPlan(id = planId, nodes = nodes)
     }
 
-    private const val MAX_PIPELINE_NODES = 1024
+    private val PLAN_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")\n    private const val MAX_PIPELINE_NODES = 1024
 }
