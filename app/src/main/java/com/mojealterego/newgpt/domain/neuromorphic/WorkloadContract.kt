@@ -18,7 +18,9 @@ data class WorkloadRequest(
     val mode: WorkloadExecutionMode,
     val payloadUtf8: String,
     val budgetMs: Long,
-    val maxAttempts: Int = 1
+    val maxAttempts: Int = 1,
+    /** Explicit consent to persist opaque input payloads in the app-private outbox. */
+    val allowOfflinePersistence: Boolean = false
 ) {
     fun validate() {
         require(workloadId.length <= MAX_IDENTIFIER_CHARS && workloadId.matches(ID_PATTERN)) {
