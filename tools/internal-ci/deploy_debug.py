@@ -12,7 +12,7 @@ import time
 import zipfile
 
 import runner
-from android_validation import sdk_location
+from android_validation import sdk_environment, sdk_location
 
 
 APK = runner.ROOT / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
@@ -92,6 +92,7 @@ def main() -> int:
             timeout=TIMEOUT_SECONDS,
             check=False,
             shell=False,
+            env=sdk_environment(sdk),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         print(json.dumps({
