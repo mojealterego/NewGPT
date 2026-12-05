@@ -45,6 +45,19 @@ object AgentGraphValidator {
             if (agent.id.isBlank() || agent.id.length > MAX_ID_LENGTH) {
                 errors += "Agent ma nieprawidłowe ID."
             }
+            if (agent.name.isBlank() || agent.name.length > MAX_NAME_LENGTH) {
+                errors += "Agent ma nieprawidłową nazwę."
+            }
+            if (agent.description.length > MAX_DESCRIPTION_LENGTH) {
+                errors += "${agent.name}: opis przekracza limit."
+            }
+            if (agent.systemPrompt.isBlank() || agent.systemPrompt.length > MAX_PROMPT_LENGTH) {
+                errors += "${agent.name}: system prompt jest pusty lub przekracza limit."
+            }
+            if (agent.tools.any { it.isBlank() || it.length > MAX_DECLARATION_LENGTH } ||
+                agent.skills.any { it.isBlank() || it.length > MAX_DECLARATION_LENGTH }) {
+                errors += "${agent.name}: deklaracja tool/skill ma nieprawidłowy rozmiar."
+            }
             if (byId.putIfAbsent(agent.id, agent) != null) {
                 errors += "Registry zawiera zduplikowane ID: '${agent.id}'."
             }
@@ -99,6 +112,8 @@ object AgentGraphValidator {
     private const val MAX_AGENTS = 4096
     private const val MAX_ID_LENGTH = 128
     private const val MAX_NAME_LENGTH = 256
+    private const val MAX_DESCRIPTION_LENGTH = 2_048
+    private const val MAX_DECLARATION_LENGTH = 128
     private const val MAX_PROMPT_LENGTH = 32_000
     private const val MAX_HANDOFFS = 64
     private const val MAX_DECLARATIONS = 128
