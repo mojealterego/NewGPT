@@ -65,7 +65,8 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
                     document.copy(
                         name = Utf8ByteLength.truncateToCodePoints(document.name, MAX_NAME_CHARS),
                         text = Utf8ByteLength.truncateToCodePoints(document.text, MAX_DOCUMENT_CHARS),
-                        addedAt = document.addedAt.coerceAtLeast(0L)
+                        addedAt = document.addedAt.coerceAtLeast(0L),
+                        sourceKey = document.sourceKey?.takeIf { SOURCE_KEY_PATTERN.matches(it) }
                     )
                 }
                 .toMutableList()
@@ -218,6 +219,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private const val MAX_NAME_CHARS = 256
         private const val MAX_ID_CHARS = 256
+        private val SOURCE_KEY_PATTERN = Regex("[0-9a-f]{64}")
         private const val MAX_TERM_CHARS = 64
         private const val MAX_QUERY_CHARS = 16_384
         private const val MAX_QUERY_TERMS = 8
