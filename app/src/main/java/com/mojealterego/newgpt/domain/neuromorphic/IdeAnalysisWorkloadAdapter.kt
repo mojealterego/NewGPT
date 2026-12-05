@@ -75,7 +75,6 @@ class IdeAnalysisWorkloadAdapter(
 
     private fun fingerprint(path: String, source: String, mode: WorkloadExecutionMode): String =
         WorkloadFingerprint.sha256(mode.name, path, source)
-    }
 
     private fun truncateUtf8(value: String, maximumBytes: Int): String =
         Utf8ByteLength.truncateToBytes(value, maximumBytes.toLong())
