@@ -71,6 +71,9 @@ class ChatRepositoryImpl @Inject constructor(
         config: ProviderConfig,
         systemPrompt: String?
     ): String = withContext(Dispatchers.IO) {
+        com.mojealterego.newgpt.domain.repository.ChatRequestValidator.validate(
+            conversationId, prompt, systemPrompt
+        )
         val previousMessages = dao.observe(conversationId).first().map {
             Message(it.id, it.conversationId, it.content, it.isUser, it.timestamp, it.isPending)
         }
