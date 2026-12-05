@@ -1,25 +1,35 @@
 package com.mojealterego.newgpt.data.local
 
 import android.content.Context
+import android.util.AtomicFile
 import com.mojealterego.newgpt.domain.cognitive.BitemporalInterval
 import com.mojealterego.newgpt.domain.cognitive.CognitiveMemoryItem
 import com.mojealterego.newgpt.domain.cognitive.MemoryKind
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+
+class MemoryPersistenceException(message: String, cause: Throwable? = null) :
+    IOException(message, cause)
 
 @Singleton
 class BitemporalMemoryStore @Inject constructor(
     @ApplicationContext context: Context
 ) {
     private val file = File(context.filesDir, "cognitive/memory_v2.json")
+    private val atomicFile = AtomicFile(file)
+    private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
 
     suspend fun remember(
@@ -31,24 +41,25 @@ class BitemporalMemoryStore @Inject constructor(
         importance: Float = 0.5f,
         provenance: List<String> = emptyList()
     ): CognitiveMemoryItem = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        val item = CognitiveMemoryItem(
-            id = UUID.randomUUID().toString(),
-            kind = kind,
-            content = content.trim().take(32_000),
-            source = source,
-            confidence = confidence.coerceIn(0f, 1f),
-            interval = BitemporalInterval(
-                validFrom = validAt,
-                recordedFrom = now
-            ),
-            concepts = extractConcepts(content),
-            provenance = provenance.take(32),
-            importance = importance.coerceIn(0f, 1f)
-        )
-        val state = load()
-        save((state + item).takeLast(5000))
-        item
+        mutex.withLock {
+            require(validAt >= 0L) { "validAt must be non-negative." }
+            val clean = content.trim().take(MAX_CONTENT_CHARS)
+            require(clean.isNotBlank()) { "Memory content must not be blank." }
+            val now = System.currentTimeMillis()
+            val item = CognitiveMemoryItem(
+                id = UUID.randomUUID().toString(),
+                kind = kind,
+                content = clean,
+                source = source.trim().take(MAX_SOURCE_CHARS),
+                confidence = confidence.safeUnitInterval(),
+                interval = BitemporalInterval(validFrom = validAt, recordedFrom = now),
+                concepts = extractConcepts(clean),
+                provenance = provenance.take(MAX_PROVENANCE_ITEMS).map { it.take(MAX_PROVENANCE_CHARS) },
+                importance = importance.safeUnitInterval()
+            )
+            save((load() + item).takeLast(MAX_ITEMS))
+            item
+        }
     }
 
     suspend fun query(
@@ -57,69 +68,126 @@ class BitemporalMemoryStore @Inject constructor(
         atRecordedTime: Long? = null,
         limit: Int = 12
     ): List<CognitiveMemoryItem> = withContext(Dispatchers.IO) {
-        val terms = extractConcepts(query).toSet()
-        val validAt = atValidTime ?: Long.MAX_VALUE
-        val recordedAt = atRecordedTime ?: Long.MAX_VALUE
+        mutex.withLock {
+            val terms = extractConcepts(query).toSet()
+            val validAt = atValidTime ?: Long.MAX_VALUE
+            val recordedAt = atRecordedTime ?: Long.MAX_VALUE
 
-        load().asSequence()
-            .filter { item ->
-                item.interval.validFrom <= validAt &&
-                    (item.interval.validTo == null || validAt < item.interval.validTo!!) &&
-                    item.interval.recordedFrom <= recordedAt &&
-                    (item.interval.recordedTo == null || recordedAt < item.interval.recordedTo!!)
-            }
-            .map { item ->
-                val overlap = terms.count { term -> term in item.concepts }
-                val lexical = if (query.isNotBlank() && item.content.contains(query, ignoreCase = true)) 3 else 0
-                item to (overlap * 2 + lexical + item.importance)
-            }
-            .filter { it.second > 0 }
-            .sortedByDescending { it.second }
-            .take(limit.coerceIn(1, 50))
-            .map { it.first }
-            .toList()
+            load().asSequence()
+                .filter { item ->
+                    item.interval.validFrom <= validAt &&
+                        (item.interval.validTo == null || validAt < item.interval.validTo!!) &&
+                        item.interval.recordedFrom <= recordedAt &&
+                        (item.interval.recordedTo == null || recordedAt < item.interval.recordedTo!!)
+                }
+                .map { item ->
+                    val overlap = terms.count { term -> term in item.concepts }
+                    val lexical = if (query.isNotBlank() && item.content.contains(query, ignoreCase = true)) 3 else 0
+                    item to (overlap * 2 + lexical + item.importance)
+                }
+                .filter { it.second > 0 }
+                .sortedByDescending { it.second }
+                .take(limit.coerceIn(1, 50))
+                .map { it.first }
+                .toList()
+        }
     }
 
     suspend fun pointInTime(at: Long): List<CognitiveMemoryItem> = withContext(Dispatchers.IO) {
-        load().filter { item ->
-            item.interval.validFrom <= at &&
-                (item.interval.validTo == null || at < item.interval.validTo!!) &&
-                item.interval.recordedFrom <= at &&
-                (item.interval.recordedTo == null || at < item.interval.recordedTo!!)
+        mutex.withLock {
+            load().filter { item ->
+                item.interval.validFrom <= at &&
+                    (item.interval.validTo == null || at < item.interval.validTo!!) &&
+                    item.interval.recordedFrom <= at &&
+                    (item.interval.recordedTo == null || at < item.interval.recordedTo!!)
+            }
         }
     }
 
     suspend fun closeFact(id: String, validTo: Long, recordedTo: Long = System.currentTimeMillis()) =
         withContext(Dispatchers.IO) {
-            val updated = load().map { item ->
-                if (item.id == id) item.copy(
-                    interval = item.interval.copy(validTo = validTo, recordedTo = recordedTo)
-                ) else item
+            mutex.withLock {
+                require(id.isNotBlank()) { "Memory id must not be blank." }
+                val updated = load().map { item ->
+                    if (item.id == id) {
+                        require(validTo >= item.interval.validFrom) { "validTo precedes validFrom." }
+                        require(recordedTo >= item.interval.recordedFrom) { "recordedTo precedes recordedFrom." }
+                        item.copy(interval = item.interval.copy(validTo = validTo, recordedTo = recordedTo))
+                    } else item
+                }
+                save(updated)
             }
-            save(updated)
         }
 
-    suspend fun all(): List<CognitiveMemoryItem> = withContext(Dispatchers.IO) { load() }
+    suspend fun all(): List<CognitiveMemoryItem> = withContext(Dispatchers.IO) {
+        mutex.withLock { load() }
+    }
 
     private fun load(): List<CognitiveMemoryItem> {
-        if (!file.exists()) return emptyList()
-        return runCatching {
-            json.decodeFromString<MemoryState>(file.readText()).items
-        }.getOrDefault(emptyList())
+        val backup = File(file.path + ".bak")
+        if (!file.exists() && !backup.exists()) return emptyList()
+        return try {
+            val bytes = atomicFile.openRead().use { it.readBytes() }
+            if (bytes.size > MAX_FILE_BYTES) {
+                throw MemoryPersistenceException("Memory file exceeds the safe read limit; source preserved.")
+            }
+            json.decodeFromString<MemoryState>(String(bytes, Charsets.UTF_8)).items
+        } catch (failure: MemoryPersistenceException) {
+            throw failure
+        } catch (failure: Exception) {
+            // Do not turn corrupt persisted state into an empty store: a later write
+            // would silently destroy recoverable user memory.
+            throw MemoryPersistenceException("Memory state is unreadable; source file preserved.", failure)
+        }
     }
 
     private fun save(items: List<CognitiveMemoryItem>) {
         file.parentFile?.mkdirs()
-        file.writeText(json.encodeToString(MemoryState(items)))
+        var retained = items.takeLast(MAX_ITEMS)
+        var encoded = json.encodeToString(MemoryState(retained))
+        while (encoded.toByteArray(Charsets.UTF_8).size > MAX_FILE_BYTES && retained.size > 1) {
+            retained = retained.drop(maxOf(1, retained.size / 8))
+            encoded = json.encodeToString(MemoryState(retained))
+        }
+        val bytes = encoded.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_FILE_BYTES) {
+            throw MemoryPersistenceException("Memory state exceeds the safe write limit; source preserved.")
+        }
+
+        val output = atomicFile.startWrite()
+        try {
+            output.write(bytes)
+            atomicFile.finishWrite(output)
+        } catch (failure: Exception) {
+            atomicFile.failWrite(output)
+            throw MemoryPersistenceException("Memory state could not be atomically saved.", failure)
+        } catch (failure: Error) {
+            atomicFile.failWrite(output)
+            throw failure
+        }
     }
 
     private fun extractConcepts(text: String): List<String> =
         text.lowercase(Locale.ROOT)
             .split(Regex("""[^\p{L}\p{Nd}]+"""))
             .filter { it.length >= 4 }
+            .map { it.take(MAX_CONCEPT_CHARS) }
             .distinct()
             .take(48)
 
+    private fun Float.safeUnitInterval(): Float =
+        if (isFinite()) coerceIn(0f, 1f) else 0.5f
+
     @Serializable
     private data class MemoryState(val items: List<CognitiveMemoryItem> = emptyList())
+
+    companion object {
+        private const val MAX_ITEMS = 1_000
+        private const val MAX_CONTENT_CHARS = 8_192
+        private const val MAX_SOURCE_CHARS = 256
+        private const val MAX_PROVENANCE_ITEMS = 8
+        private const val MAX_PROVENANCE_CHARS = 256
+        private const val MAX_CONCEPT_CHARS = 128
+        private const val MAX_FILE_BYTES = 16 * 1024 * 1024
+    }
 }
