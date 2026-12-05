@@ -312,17 +312,25 @@ class RoomWorkloadOutbox @Inject constructor(
         database.workloadOutboxDao().deadCount()
     }
 
-    private fun WorkloadOutboxEntity.toRequest(): WorkloadRequest = WorkloadRequest(
-        workloadId = workloadId,
-        idempotencyKey = idempotencyKey,
-        kind = WorkloadKind.valueOf(kind),
-        scopeId = scopeId,
-        epoch = epoch,
-        mode = WorkloadExecutionMode.valueOf(mode),
-        payloadUtf8 = payloadUtf8,
-        budgetMs = budgetMs,
-        maxAttempts = maxAttempts
-    ).also { it.validate() }
+    private fun WorkloadOutboxEntity.toRequest(): WorkloadRequest {
+        val request = WorkloadRequest(
+            workloadId = workloadId,
+            idempotencyKey = idempotencyKey,
+            kind = WorkloadKind.valueOf(kind),
+            scopeId = scopeId,
+            epoch = epoch,
+            mode = WorkloadExecutionMode.valueOf(mode),
+            payloadUtf8 = payloadUtf8,
+            budgetMs = budgetMs,
+            maxAttempts = maxAttempts
+        )
+        request.validate()
+        val actualBytes = com.mojealterego.newgpt.domain.util.Utf8ByteLength
+            .countUpTo(payloadUtf8, WorkloadRequest.MAX_INPUT_BYTES.toLong())
+            ?: throw IllegalArgumentException("Persisted outbox payload is malformed.")
+        require(payloadBytes == actualBytes) { "Persisted outbox payload byte count is inconsistent." }
+        return request
+    }
 
     private fun fingerprint(request: WorkloadRequest): String {
         val canonical = listOf(
