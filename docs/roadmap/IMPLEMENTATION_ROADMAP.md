@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Testy prezentacji:** wydzielono deterministyczne mapowanie `ExecutionReport` na `SUCCESS/ERROR/EMPTY` i dodano unit tests dla pełnego raportu, częściowej awarii z BLOCKED oraz pustego pipeline (`8f289f2`, `6e5f4e8`).
+
 **Terminal receipts:** SUCCEEDED usuwa niepotrzebny error field, CANCELLED nie zachowuje output ani błędu dostarczonego przez adapter; regresja sprawdza sekret w cancelled receipt (`77d02a0`, `d1a7e7d`).
 
 **Prompt budget runtime:** agregat rezultatów zależności i finalny prompt przekazywany do ChatRepository są limitowane do 32k/64k znaków, niezależnie od limitów DAG na UTF-8 bytes, aby nie rozbudowywać niekontrolowanie kontekstu wieloagentowego (`f9b2d9d`).
