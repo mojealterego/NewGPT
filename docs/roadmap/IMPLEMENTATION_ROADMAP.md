@@ -37,7 +37,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
-**Streaming output budget:** provider token stream jest ograniczony do 256 KiB UTF-8 bez alokowania pełnego byte-array na każdy token; pending assistant row aktualizowany co ≥256 znaków zamiast per token, final commit zachowany. Chroni przed nieograniczonym response i O(n²) write amplification (`54a518f`, `dd81aae`).
+**Streaming output budget:** provider token stream jest ograniczony do 256 KiB UTF-8 bez alokowania pełnego byte-array na każdy token; pending assistant row aktualizowany co ≥4 KiB zamiast per token, final commit zachowany. Chroni przed nieograniczonym response i O(n²) write amplification (`54a518f`, `dd81aae`, `aa17285`).
 
 **Chat pending-row lifecycle:** pamięć robocza/RAG mogły rzucić wyjątek po utworzeniu pending assistant row, pozostawiając UI w „Generowanie…”; try/catch obejmuje teraz grounding + inference i zawsze finalizuje row bezpiecznym markerem. `web` optional path nie połyka coroutine cancellation; zapis pamięci trwałej po zatwierdzonej odpowiedzi jest izolowany i nie nadpisuje success (`8f47e9a`).
 
