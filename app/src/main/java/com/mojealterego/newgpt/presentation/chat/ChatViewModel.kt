@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.domain.model.Message
+import com.mojealterego.newgpt.domain.repository.ChatInferenceException
 import com.mojealterego.newgpt.domain.usecase.ClearHistoryUseCase
 import com.mojealterego.newgpt.domain.usecase.ObserveMessagesUseCase
 import com.mojealterego.newgpt.domain.usecase.SendMessageUseCase
@@ -12,6 +13,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,25 +43,34 @@ class ChatViewModel @Inject constructor(
     companion object { const val CONVERSATION_ID = "default" }
 
     private val sending = MutableStateFlow(false)
+    private val errorMessage = MutableStateFlow<String?>(null)
     private val sendMutex = Mutex()
 
     private val messages = observeMessages(CONVERSATION_ID)
         .catch { emit(emptyList()) }
 
-    val state: StateFlow<ChatUiState> = combine(messages, sending) { items, isSending ->
+    val state: StateFlow<ChatUiState> = combine(messages, sending, errorMessage) { items, isSending, error ->
         ChatUiState(
             messages = items.toImmutableList(),
-            inputEnabled = !isSending
+            inputEnabled = !isSending,
+            error = error
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
     fun send(text: String) {
         if (text.isBlank() || sending.value) return
+        errorMessage.value = null
         viewModelScope.launch {
             sendMutex.withLock {
                 sending.value = true
                 try {
                     sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: ChatInferenceException) {
+                    errorMessage.value = failure.message ?: "Nie udało się wykonać inferencji."
+                } catch (_: Exception) {
+                    errorMessage.value = "Nie udało się wysłać wiadomości. Sprawdź konfigurację i spróbuj ponownie."
                 } finally {
                     sending.value = false
                 }
@@ -69,6 +80,7 @@ class ChatViewModel @Inject constructor(
 
     fun clear() {
         if (sending.value) return
+        errorMessage.value = null
         viewModelScope.launch { clearHistory(CONVERSATION_ID) }
     }
 }
