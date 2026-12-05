@@ -78,7 +78,8 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         private const val RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1_000L
         private const val MAX_ENTRIES = 10_000
         private const val PRUNE_BATCH_SIZE = 1_000
-        private val LEDGER_KEY_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")\n    }
+        private val LEDGER_KEY_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+    }
 
     override suspend fun executeOnce(
         scopeId: String,
