@@ -58,13 +58,14 @@ public final class NewGptNeuroKernel implements AutoCloseable {
         if(closed.get())throw new RejectedExecutionException("Kernel closed");
         final double[] input=validate(signals,scope,epoch,warmth,speedup,criticality);
         final CompletableFuture<Result> answer=new CompletableFuture<>();
-        Runnable task=new Runnable() {
+        Runnable action=new Runnable() {
             @Override public void run() {
                 if(answer.isCancelled())return;
                 try{answer.complete(execute(input,scope,epoch,warmth,speedup,criticality));}
                 catch(Throwable e){answer.completeExceptionally(e);}
             }
         };
+        CompletableFutureTask task=new CompletableFutureTask(answer,action);
         try {
             (lane==Lane.P_CRITICAL?pQueue:eQueue).execute(task);
         } catch (RejectedExecutionException rejected) {
