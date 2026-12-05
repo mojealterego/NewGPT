@@ -224,6 +224,18 @@ class RunnerContractTests(unittest.TestCase):
             self.assertIn("-r", install_argv)
             self.assertEqual(install_argv[-1], str(apk))
 
+    def test_apk_validation_rejects_symlinked_artifact(self):
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "real.apk"
+            with zipfile.ZipFile(target, "w") as archive:
+                archive.writestr("AndroidManifest.xml", b"manifest")
+            link = Path(temp) / "app-debug.apk"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            self.assertFalse(deploy_debug.is_fresh_valid_apk(link, 0))
+
     def test_apk_validation_rejects_duplicate_manifest_and_oversize(self):
         with tempfile.TemporaryDirectory() as temp:
             duplicate = Path(temp) / "duplicate.apk"
