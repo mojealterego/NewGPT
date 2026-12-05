@@ -13,7 +13,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - [x] Redakcja sekretów z environment i pól credential/token/password/secret/API/access/private key; limity logów.
 - [x] Raport atomic replace, cleanup po błędzie, test współbieżnych writerów.
 - [x] Testy runnera obejmują kontrakt, fail-closed, timeout, nieobecne narzędzie, błędne argv, ścieżki, duplikaty, redakcję i raport.
-- [x] Testy kontraktowe runnera są wykonywane jako pierwszy krok głównego workflow Android CI, aby nie pozostały wyłącznie ręczną procedurą.
+- [x] Testy kontraktowe runnera oraz symulacje środowiskowe są wykonywane przez niezależny lokalny pipeline `tools/internal-ci/runner.py`; hosted Actions nie jest wymagany.
 - [x] Gradle JVM/domain tests oraz debug build zapisane jako działania pipeline; deploy urządzenia wymaga jawnego opt-in.
 - [ ] Wykonanie pełnego `tools/internal-ci/tests/test_runner.py` i zapis wyniku test-runnera. Brak checkoutu w aktualnym środowisku roboczym nie jest traktowany jako awaria testu ani PASS.
 - [x] Dodano deterministyczny simulator infrastruktury `tools/internal-ci/simulate_environment.py` oraz wpięto jego uruchomienie jako wymagany krok `runner-environment-simulations` w `tools/internal-ci/actions.json`: rzeczywisty moduł runnera, symulowany brak executable, timeout subprocess, redakcja sekretów z zachowaniem parsowalnego JSON, fail-closed, zgodność kodu wyjścia `main()` z raportem oraz osiem równoległych writerów atomowego raportu (integralność JSON i brak plików tymczasowych). Simulator nie wymaga GitHub Actions, Gradle, Android SDK, sieci ani urządzenia; pełne wykonanie lokalne i raport PASS pozostają do potwierdzenia, nie zastępuje testów JVM/Android.
