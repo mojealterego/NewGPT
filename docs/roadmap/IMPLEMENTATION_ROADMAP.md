@@ -39,6 +39,9 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Timeout procesu potomnego (regresja):** runner używa teraz odrębnej grupy procesów na POSIX i przy timeout zabija całą grupę, nie tylko bezpośredni proces; zapobiega to pozostawieniu potomków utrzymujących otwarty pipe stdout/stderr i blokujących zakończenie runnera. Dodano test uruchamiający potomka dziedziczącego pipe. Zmiany: `62b197e`, test: `925637f`, stabilizacja cold-start: `2c5aa97`, wydłużenie marginesu testu pod wolne CI: `76f4d9f`. Izolowany harness procesu potomnego PASS (2 s timeout, potomny proces dziedziczący pipe został przerwany); test repo nie został uruchomiony na checkoutcie, więc punkt pozostaje IN_PROGRESS, bez deklaracji pełnego PASS.
 
+
+**Aktualizacja regresji pipeline:** test konfiguracji wymaga teraz kolejności `runner-source-syntax` → `runner-contract-tests` → `runner-environment-simulations` → walidacje Androida, dzięki czemu nie można przypadkowo usunąć bramki symulacji (`18291e2`). Poprawiono również wzorzec wykrywania plików tymczasowych w symulatorze atomowych raportów, aby odpowiadał rzeczywistemu sufiksowi `.json.tmp` używanemu przez runner (`2bf5616`). To korekty kodu/testów, nie wynik wykonania pełnego zestawu; status punktu 1 pozostaje w toku.
+
 **Kryterium zamknięcia:** pełne testy runnera lub deterministyczny test-simulator rzeczywistego modułu runnera PASS, testy JVM/build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem. Simulator jest niezależnym dowodem kontraktów runnera, a nie substytutem kompilacji Androida.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
