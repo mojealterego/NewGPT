@@ -72,6 +72,33 @@ fun AgentsScreen(
                     }
                 }
             }
+            if (state.operation.status != AgentOperationStatus.IDLE) {
+                GoldCard(title = "EXECUTION STATUS", icon = Icons.Default.Assessment, modifier = Modifier.padding(horizontal = 14.dp)) {
+                    if (state.operation.status == AgentOperationStatus.LOADING) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        TextButton(onClick = viewModel::stop) { Text("ANULUJ") }
+                    }
+                    state.operation.message?.let { message ->
+                        Text(
+                            message,
+                            color = if (state.operation.status == AgentOperationStatus.ERROR) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                    state.operation.report?.let { report ->
+                        Text("Wynik: ${report.results.count { it.status.name == "SUCCEEDED" }}/${report.results.size}")
+                        report.results.take(12).forEach { node ->
+                            Text("${node.agentId}: ${node.status.name}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (report.results.size > 12) {
+                            Text("Pozostałe węzły: ${report.results.size - 12}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
             if (state.messages.isEmpty()) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().padding(24.dp),
