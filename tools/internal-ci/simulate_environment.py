@@ -40,7 +40,7 @@ def simulate_missing_executable(report_dir: Path) -> dict:
         "_resolved_cwd": ROOT,
         "timeout_seconds": 2,
     }
-    result = runner.execute(action, env={})
+    result = runner.execute(action, env=os.environ.copy())
     require(result["status"] == "BLOCKED", "missing tool must classify as BLOCKED")
     require(result["classification"] == "TOOL_UNAVAILABLE", "missing tool classification mismatch")
     summary = runner.summarize([result])
@@ -99,12 +99,14 @@ def simulate_secret_redaction() -> dict:
         + str(runner.MAX_LOG_CHARS - 20)
         + ")"
     )
+    boundary_env = os.environ.copy()
+    boundary_env["CI_SECRET"] = boundary_secret
     boundary = runner.execute({
         "id": "sim-secret-boundary",
         "command": [sys.executable, "-c", boundary_code],
         "_resolved_cwd": ROOT,
         "timeout_seconds": 5,
-    }, env={"CI_SECRET": boundary_secret, "PATH": os.environ.get("PATH", "")})
+    }, env=boundary_env)
     require(boundary["status"] == "PASS", "boundary-output subprocess failed")
     require(boundary_secret[20:] not in boundary["output"],
             "environment secret leaked across log-tail boundary")
@@ -122,7 +124,7 @@ def simulate_secret_redaction() -> dict:
         "command": [sys.executable, "-c", bearer_code],
         "_resolved_cwd": ROOT,
         "timeout_seconds": 5,
-    }, env={"PATH": os.environ.get("PATH", "")})
+    }, env=os.environ.copy())
     require(bearer_result["status"] == "PASS", "boundary-Bearer subprocess failed")
     require(bearer[60:] not in bearer_result["output"],
             "Bearer token leaked across log-tail boundary")
