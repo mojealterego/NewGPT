@@ -86,7 +86,7 @@ SystemDomain("41","Mobile Experience","IMPLEMENTED","Native Android Compose expe
 SystemDomain("42","Web Experience","PLANNED","No separate web client is shipped in this Android artifact."),
 SystemDomain("43","Release Engine","PARTIAL","CI builds release APK/AAB and debug APK; production Play signing remains external."),
 SystemDomain("44","Research Lab","EXPERIMENTAL","Experimental verification, JEPA/HDC/SNN and advanced evolution concepts remain isolated."),
-SystemDomain("45","Connected App Fabric","IMPLEMENTED","Unified connector registry for Google, productivity, creative, lifestyle, travel, communication and media apps."),
+SystemDomain("45","Connected App Fabric","PARTIAL","Large discovery catalog and manifest contract; most entries are metadata only, without authenticated live adapters."),
 SystemDomain("46","Android AppFunctions","EXPERIMENTAL","Android 16+ AppFunctions discovery/execution bridge; availability remains platform/permission dependent."),
 SystemDomain("47","Cross-App Agent Runtime","PARTIAL","Agent can select connector kind, risk level and action boundary before cross-app execution."),
 SystemDomain("48","Transaction Firewall","PARTIAL","Write and sensitive actions carry explicit confirmation requirements before execution."),
