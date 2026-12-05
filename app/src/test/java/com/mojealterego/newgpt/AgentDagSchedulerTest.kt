@@ -204,6 +204,23 @@ class AgentDagSchedulerTest {
     }
 
     @Test
+    fun cancelledReceiptDoesNotRetainExecutorOutputOrError() = runBlocking {
+        val report = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "cancelled", agentId = "a", input = "")
+        ))) { node, _ ->
+            AgentNodeResult(
+                node.id, node.agentId, AgentNodeStatus.CANCELLED,
+                output = "cancelled-secret-output",
+                error = "token=cancelled-secret"
+            )
+        }
+        val result = report.results.single()
+        assertEquals(AgentNodeStatus.CANCELLED, result.status)
+        assertEquals("", result.output)
+        assertEquals("Executor cancelled node.", result.error)
+    }
+
+    @Test
     fun failureDetailsFromExecutorAreNotCopiedIntoReport() = runBlocking {
         val report = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
             AgentExecutionNode(id = "failed", agentId = "a", input = "", maxRetries = 0)
