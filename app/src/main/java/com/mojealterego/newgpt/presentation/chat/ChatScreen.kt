@@ -140,6 +140,14 @@ fun ChatScreen(
                             items(state.messages, key = { it.id }) { MessageBubble(it) }
                         }
                     }
+                    state.error?.let { message ->
+                        Text(
+                            message,
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                     Row(
                         Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
