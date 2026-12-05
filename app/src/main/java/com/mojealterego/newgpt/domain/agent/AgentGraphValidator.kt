@@ -25,9 +25,13 @@ object AgentGraphValidator {
             return Result(false, listOf("Registry exceeds the safe agent count."))
         }
 
+        all.forEach { agent -> validateDefinition(agent, errors) }
+        // Do not hash or retain any identity until the entire registry passed
+        // its per-field length and grammar checks.
+        if (errors.isNotEmpty()) return Result(false, errors)
+
         val byId = LinkedHashMap<String, AgentDefinition>(all.size)
         all.forEach { agent ->
-            validateDefinition(agent, errors)
             if (byId.putIfAbsent(agent.id, agent) != null) {
                 addError(errors, "Registry contains duplicate agent IDs.")
             }
