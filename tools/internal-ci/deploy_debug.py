@@ -27,7 +27,9 @@ MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 def is_fresh_valid_apk(path: Path, build_started_ns: int) -> bool:
     try:
         if (
-            not path.is_file()
+            path.is_symlink()
+            or path.absolute() != path.resolve()
+            or not path.is_file()
             or path.stat().st_mtime_ns < build_started_ns
             or path.stat().st_size <= 0
             or path.stat().st_size > MAX_APK_BYTES
