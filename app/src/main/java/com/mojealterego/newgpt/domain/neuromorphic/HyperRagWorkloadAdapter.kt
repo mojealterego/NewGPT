@@ -95,16 +95,8 @@ class HyperRagWorkloadAdapter(
     private fun truncateUtf8(value: String, maximumBytes: Int): String =
         Utf8ByteLength.truncateToBytes(value, maximumBytes.toLong())
 
-    private fun fingerprint(request: WorkloadRequest): String {
-        val canonical = listOf(
-            request.kind.name,
-            request.mode.name,
-            request.payloadUtf8
-        ).joinToString("\u0000")
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(canonical.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { byte -> "%02x".format(byte) }
-    }
+    private fun fingerprint(request: WorkloadRequest): String =
+        WorkloadFingerprint.sha256(request.kind.name, request.mode.name, request.payloadUtf8)
 }
 
 class HyperRagAdapterException(
