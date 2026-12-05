@@ -71,6 +71,22 @@ class BitemporalMemoryStoreTest {
     }
 
     @Test
+    fun bitemporalCloseRespectsValidAndRecordedIntervals() = runBlocking {
+        val item = store.remember(
+            content = "temporal memory fact",
+            kind = MemoryKind.SEMANTIC,
+            source = "test",
+            validAt = 100L
+        )
+        val closeRecordedAt = item.interval.recordedFrom + 1_000L
+        store.closeFact(item.id, validTo = 200L, recordedTo = closeRecordedAt)
+
+        assertEquals(1, store.query("temporal", atValidTime = 199L, atRecordedTime = closeRecordedAt - 1).size)
+        assertTrue(store.query("temporal", atValidTime = 200L, atRecordedTime = closeRecordedAt - 1).isEmpty())
+        assertTrue(store.query("temporal", atValidTime = 150L, atRecordedTime = closeRecordedAt).isEmpty())
+    }
+
+    @Test
     fun corruptStateIsReportedAndNeverReplacedByEmptyMemory() = runBlocking {
         stateFile.parentFile?.mkdirs()
         val corrupt = "{not valid json".toByteArray(Charsets.UTF_8)
