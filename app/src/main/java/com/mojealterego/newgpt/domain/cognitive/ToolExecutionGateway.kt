@@ -1,6 +1,7 @@
 package com.mojealterego.newgpt.domain.cognitive
 
 import com.mojealterego.newgpt.domain.agent.AgentTool
+import com.mojealterego.newgpt.domain.agent.AgentToolCatalog
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,18 +41,35 @@ class ToolExecutionGateway @Inject constructor(
         const val MAX_ARGUMENT_KEY_CHARS = 128
         const val MAX_ARGUMENT_VALUE_CHARS = 16_384
         const val MAX_ACTOR_CHARS = 128
+        const val MAX_REQUEST_ID_CHARS = 128
         private val REQUEST_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
-        private val TOOL_ID_PATTERN = Regex("[a-z0-9][a-z0-9-]{0,63}")
+        private const val MAX_TOOL_ID_CHARS = 128
+        const val MAX_REGISTERED_ADAPTERS = 256
+        private val TOOL_ID_PATTERN = Regex("[a-z0-9][a-z0-9._:-]{0,127}")
     }
 
     @Synchronized
     fun register(adapter: ToolAdapter) {
+        require(adapter.toolId.length <= MAX_TOOL_ID_CHARS &&
+            adapter.toolId.matches(TOOL_ID_PATTERN) &&
+            AgentToolCatalog.find(adapter.toolId) != null) {
+            "Tool adapter ID is invalid or not present in the approved catalog."
+        }
+        val existing = adapters[adapter.toolId]
+        require(existing == null || existing === adapter) {
+            "A tool adapter is already registered for this capability."
+        }
+        require(existing != null || adapters.size < MAX_REGISTERED_ADAPTERS) {
+            "Tool adapter registry reached its capacity."
+        }
         adapters[adapter.toolId] = adapter
     }
 
     private fun isBoundedRequest(request: ToolExecutionRequest): Boolean {
-        if (!request.executionId.matches(REQUEST_ID_PATTERN)) return false
-        if (!request.tool.id.matches(TOOL_ID_PATTERN)) return false
+        if (request.executionId.length > MAX_REQUEST_ID_CHARS ||
+            !request.executionId.matches(REQUEST_ID_PATTERN)) return false
+        if (request.tool.id.length > MAX_TOOL_ID_CHARS ||
+            !request.tool.id.matches(TOOL_ID_PATTERN)) return false
         if (request.actor.length !in 1..MAX_ACTOR_CHARS ||
             request.actor.any { it.isISOControl() }) return false
         if (request.arguments.size > MAX_ARGUMENT_COUNT) return false
