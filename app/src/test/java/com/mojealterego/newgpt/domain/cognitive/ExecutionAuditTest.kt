@@ -34,6 +34,22 @@ class ExecutionAuditTest {
     }
 
     @Test
+    fun redactionScansOnlyBoundedRawDetail() {
+        val audit = ExecutionAudit()
+        val oversized = "x".repeat(ExecutionAudit.MAX_DETAIL_INPUT_CHARS) + " password=tail-secret"
+        audit.record(AuditEvent(
+            executionId = "bounded",
+            actor = "test",
+            action = "record",
+            decision = "OK",
+            detail = oversized
+        ))
+        val detail = audit.recent().single().detail
+        assertTrue(detail.length <= ExecutionAudit.MAX_DETAIL_CHARS)
+        assertFalse(detail.contains("tail-secret"))
+    }
+
+    @Test
     fun eventRingRetainsOnlyNewestBoundedWindow() {
         val audit = ExecutionAudit()
         repeat(ExecutionAudit.MAX_EVENTS + 1) { index ->
