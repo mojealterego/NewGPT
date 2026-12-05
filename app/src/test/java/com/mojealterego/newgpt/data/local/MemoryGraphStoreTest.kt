@@ -1,0 +1,79 @@
+package com.mojealterego.newgpt.data.local
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+class MemoryGraphStoreTest {
+    private lateinit var context: Context
+    private lateinit var store: MemoryGraphStore
+    private lateinit var stateFile: File
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        File(context.filesDir, "memory").deleteRecursively()
+        store = MemoryGraphStore(context)
+        stateFile = File(context.filesDir, "memory/memory_graph.json")
+    }
+
+    @Test
+    fun concurrentWritesPreserveAllRecordsAndGraphReferences() = runBlocking {
+        coroutineScope {
+            (0 until 80).map { index ->
+                async(Dispatchers.IO) { store.remember("working", "memory record $index with unique lamp") }
+            }.awaitAll()
+        }
+        val graph = store.graph()
+        val records = store.retrieve("lamp", limit = 12)
+        assertEquals(80, store.retrieve("memory record", limit = 12).size.coerceAtMost(12))
+        assertTrue(graph.nodes.isNotEmpty())
+        val ids = graph.nodes.map { it.id }.toSet()
+        assertTrue(graph.edges.all { it.from in ids && it.to in ids })
+        assertEquals(80, records.size)
+    }
+
+    @Test
+    fun tokenizerKeepsShortWordsContainingExcludedRegexCharacters() = runBlocking {
+        store.rememberPermanent("lamp")
+        assertEquals("lamp", store.retrieve("lamp").single().text)
+    }
+
+    @Test
+    fun corruptGraphIsReportedWithoutReplacingOriginalBytes() = runBlocking {
+        stateFile.parentFile?.mkdirs()
+        val corrupt = "{broken graph json".toByteArray(Charsets.UTF_8)
+        stateFile.writeBytes(corrupt)
+        try {
+            store.remember("working", "new record")
+            throw AssertionError("Corrupt graph was overwritten.")
+        } catch (_: MemoryPersistenceException) {
+            assertArrayEquals(corrupt, stateFile.readBytes())
+        }
+    }
+
+    @Test
+    fun clearAllDeletesAtomicFileBackupToo() = runBlocking {
+        store.rememberPermanent("persisted memory")
+        stateFile.parentFile?.mkdirs()
+        File(stateFile.path + ".bak").writeText("backup")
+        store.clearAll()
+        assertFalse(stateFile.exists())
+        assertFalse(File(stateFile.path + ".bak").exists())
+        assertTrue(store.graph().nodes.isEmpty())
+    }
+}
