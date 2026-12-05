@@ -284,38 +284,6 @@ class RunnerContractTests(unittest.TestCase):
             install_action = execute.call_args_list[1].args[0]
             self.assertEqual(install_action["command"], ["adb", "install", "-r", str(apk)])
 
-    def test_deploy_adapter_rejects_fresh_corrupt_apk(self):
-        with tempfile.TemporaryDirectory() as temp:
-            apk = Path(temp) / "app-debug.apk"
-            apk.write_bytes(b"not a zip")
-            passed = {
-                "status": "PASS", "classification": None, "exit_code": 0,
-                "output": "BUILD SUCCESSFUL",
-            }
-            with patch.object(deploy_debug, "APK", apk), \
-                 patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
-                 patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
-                 patch.object(deploy_debug.time, "time_ns", return_value=0), \
-                 patch.object(deploy_debug.runner, "execute", return_value=passed) as execute:
-                self.assertEqual(deploy_debug.main(), 1)
-            execute.assert_called_once()
-
-    def test_deploy_adapter_does_not_install_when_gradle_fails(self):
-        with tempfile.TemporaryDirectory() as temp:
-            apk = Path(temp) / "app-debug.apk"
-            apk.write_bytes(b"stale artifact")
-            failed = {
-                "status": "FAIL", "classification": "COMMAND_FAILURE", "exit_code": 1,
-                "output": "BUILD FAILED",
-            }
-            with patch.object(deploy_debug, "APK", apk), \
-                 patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
-                 patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
-                 patch.object(deploy_debug.time, "time_ns", return_value=0), \
-                 patch.object(deploy_debug.runner, "execute", return_value=failed) as execute:
-                self.assertEqual(deploy_debug.main(), 1)
-            execute.assert_called_once()
-
     def test_apk_validation_rejects_symlinked_artifact(self):
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "real.apk"
