@@ -35,15 +35,15 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
     for value in values:
         text = text.replace(value, "[REDACTED]")
     credential_pattern = re.compile(
-        r"""(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(["']?)(?:(Bearer\s+))?([^"'\s,;}\]]+)(["']?)"""
+        r"""(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(["'])(?:(Bearer\s+))?(.*?)\2|((?:Bearer\s+)?)([^\s,;}\]]+)"""
     )
 
     def redact_credential(match: re.Match[str]) -> str:
-        value = match.group(4)
-        # Keep JSON/string boundaries intact and preserve the useful Bearer scheme.
-        if not value or any(char.isspace() for char in value) or value.endswith((",", ";", "}")):
-            return match.group(0)
-        return match.group(1) + match.group(2) + (match.group(3) or "") + "[REDACTED]" + match.group(5)
+        prefix = match.group(1)
+        if match.group(2):
+            # Quoted values may contain whitespace; preserve both JSON quotes and Bearer.
+            return prefix + match.group(2) + (match.group(3) or "") + "[REDACTED]" + match.group(2)
+        return prefix + (match.group(4) or "") + "[REDACTED]"
 
     text = credential_pattern.sub(redact_credential, text)
     return text[-MAX_LOG_CHARS:]
