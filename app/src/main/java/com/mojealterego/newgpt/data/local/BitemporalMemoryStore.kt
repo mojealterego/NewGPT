@@ -36,14 +36,16 @@ class BitemporalMemoryStore @Inject constructor(
         content: String,
         kind: MemoryKind,
         source: String,
-        validAt: Long = System.currentTimeMillis(),
+        validAt: Long? = null,
         confidence: Float = 0.5f,
         importance: Float = 0.5f,
         provenance: List<String> = emptyList(),
         idempotencyKey: String? = null
     ): CognitiveMemoryItem = withContext(Dispatchers.IO) {
         mutex.withLock {
-            require(validAt >= 0L) { "validAt must be non-negative." }
+            require(validAt == null || validAt >= 0L) { "validAt must be non-negative." }
+            val now = System.currentTimeMillis()
+            val effectiveValidAt = validAt ?: now
             val clean = content.trim().take(MAX_CONTENT_CHARS)
             require(clean.isNotBlank()) { "Memory content must not be blank." }
             val cleanSource = source.trim().take(MAX_SOURCE_CHARS)
@@ -64,7 +66,7 @@ class BitemporalMemoryStore @Inject constructor(
                         previous.kind == kind &&
                             previous.content == clean &&
                             previous.source == cleanSource &&
-                            previous.interval.validFrom == validAt &&
+                            (validAt == null || previous.interval.validFrom == validAt) &&
                             previous.confidence == cleanConfidence &&
                             previous.importance == cleanImportance &&
                             previous.provenance == cleanProvenance
@@ -72,14 +74,13 @@ class BitemporalMemoryStore @Inject constructor(
                     return@withLock previous
                 }
             }
-            val now = System.currentTimeMillis()
             val item = CognitiveMemoryItem(
                 id = UUID.randomUUID().toString(),
                 kind = kind,
                 content = clean,
                 source = cleanSource,
                 confidence = cleanConfidence,
-                interval = BitemporalInterval(validFrom = validAt, recordedFrom = now),
+                interval = BitemporalInterval(validFrom = effectiveValidAt, recordedFrom = now),
                 concepts = extractConcepts(clean),
                 provenance = cleanProvenance,
                 importance = cleanImportance,
