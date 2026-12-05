@@ -33,7 +33,7 @@ class Supervisor @Inject constructor(
         val reasons = mutableListOf<String>()
         val outputValid = output.length <= MAX_OUTPUT_CHARS &&
             Utf8ByteLength.countUpTo(output, MAX_OUTPUT_BYTES.toLong()) != null
-        if (!outputValid) reasons += "output_too_large_or_malformed"
+        if (!outputValid) reasons += "output_too_large"
         val clean = if (outputValid) output.trim() else ""
         if (clean.isBlank()) reasons += "empty_output"
 
