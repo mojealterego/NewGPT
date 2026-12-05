@@ -467,3 +467,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Isolated concurrent chat gate harness:** reran the copied gate with two racing threads and bounded joins; exactly one acquisition succeeded, both threads terminated, and the gate returned idle: PASS. Repository JUnit/Android suite remains blocked.
 
 **Agent DAG identifier hash bound:** `calculateDeadlines` previously built an `associateBy` map over unvalidated node/agent IDs before applying the 128-char cap. It now validates identity lengths/control characters in a first pass before hashing/map construction (`5657ea6`).
+
+**DAG identifier grammar:** pre-hash validation now applies the bounded ASCII identifier grammar to both node and agent IDs (not just character count/control rejection); regression includes an unpaired-surrogate ID (`2cacdc3`, `fc153ba`).
