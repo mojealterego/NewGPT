@@ -24,6 +24,22 @@ public final class NewGptNeuroKernelTest {
             for(double v:result.output)assertTrue(Double.isFinite(v));
         }
     }
+    @Test public void closeCompletesQueuedFutureHandles() throws Exception {
+        NewGptNeuroKernel kernel=new NewGptNeuroKernel(500);
+        java.util.List<java.util.concurrent.CompletableFuture<NewGptNeuroKernel.Result>> futures=
+            new java.util.ArrayList<>();
+        for(int i=0;i<9;i++){
+            double[] signal=new double[16];signal[0]=i*0.1;
+            futures.add(kernel.submit(NewGptNeuroKernel.Lane.P_CRITICAL,signal,"close-test",0,0.5,1.0,0.5));
+        }
+        kernel.close();
+        for(java.util.concurrent.CompletableFuture<NewGptNeuroKernel.Result> future:futures){
+            try{future.get(2,TimeUnit.SECONDS);}
+            catch(java.util.concurrent.ExecutionException expected){/* queued work is cancelled on close */}
+            assertTrue("shutdown must resolve every submitted future",future.isDone());
+        }
+    }
+
     @Test(expected=IllegalArgumentException.class)
     public void rejectInvalidSignal(){
         try(NewGptNeuroKernel kernel=new NewGptNeuroKernel(500)){
