@@ -1,6 +1,7 @@
 package com.mojealterego.newgpt.data.remote
 
 import com.mojealterego.newgpt.domain.cognitive.ToolCallGuard
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -57,7 +58,7 @@ class WebAccessService @Inject constructor(
             .replace(Regex("&amp;"), "&")
             .replace(Regex("""\s+"""), " ")
             .trim()
-            .take(MAX_EXTRACTED_CHARS)
+            .let { Utf8ByteLength.truncateToCodePoints(it, MAX_EXTRACTED_CHARS) }
     }
 
     companion object {
