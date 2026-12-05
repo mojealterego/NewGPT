@@ -289,8 +289,12 @@ class AgentDagScheduler @Inject constructor() {
                 "Execution plan inputs exceed the total UTF-8 byte limit."
             }
             require(node.maxRetries in 0..5) { "maxRetries must be 0..5." }
-            require(node.dependsOn.size <= 64 && node.dependsOn.distinct().size == node.dependsOn.size) {
-                "Too many or duplicate dependencies."
+            require(node.dependsOn.size <= 64) { "Too many dependencies." }
+            require(node.dependsOn.all {
+                it.length <= MAX_IDENTIFIER_CHARS && it.matches(IDENTIFIER_PATTERN)
+            }) { "Dependency identifier is invalid." }
+            require(node.dependsOn.distinct().size == node.dependsOn.size) {
+                "Duplicate dependencies."
             }
             require(node.id !in node.dependsOn) { "Self dependency." }
             require(node.dependsOn.all { it in byId }) { "Unknown dependency." }
