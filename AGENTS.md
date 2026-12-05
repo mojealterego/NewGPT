@@ -47,7 +47,7 @@ Każdy agent posiada: `id`, `name`, `description`, `systemPrompt`, `skills[]`, `
 Builder zapisuje definicje w lokalnym Android DataStore. Dostępne operacje: utworzenie, edycja, system prompt, skills, tools, handoffs, włączenie/wyłączenie, usunięcie i reset do domyślnych.
 
 ## Handoff pipeline
-Agent z wpisanymi `handoffs` może uruchomić pipeline. Każdy kolejny agent otrzymuje rezultat poprzednika jako materiał do weryfikacji i ulepszenia.
+`handoffs` opisuje skierowaną krawędź `source -> target`: źródłowy agent wykonuje się przed agentem docelowym, a scheduler ustawia `target.dependsOn = [source]`. `AgentPipelinePlanner` rozwija graf iteracyjnie, ogranicza liczbę węzłów i odrzuca wyłączone agenty. Każdy executor otrzymuje wyłącznie wyniki swoich jawnych zależności, nie rezultaty niezależnych węzłów. Pipeline zwraca pełny `ExecutionReport` z sukcesami, błędami i blokadami; presentation state pokazuje Loading/Success/Empty/Error/Cancelled.
 
 ## Bezpieczeństwo
 Agent Definition nie jest mechanizmem autoryzacji. Uprzywilejowane operacje powinny być wykonywane wyłącznie przez jawne adaptery z własnym mechanizmem zgody i walidacji.
