@@ -2,6 +2,7 @@ package com.mojealterego.newgpt.data.local
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadEnqueueResult
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadExecutionMode
@@ -72,6 +73,42 @@ class RoomWorkloadOutboxTest {
             outbox.enqueue(request(payload = "changed"), 1_002)
         )
         assertEquals(1, outbox.queuedCount())
+    }
+
+    @Test
+    fun rejectsEnqueueAtQueueCapacityWithoutEvictingPendingWork() = runBlocking {
+        val db = openDatabase()
+        val dao = db.workloadOutboxDao()
+        val now = 15_000L
+        db.withTransaction {
+            repeat(RoomWorkloadOutbox.MAX_QUEUED_ITEMS) { index ->
+                dao.insertIgnore(
+                    WorkloadOutboxEntity(
+                        scopeId = "capacity-scope",
+                        epoch = 1,
+                        idempotencyKey = "pending-$index",
+                        workloadId = "workload-1",
+                        kind = WorkloadKind.HYPERRAG_INDEX.name,
+                        mode = WorkloadExecutionMode.STATELESS.name,
+                        payloadBytes = 1,
+                        payloadUtf8 = "x",
+                        budgetMs = 1_000,
+                        maxAttempts = 2,
+                        fingerprint = "seed-$index",
+                        attemptCount = 0,
+                        status = "QUEUED",
+                        availableAtEpochMs = now,
+                        leaseToken = null,
+                        leaseUntilEpochMs = 0,
+                        createdAtEpochMs = now,
+                        lastFailure = null
+                    )
+                )
+            }
+        }
+        val result = RoomWorkloadOutbox(db).enqueue(request(key = "overflow-key"), now)
+        assertEquals(WorkloadEnqueueResult.CAPACITY_REACHED, result)
+        assertEquals(RoomWorkloadOutbox.MAX_QUEUED_ITEMS, dao.queuedCount())
     }
 
     @Test
