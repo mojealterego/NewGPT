@@ -35,7 +35,7 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
     for value in values:
         text = text.replace(value, "[REDACTED]")
     credential_pattern = re.compile(
-        r"""(?i)((?:["']?(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(["']?)(?:(Bearer\s+))?([^"'\s,;}\]]+)(["']?)"""
+        r"""(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(["']?)(?:(Bearer\s+))?([^"'\s,;}\]]+)(["']?)"""
     )
 
     def redact_credential(match: re.Match[str]) -> str:
