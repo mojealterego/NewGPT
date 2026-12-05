@@ -85,12 +85,11 @@ class ChatViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
     fun send(text: String) {
-        if (text.isBlank() || sending.value) return
+        if (text.isBlank() || !sending.compareAndSet(false, true)) return
         errorMessage.value = null
         lastSendSucceeded.value = false
         viewModelScope.launch {
             sendMutex.withLock {
-                sending.value = true
                 try {
                     sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
                     lastSendSucceeded.value = true
