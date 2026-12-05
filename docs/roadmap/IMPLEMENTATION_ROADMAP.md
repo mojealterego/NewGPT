@@ -471,3 +471,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **DAG identifier grammar:** pre-hash validation now applies the bounded ASCII identifier grammar to both node and agent IDs (not just character count/control rejection); regression includes an unpaired-surrogate ID (`2cacdc3`, `fc153ba`).
 
 **DAG dependency identity CPU bound:** parent dependency IDs were deduplicated/hashed before length validation; now each dependency's bounded ASCII grammar is checked before `distinct()` or map lookup. Added oversized dependency regression (`cf074cd`, `64355bb`).
+
+**Chat gate test boundedness:** concurrency regression now uses 2-second joins and explicitly asserts both worker threads terminate, so a lock regression fails rather than hanging the suite (`28538d6`).
