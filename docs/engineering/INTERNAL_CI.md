@@ -21,7 +21,7 @@ The pipeline executes:
 3. Debug APK build via Gradle.
 4. Optional, explicit device deployment through `deploy_debug.py`; skipped by default, and only runs after every validation action passes. The deployment adapter independently requires real Gradle + Android SDK, rebuilds with offline `assembleDebug`, verifies a fresh, resource-bounded APK ZIP (512 MiB archive, 100k entries, 1.5 GiB expanded data) with exactly one bounded `AndroidManifest.xml`, and only then calls `adb install -r` (never trusting simulated Android adapter PASS).
 
-A JSON report is atomically written to `.internal-ci/reports/latest.json` using a same-directory temporary file, file fsync, atomic replace, and POSIX parent-directory fsync; its `summary.result` field is `PASS` only when no action failed or was blocked.
+A JSON report is atomically written to `.internal-ci/reports/latest.json` using a same-directory temporary file, file fsync, atomic replace, and POSIX parent-directory fsync; its `summary.result` field is `PASS` only when at least one action actually passed, no action failed/blocked/has an unknown status, and every skipped action is solely an explicit `OPT_IN_REQUIRED`; a required upstream skip is a failure.
 Generated reports are ignored by Git. Each action has a bounded timeout, argv-only
 execution (no shell), repository-contained working directory, and safe output
 redaction. Action names are validated (≤160 chars, no control characters) and environment-secret values are redacted before console output or report persistence. Missing tools are reported as `BLOCKED/TOOL_UNAVAILABLE`, not silently
