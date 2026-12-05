@@ -181,7 +181,10 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
             code = proc.returncode
             status = "PASS" if code == 0 else "FAIL"
             classification = None if code == 0 else "COMMAND_FAILURE"
-        if proc.stdout is not None:
+        # Closing a TextIOWrapper from another thread can wait on its read lock.
+        # If a deliberately escaped descendant still owns the pipe, leave the
+        # daemon reader to finish rather than violating the action deadline.
+        if proc.stdout is not None and not reader.is_alive():
             proc.stdout.close()
         stdout = "".join(captured)
         output = redact(
