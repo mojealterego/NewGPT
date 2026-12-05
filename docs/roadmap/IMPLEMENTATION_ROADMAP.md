@@ -377,3 +377,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **HF downloader response lifecycle/compile fix:** added missing `java.net.URI` import and moved response-channel cancellation around HTTP status, Content-Length, free-space and file-processing validation; all early failures now close the body (`00dc1b6`).
 
 **Native JNI allocation preflight:** capped model-path UTF-16 length, chat message count/individual/aggregate UTF-16 lengths before vector/string conversion, and generation prompt length before tokenization (`c2af7a3`). NDK/llama.cpp compilation and device runtime remain unverified in this environment.
+
+**GGUF prompt/context alignment:** removed the accidental 3,072-token hard cutoff; prompt token allocation is now capped at 32,768 and explicitly refuses prompts larger than the configured context before llama decode (`83fe103`). Device quality/performance still needs on-device measurement.
