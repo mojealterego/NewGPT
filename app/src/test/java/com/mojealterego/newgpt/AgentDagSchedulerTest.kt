@@ -275,7 +275,7 @@ class AgentDagSchedulerTest {
 
     @Test
     fun rejectsNodeInputByUtf8BytesNotUtf16Length() = runBlocking {
-        val invalidInput = "é".repeat(32 * 1024 + 1)
+        val invalidInput = "é".repeat(64 * 1024 + 1)
         var rejected = false
         try {
             AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
