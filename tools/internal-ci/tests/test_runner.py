@@ -195,5 +195,17 @@ class RunnerContractTests(unittest.TestCase):
         self.assertIn("[REDACTED]", output)
 
 
+    def test_redaction_handles_quoted_json_credentials_and_bearer_tokens(self):
+        output = runner.redact(
+            '{"authorization":"Bearer json-bearer-secret",'
+            '"api_key":"json-api-secret","password":"json-password-secret"}',
+            {},
+        )
+        self.assertNotIn("json-bearer-secret", output)
+        self.assertNotIn("json-api-secret", output)
+        self.assertNotIn("json-password-secret", output)
+        self.assertEqual(output.count("[REDACTED]"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()
