@@ -271,3 +271,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Room DAO compatibility refinement:** moved the recent-query clamp into SQL `LIMIT CASE` rather than a Kotlin default interface method, keeping the bound in the generated DAO query path (`f509b92`).
 
 **Recent-query SQL harness:** executed the exact `LIMIT CASE WHEN` clamp against local SQLite for negative, normal, maximum and `Int.MAX_VALUE` requests; all row-count assertions PASS.
+
+**Retention deletion SQL harness:** local SQLite verified the DAO's oldest-first subquery delete removes the correct first row and retains the newest 500-record window (PASS; Room/KSP not run).
