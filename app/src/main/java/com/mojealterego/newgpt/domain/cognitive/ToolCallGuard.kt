@@ -10,8 +10,7 @@ import javax.inject.Singleton
 
 @Singleton
 class ToolCallGuard @Inject constructor(
-    private val policy: PolicyEngine,
-    private val addressResolver: PublicAddressResolver
+    private val policy: PolicyEngine
 ) {
     fun check(
         tool: AgentTool,
@@ -50,10 +49,7 @@ class ToolCallGuard @Inject constructor(
                     label.lastOrNull()?.isLetterOrDigit() == true &&
                     label.all { it.isLetterOrDigit() || it == '-' }
             }) { "Invalid DNS hostname" }
-            val addresses = addressResolver.resolve(asciiHost)
-            require(addresses.isNotEmpty() && addresses.all(::isPublicAddress)) {
-                "DNS resolves to a non-public address"
-            }
+            // Actual DNS answers are validated by PublicOnlyOkHttpDns at socket resolution.
         }
         uri.toASCIIString()
     }
