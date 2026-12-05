@@ -37,9 +37,10 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     var hfToken by remember { mutableStateOf("") }
     var ragStatus by remember { mutableStateOf("") }
     var hfStatus by remember { mutableStateOf("") }
+    var ggufStatus by remember { mutableStateOf("") } }
 
     val ggufPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) draft = draft.copy(localModelPath = uri.toString(), activeProvider = ProviderType.LOCAL_GGUF)
+        if (uri != null) viewModel.importGguf(uri) { ggufStatus = it }
     }
     val ragPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importRag(uri) { ragStatus = it }
@@ -143,6 +144,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
             GoldCard(title = "GGUF · LOCAL INFERENCE", icon = Icons.Default.Memory) {
                 Text("Wybrany model: " + draft.localModelPath.ifBlank { "nie wybrano" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 GoldButton("WYBIERZ GGUF Z TELEFONU", { ggufPicker.launch(arrayOf("*/*")) }, icon = Icons.Default.FolderOpen)
+                if (ggufStatus.isNotBlank()) Text(ggufStatus, color = MaterialTheme.colorScheme.primary)
                 OutlinedTextField(prefDraft.contextSize.toString(), { prefDraft = prefDraft.copy(contextSize = it.toIntOrNull()?.coerceIn(1024, 32768) ?: prefDraft.contextSize) }, Modifier.fillMaxWidth(), label = { Text("Context size") })
                 OutlinedTextField(prefDraft.maxTokens.toString(), { prefDraft = prefDraft.copy(maxTokens = it.toIntOrNull()?.coerceIn(64, 8192) ?: prefDraft.maxTokens) }, Modifier.fillMaxWidth(), label = { Text("Max tokens") })
                 OutlinedTextField(prefDraft.temperature.toString(), { prefDraft = prefDraft.copy(temperature = it.toFloatOrNull()?.coerceIn(0f, 2f) ?: prefDraft.temperature) }, Modifier.fillMaxWidth(), label = { Text("Temperature") })
