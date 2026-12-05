@@ -36,6 +36,17 @@ class AgentPipelinePlannerTest {
     }
 
     @Test
+    fun rejectsOversizedRootAndOperationIdsBeforeHashing() {
+        val agent = AgentDefinition("agent", "Agent", "description", "prompt")
+        assertTrue(runCatching {
+            AgentPipelinePlanner.createPlan(listOf("r".repeat(1_000_000)), listOf(agent), "task")
+        }.isFailure)
+        assertTrue(runCatching {
+            AgentPipelinePlanner.operationKey("workflow-op", "n".repeat(1_000_000))
+        }.isFailure)
+    }
+
+    @Test
     fun derivesStableBoundedDistinctNodeOperationKeys() {
         val first = AgentPipelinePlanner.operationKey("workflow-op", "node-1")
         val retry = AgentPipelinePlanner.operationKey("workflow-op", "node-1")
