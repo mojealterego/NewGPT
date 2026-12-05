@@ -110,6 +110,11 @@ class WorkloadDispatcherBridge(
         }
         val durableOutbox = outbox ?: return result
         if (result !is WorkloadResult.Failure || !result.retryable) return result
+        if (!request.allowOfflinePersistence) {
+            return result.copy(
+                safeMessage = "Retryable workload failed; payload was not queued without explicit offline-persistence consent."
+            )
+        }
         val queued = try {
             durableOutbox.enqueue(request, clock())
         } catch (cancelled: CancellationException) {
