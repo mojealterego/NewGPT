@@ -61,6 +61,7 @@ class LocalRagStoreTest {
         store.importUri(Uri.fromFile(sourceFile))
         assertEquals(1, store.count())
         assertEquals("new unique replacement content", store.retrieve("replacement", 1).single().text)
+        assertFalse(stateFile.readText().contains(sourceFile.absolutePath))
     }
 
     @Test
