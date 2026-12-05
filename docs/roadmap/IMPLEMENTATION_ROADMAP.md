@@ -241,3 +241,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Hugging Face redirect regression coverage:** extracted the trusted redirect predicate for offline unit testing and added positive coverage for canonical HF/CDN/Xet hosts plus negative cases for lookalike domains, HTTP, userinfo, nonstandard ports, loopback and FTP (`8f5745f`, `0fb4d8c`).
 
 **Audit quoted-secret regression:** redaction now also consumes quoted credential values containing spaces while preserving delimiters; test covers `password="private phrase"` in addition to standalone and Bearer forms (`4de6e6c`, `8029d0f`, Kotlin escaping fix `0189d58`). Exact raw-regex behavior was locally verified.
+
+**Authorization Bearer audit edge case:** expanded keyed-secret redaction to consume the entire `Authorization: Bearer <token>` value rather than only the `Bearer` word, which could otherwise leave the actual token in the event (`4c66aee`, regression `aa0e582`).
