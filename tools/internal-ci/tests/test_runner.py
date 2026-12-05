@@ -270,6 +270,15 @@ class RunnerContractTests(unittest.TestCase):
                 stream.write(b"x")
             self.assertFalse(deploy_debug.is_fresh_valid_apk(oversized, 0))
 
+    def test_apk_validation_rejects_unsupported_compression(self):
+        with tempfile.TemporaryDirectory() as temp:
+            apk = Path(temp) / "unsupported.apk"
+            with zipfile.ZipFile(apk, "w") as archive:
+                manifest = zipfile.ZipInfo("AndroidManifest.xml")
+                manifest.compress_type = 99
+                archive.writestr(manifest, b"manifest")
+            self.assertFalse(deploy_debug.is_fresh_valid_apk(apk, 0))
+
     def test_deploy_adapter_rejects_fresh_corrupt_apk(self):
         with tempfile.TemporaryDirectory() as temp:
             apk = Path(temp) / "app-debug.apk"
