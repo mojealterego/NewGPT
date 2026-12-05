@@ -1,5 +1,7 @@
 package com.mojealterego.newgpt.domain.repository
 
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
+
 class ChatInputException(message: String) : IllegalArgumentException(message)
 
 object ChatRequestValidator {
@@ -11,7 +13,7 @@ object ChatRequestValidator {
         if (conversationId.isBlank() || conversationId.length > MAX_CONVERSATION_ID_CHARS) {
             throw ChatInputException("Conversation identifier is invalid.")
         }
-        if (prompt.isBlank() || prompt.toByteArray(Charsets.UTF_8).size > MAX_PROMPT_BYTES) {
+        if (prompt.isBlank() || Utf8ByteLength.countUpTo(prompt, MAX_PROMPT_BYTES.toLong()) == null) {
             throw ChatInputException("Message is blank or exceeds the UTF-8 input limit.")
         }
         if (systemPrompt != null && systemPrompt.length > MAX_SYSTEM_PROMPT_CHARS) {
