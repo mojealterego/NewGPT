@@ -31,6 +31,30 @@ class PublicOnlyOkHttpDnsTest {
     }
 
     @Test
+    fun socketResolverAppliesIanaPolicyToPublicExceptionsAndReservedRanges() {
+        val globallyReachable = PublicOnlyOkHttpDns(
+            PublicAddressResolver {
+                listOf(
+                    InetAddress.getByName("192.0.0.9"),
+                    InetAddress.getByName("2001:200::1")
+                )
+            }
+        )
+        val reserved = PublicOnlyOkHttpDns(
+            PublicAddressResolver {
+                listOf(
+                    InetAddress.getByName("192.0.0.8"),
+                    InetAddress.getByName("2001:10::1")
+                )
+            }
+        )
+        assertEquals(2, globallyReachable.lookup("public-exceptions.test").size)
+        assertThrows(UnknownHostException::class.java) {
+            reserved.lookup("reserved-addresses.test")
+        }
+    }
+
+    @Test
     fun rejectsEmptyAndResolverFailureClosed() {
         val emptyDns = PublicOnlyOkHttpDns(PublicAddressResolver { emptyList() })
         val failingDns = PublicOnlyOkHttpDns(PublicAddressResolver { throw IllegalStateException("fixture") })
