@@ -37,6 +37,7 @@ class AppPreferencesStoreTest {
         val store = AppPreferencesStore(context, secure)
         store.update(
             AppPreferences(
+                language = "de",
                 ragTopK = Int.MAX_VALUE,
                 memoryTopK = -100,
                 temperature = Float.NaN,
@@ -48,6 +49,7 @@ class AppPreferencesStoreTest {
         )
 
         val normalized = store.preferences.value
+        assertEquals("de", normalized.language)
         assertEquals(12, normalized.ragTopK)
         assertEquals(1, normalized.memoryTopK)
         assertEquals(0.7f, normalized.temperature)
