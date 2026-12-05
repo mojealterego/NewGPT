@@ -22,6 +22,12 @@ REPORT_DIR = ROOT / ".internal-ci" / "reports"
 MAX_LOG_CHARS = 12_000
 MAX_REDACTION_OVERLAP = 64 * 1024
 MAX_ENV_SECRET_CHARS = 64 * 1024
+MAX_CONFIG_BYTES = 1024 * 1024
+MAX_ACTIONS = 64
+MAX_ARGV_ITEMS = 64
+MAX_ARG_CHARS = 4096
+MAX_COMMAND_CHARS = 32 * 1024
+MAX_CWD_CHARS = 1024
 VALID_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "SKIPPED"})
 
 
@@ -65,12 +71,16 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
 
 
 def load_config(path: Path) -> list[dict[str, Any]]:
+    if path.stat().st_size > MAX_CONFIG_BYTES:
+        raise ValueError("config file exceeds size limit")
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("config root must be a JSON object")
     actions = data.get("actions")
     if not isinstance(actions, list) or not actions:
         raise ValueError("config must contain a non-empty actions array")
+    if len(actions) > MAX_ACTIONS:
+        raise ValueError("config contains too many actions")
     ids: set[str] = set()
     for action in actions:
         if not isinstance(action, dict):
@@ -92,8 +102,15 @@ def load_config(path: Path) -> list[dict[str, Any]]:
         ):
             raise ValueError(f"{action_id}: invalid action name")
         action["name"] = redact(action_name)
-        if not isinstance(command, list) or not command or not all(isinstance(x, str) and x for x in command):
-            raise ValueError(f"{action_id}: command must be a non-empty string array")
+        if (
+            not isinstance(command, list)
+            or not command
+            or len(command) > MAX_ARGV_ITEMS
+            or not all(isinstance(x, str) and x for x in command)
+            or any(chr(0) in item or len(item) > MAX_ARG_CHARS for item in command)
+            or sum(len(item) for item in command) > MAX_COMMAND_CHARS
+        ):
+            raise ValueError(f"{action_id}: command argv is invalid or exceeds limits")
         if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 7200:
             raise ValueError(f"{action_id}: timeout_seconds must be 1..7200")
         gate = action.get("opt_in_flag")
@@ -102,8 +119,13 @@ def load_config(path: Path) -> list[dict[str, Any]]:
         if "requires_success" in action and not isinstance(action["requires_success"], bool):
             raise ValueError(f"{action_id}: requires_success must be boolean")
         cwd = action.get("cwd", ".")
-        if not isinstance(cwd, str):
-            raise ValueError(f"{action_id}: cwd must be a string")
+        if (
+            not isinstance(cwd, str)
+            or len(cwd) > MAX_CWD_CHARS
+            or chr(0) in cwd
+            or any(ord(char) < 32 or ord(char) == 127 for char in cwd)
+        ):
+            raise ValueError(f"{action_id}: cwd is invalid or exceeds limits")
         try:
             resolved = (ROOT / cwd).resolve(strict=True)
         except (OSError, RuntimeError, ValueError):
