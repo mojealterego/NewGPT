@@ -205,6 +205,10 @@ class RunnerContractTests(unittest.TestCase):
         self.assertNotIn("json-api-secret", output)
         self.assertNotIn("json-password-secret", output)
         self.assertEqual(output.count("[REDACTED]"), 3)
+        parsed = json.loads(output)
+        self.assertEqual(parsed["authorization"], "Bearer [REDACTED]")
+        self.assertEqual(parsed["api_key"], "[REDACTED]")
+        self.assertEqual(parsed["password"], "[REDACTED]")
 
 
     def test_outside_report_path_is_rejected_before_actions_execute(self):
