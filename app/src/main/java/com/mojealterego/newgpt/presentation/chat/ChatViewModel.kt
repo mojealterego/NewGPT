@@ -89,8 +89,9 @@ class ChatViewModel @Inject constructor(
         errorMessage.value = null
         lastSendSucceeded.value = false
         viewModelScope.launch {
-            sendMutex.withLock {
-                try {
+            try {
+                sendMutex.withLock {
+                    try {
                     sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
                     lastSendSucceeded.value = true
                 } catch (cancelled: CancellationException) {
@@ -101,9 +102,9 @@ class ChatViewModel @Inject constructor(
                     errorMessage.value = failure.message ?: "Nie udało się wykonać inferencji."
                 } catch (_: Exception) {
                     errorMessage.value = "Nie udało się wysłać wiadomości. Sprawdź konfigurację i spróbuj ponownie."
-                } finally {
-                    sending.value = false
-                }
+                    }
+            } finally {
+                sending.value = false
             }
         }
     }
