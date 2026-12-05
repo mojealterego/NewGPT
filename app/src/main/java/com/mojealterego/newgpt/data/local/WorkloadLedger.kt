@@ -78,7 +78,7 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         private const val RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1_000L
         private const val MAX_ENTRIES = 10_000
         private const val PRUNE_BATCH_SIZE = 1_000
-    }
+        private val LEDGER_KEY_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")\n    }
 
     override suspend fun executeOnce(
         scopeId: String,
@@ -86,8 +86,13 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         idempotencyKey: String,
         fingerprint: String,
         operation: suspend () -> WorkloadResult
-    ): WorkloadResult = mutex.withLock {
-        database.withTransaction {
+    ): WorkloadResult {
+        require(scopeId.matches(LEDGER_KEY_PATTERN)) { "Invalid idempotency scope." }
+        require(idempotencyKey.matches(LEDGER_KEY_PATTERN)) { "Invalid idempotency key." }
+        require(fingerprint.length in 1..128) { "Invalid idempotency fingerprint." }
+        require(epoch >= 0L) { "Invalid idempotency epoch." }
+        return mutex.withLock {
+            database.withTransaction {
             val dao = database.workloadLedgerDao()
             val now = System.currentTimeMillis()
             dao.deleteOlderThan(now - RETENTION_MILLIS)
@@ -111,7 +116,8 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
             if (result.shouldPersist()) {
                 dao.insert(result.toEntity(scopeId, epoch, idempotencyKey, fingerprint))
             }
-            result
+                result
+            }
         }
     }
 
