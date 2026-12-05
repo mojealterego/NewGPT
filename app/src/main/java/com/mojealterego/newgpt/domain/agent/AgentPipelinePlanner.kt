@@ -55,5 +55,6 @@ object AgentPipelinePlanner {
         return AgentExecutionPlan(id = planId, nodes = nodes)
     }
 
-    private val PLAN_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")\n    private const val MAX_PIPELINE_NODES = 1024
+    private val PLAN_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
+    private const val MAX_PIPELINE_NODES = 1024
 }
