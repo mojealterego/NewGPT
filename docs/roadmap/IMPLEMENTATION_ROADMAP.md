@@ -255,3 +255,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Semantic entry multibyte correction:** aligned the 32 KiB UTF-8 payload ceiling with the 16k-code-point cap by clipping to bytes first, then code points; this prevents valid emoji/CJK-heavy documents from being rejected while preserving surrogate integrity (`17fd816`).
 
 **LocalModelRegistry bounds:** registry accepted arbitrary descriptor strings/numeric values and grew without limit; NaN parameter counts and invalid context/GPU values could enter routing. Added 128-model capacity, validated IDs/capabilities/path/name/quantization, finite parameter and context/GPU ranges, and malformed UTF-16 rejection with replacement semantics preserved. Tests cover selection, replacement, invalid metadata and capacity (`0f1f974`, `f0e65e5`, `15fa585`).
+
+**Creative result URL trust boundary:** returned Canva edit links were accepted verbatim and xAI media URL validation only checked scheme/userinfo, permitting malformed hostless URLs. Canva links now require HTTPS on `canva.com` or a subdomain; xAI links require a valid HTTPS hostname and standard port (`2ab5d10`).
