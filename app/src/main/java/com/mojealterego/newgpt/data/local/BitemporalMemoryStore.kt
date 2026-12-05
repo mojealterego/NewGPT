@@ -5,6 +5,7 @@ import android.util.AtomicFile
 import com.mojealterego.newgpt.domain.cognitive.BitemporalInterval
 import com.mojealterego.newgpt.domain.cognitive.CognitiveMemoryItem
 import com.mojealterego.newgpt.domain.cognitive.MemoryKind
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -46,12 +47,12 @@ class BitemporalMemoryStore @Inject constructor(
             require(validAt == null || validAt >= 0L) { "validAt must be non-negative." }
             val now = System.currentTimeMillis()
             val effectiveValidAt = validAt ?: now
-            val clean = content.trim().take(MAX_CONTENT_CHARS)
+            val clean = Utf8ByteLength.truncateToCodePoints(content.trim(), MAX_CONTENT_CHARS)
             require(clean.isNotBlank()) { "Memory content must not be blank." }
-            val cleanSource = source.trim().take(MAX_SOURCE_CHARS)
+            val cleanSource = Utf8ByteLength.truncateToCodePoints(source.trim(), MAX_SOURCE_CHARS)
             val cleanConfidence = confidence.safeUnitInterval()
             val cleanImportance = importance.safeUnitInterval()
-            val cleanProvenance = provenance.take(MAX_PROVENANCE_ITEMS).map { it.take(MAX_PROVENANCE_CHARS) }
+            val cleanProvenance = provenance.take(MAX_PROVENANCE_ITEMS).map { Utf8ByteLength.truncateToCodePoints(it, MAX_PROVENANCE_CHARS) }
             val operationKey = idempotencyKey?.let { rawKey ->
                 require(rawKey.isNotBlank() && rawKey.length <= MAX_IDEMPOTENCY_KEY_CHARS) {
                     "Memory idempotency key is invalid."
@@ -103,7 +104,8 @@ class BitemporalMemoryStore @Inject constructor(
         limit: Int = 12
     ): List<CognitiveMemoryItem> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val terms = extractConcepts(query).toSet()
+            val cleanQuery = Utf8ByteLength.truncateToCodePoints(query, MAX_QUERY_CHARS)
+            val terms = extractConcepts(cleanQuery).toSet()
             val validAt = atValidTime ?: Long.MAX_VALUE
             val recordedAt = atRecordedTime ?: Long.MAX_VALUE
 
@@ -116,7 +118,7 @@ class BitemporalMemoryStore @Inject constructor(
                 }
                 .map { item ->
                     val overlap = terms.count { term -> term in item.concepts }
-                    val lexical = if (query.isNotBlank() && item.content.contains(query, ignoreCase = true)) 3 else 0
+                    val lexical = if (cleanQuery.isNotBlank() && item.content.contains(cleanQuery, ignoreCase = true)) 3 else 0
                     item to (overlap * 2 + lexical + item.importance)
                 }
                 .filter { it.second > 0 }
@@ -213,7 +215,7 @@ class BitemporalMemoryStore @Inject constructor(
     }
 
     private fun extractConcepts(text: String): List<String> =
-        text.lowercase(Locale.ROOT)
+        text.take(MAX_QUERY_CHARS).lowercase(Locale.ROOT)
             .split(Regex("""[^\p{L}\p{Nd}]+"""))
             .filter { it.length >= 4 }
             .map { it.take(MAX_CONCEPT_CHARS) }
@@ -234,6 +236,7 @@ class BitemporalMemoryStore @Inject constructor(
         private const val MAX_PROVENANCE_ITEMS = 8
         private const val MAX_PROVENANCE_CHARS = 256
         private const val MAX_CONCEPT_CHARS = 128
+        private const val MAX_QUERY_CHARS = 16_384
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
     }
 }
