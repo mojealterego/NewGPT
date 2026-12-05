@@ -21,7 +21,7 @@ class LocalModelRegistry @Inject constructor() {
 
     @Synchronized
     fun register(model: LocalModelDescriptor) {
-        require(model.id.matches(ID_PATTERN)) { "Local model ID is invalid." }
+        require(model.id.length <= MAX_ID_CHARS && model.id.matches(ID_PATTERN)) { "Local model ID is invalid." }
         require(model.displayName.isNotBlank() && model.displayName.length <= MAX_NAME_CHARS &&
             model.displayName.none { it.isISOControl() } &&
             Utf8ByteLength.countUpTo(model.displayName, MAX_NAME_CHARS.toLong()) != null) { "Local model name is invalid." }
@@ -38,7 +38,7 @@ class LocalModelRegistry @Inject constructor() {
                 model.quantization.matches(QUANTIZATION_PATTERN))) { "Local model quantization is invalid." }
         require(model.gpuLayers in 0..MAX_GPU_LAYERS) { "Local model GPU layer count is invalid." }
         require(model.capabilities.size <= MAX_CAPABILITIES &&
-            model.capabilities.all { it.matches(CAPABILITY_PATTERN) }) {
+            model.capabilities.all { it.length <= MAX_CAPABILITY_CHARS && it.matches(CAPABILITY_PATTERN) }) {
             "Local model capability set is invalid."
         }
         require(models.containsKey(model.id) || models.size < MAX_MODELS) {
@@ -49,7 +49,7 @@ class LocalModelRegistry @Inject constructor() {
 
     @Synchronized
     fun remove(id: String) {
-        models.remove(id)
+        if (id.length <= MAX_ID_CHARS) models.remove(id)
     }
 
     @Synchronized
@@ -57,7 +57,7 @@ class LocalModelRegistry @Inject constructor() {
 
     @Synchronized
     fun bestFor(capability: String): LocalModelDescriptor? {
-        if (!capability.matches(CAPABILITY_PATTERN)) return null
+        if (capability.length > MAX_CAPABILITY_CHARS || !capability.matches(CAPABILITY_PATTERN)) return null
         return models.values
             .filter { capability in it.capabilities }
             .maxByOrNull { it.contextTokens }
@@ -65,6 +65,8 @@ class LocalModelRegistry @Inject constructor() {
 
     companion object {
         const val MAX_MODELS = 128
+        const val MAX_ID_CHARS = 128
+        const val MAX_CAPABILITY_CHARS = 64
         const val MAX_CONTEXT_TOKENS = 1_000_000
         const val MAX_PARAMETER_BILLIONS = 1_000f
         const val MAX_GPU_LAYERS = 1_024
