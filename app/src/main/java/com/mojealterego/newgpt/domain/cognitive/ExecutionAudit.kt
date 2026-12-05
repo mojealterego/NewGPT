@@ -29,7 +29,7 @@ class ExecutionAudit @Inject constructor() {
         const val MAX_DECISION_CHARS = 64
         const MAX_ID_CHARS = 128
         private val KEYED_SECRET = Regex(
-            """(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:token|secret|password|api[_-]?key|authorization)["']?\s*[:=]\s*))(?:(["'])(.*?)\2|([^\s,;}\]]+))"""
+            """(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:token|secret|password|api[_-]?key|authorization)["']?\s*[:=]\s*))(?:(["'])(.*?)\2|((?:Bearer\s+)?[^\s,;}\]]+))"""
         )
         private val BEARER_SECRET = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*""")
     }
