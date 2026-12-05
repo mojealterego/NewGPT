@@ -6,6 +6,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
+import java.util.concurrent.TimeUnit
 
 /**
  * Bridges the Java P/E dispatcher to the suspendable domain pipeline.
@@ -20,6 +21,7 @@ class WorkloadDispatcherBridge(
     private val laneFor: (WorkloadRequest) -> VirtualDeadlineDispatcher.Lane,
     private val virtualDeadlineUs: (WorkloadRequest) -> Long = { 0L },
     private val dispatchBudgetMs: (WorkloadRequest) -> Double = { it.budgetMs.toDouble() }
+    private val outbox: WorkloadOutbox? = null
 ) {
     suspend fun execute(request: WorkloadRequest): WorkloadResult {
         try {
@@ -32,7 +34,7 @@ class WorkloadDispatcherBridge(
                 0L
             )
         }
-        return suspendCancellableCoroutine { continuation ->
+        val result = suspendCancellableCoroutine<WorkloadResult> { continuation ->
             val futureRef = AtomicReference<java.util.concurrent.CompletableFuture<VirtualDeadlineDispatcher.Receipt<WorkloadResult>>?>()
             val future = try {
                 dispatcher.submitCancellable(
@@ -105,6 +107,37 @@ class WorkloadDispatcherBridge(
                 }
                 continuation.resume(result)
             }
+        }
+        val durableOutbox = outbox ?: return result
+        if (result !is WorkloadResult.Failure ||
+            result.reason != WorkloadFailure.OFFLINE || !result.retryable) return result
+        val queued = try {
+            durableOutbox.enqueue(request, System.currentTimeMillis())
+        } catch (_: Exception) {
+            return WorkloadResult.Failure(
+                WorkloadFailure.OFFLINE,
+                "Dispatcher is unavailable and durable queue storage failed.",
+                true,
+                result.elapsedMs
+            )
+        }
+        return when (queued) {
+            WorkloadEnqueueResult.ENQUEUED, WorkloadEnqueueResult.ALREADY_EXISTS ->
+                result.copy(safeMessage = "Dispatcher unavailable; workload was stored for offline replay.")
+            WorkloadEnqueueResult.KEY_CONFLICT ->
+                WorkloadResult.Failure(
+                    WorkloadFailure.CONFLICT,
+                    "Offline queue idempotency key conflict.",
+                    false,
+                    result.elapsedMs
+                )
+            WorkloadEnqueueResult.CAPACITY_REACHED ->
+                WorkloadResult.Failure(
+                    WorkloadFailure.OFFLINE,
+                    "Offline queue capacity reached; workload was not stored.",
+                    true,
+                    result.elapsedMs
+                )
         }
     }
 }
