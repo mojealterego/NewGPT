@@ -28,6 +28,7 @@ import javax.inject.Singleton
 object AppModule {
     @Provides @Singleton
     fun provideHttpClient(): HttpClient = HttpClient(OkHttp) {
+        followRedirects = false
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; isLenient = true }) }
     }
 
