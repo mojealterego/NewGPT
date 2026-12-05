@@ -1,5 +1,6 @@
 package com.mojealterego.newgpt.di
 
+import java.net.Proxy
 import android.content.Context
 import androidx.room.Room
 import com.mojealterego.newgpt.data.local.AgentStore
@@ -43,6 +44,7 @@ object AppModule {
             config {
                 followRedirects(false)
                 followSslRedirects(false)
+                proxy(Proxy.NO_PROXY)
                 dns(publicDns)
             }
         }
