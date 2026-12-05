@@ -29,7 +29,8 @@ class AgentRuntime @Inject constructor(
         agentId: String,
         conversationId: String,
         prompt: String,
-        config: ProviderConfig
+        config: ProviderConfig,
+        operationId: String? = null
     ): AgentRunResult {
         val agent = agents.get(agentId) ?: error("Nie znaleziono agenta: " + agentId)
         check(agent.enabled) { "Agent jest wyłączony: " + agent.name }
@@ -41,7 +42,8 @@ class AgentRuntime @Inject constructor(
             kind = MemoryKind.WORKING,
             source = "agent:" + agentId,
             confidence = 1f,
-            importance = 0.8f
+            importance = 0.8f,
+            idempotencyKey = operationId?.let { "$it:goal" }
         )
 
         val relevant = memory.query(prompt, limit = 6)
@@ -66,7 +68,8 @@ class AgentRuntime @Inject constructor(
             kind = MemoryKind.EPISODIC,
             source = "agent:" + agentId,
             confidence = 0.65f,
-            importance = 0.6f
+            importance = 0.6f,
+            idempotencyKey = operationId?.let { "$it:response:${sha256(response)}" }
         )
 
         cognition.add(
@@ -100,7 +103,7 @@ class AgentRuntime @Inject constructor(
             } else {
                 node.input + "\n\nVerified upstream results:\n" + dependencyOutput
             }).let { Utf8ByteLength.truncateToCodePoints(it, MAX_AGENT_INPUT_CHARS) }
-            val result = run(node.agentId, conversationId, instruction, config)
+            val result = run(node.agentId, conversationId, instruction, config, operationId = plan.id + ":" + node.id)
             val verification = supervisor.verify(instruction, result.response)
             checkpoints.save(
                 ExecutionCheckpoint(
@@ -129,6 +132,11 @@ class AgentRuntime @Inject constructor(
         )
         return report
     }
+    private fun sha256(value: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
     companion object {
         private const val MAX_DEPENDENCY_CONTEXT_CHARS = 32_000
         private const val MAX_AGENT_INPUT_CHARS = 32_000
