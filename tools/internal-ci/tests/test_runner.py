@@ -1,4 +1,5 @@
 import os
+import subprocess
 import tempfile
 import threading
 import json
@@ -15,6 +16,29 @@ class RunnerContractTests(unittest.TestCase):
     def action(self, command, **extra):
         return {"id": "test-action", "command": command, "_resolved_cwd": runner.ROOT,
                 "timeout_seconds": 3, **extra}
+
+    def test_environment_fault_simulator_reports_pass(self):
+        simulator = runner.ROOT / "tools" / "internal-ci" / "simulate_environment.py"
+        self.assertTrue(simulator.is_file(), "environment simulator must be checked in")
+        proc = subprocess.run(
+            [sys.executable, str(simulator)],
+            cwd=runner.ROOT,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=45,
+            check=False,
+            shell=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr[-4000:])
+        result = json.loads(proc.stdout)
+        self.assertEqual(result["result"], "PASS")
+        self.assertFalse(result["github_actions_used"])
+        self.assertFalse(result["external_services_used"])
+        self.assertGreaterEqual(len(result["simulations"]), 5)
 
     def test_summary_has_machine_readable_overall_result(self):
         passed = runner.summarize([
