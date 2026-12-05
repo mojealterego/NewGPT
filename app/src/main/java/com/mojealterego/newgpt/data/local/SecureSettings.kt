@@ -27,11 +27,17 @@ class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
     )
 
     private val state = MutableStateFlow(load())
-    private val canvaState = MutableStateFlow(prefs.getString("canva_access_token", "") ?: "")
+    private val canvaState = MutableStateFlow(
+        (prefs.getString("canva_access_token", "") ?: "").let { token ->
+            runCatching { com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validateCanvaToken(token) }
+                .getOrElse { token = "" }
+        }
+    )
     val config: StateFlow<ProviderConfig> = state.asStateFlow()
     val canvaAccessToken: StateFlow<String> = canvaState.asStateFlow()
 
-    private fun load() = ProviderConfig(
+    private fun load(): ProviderConfig {
+        val loaded = ProviderConfig(
         activeProvider = prefs.getString("provider", ProviderType.OPENAI.name)
             ?.let { runCatching { ProviderType.valueOf(it) }.getOrDefault(ProviderType.OPENAI) }
             ?: ProviderType.OPENAI,
@@ -46,14 +52,25 @@ class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
         compatibleModel = prefs.getString("compatible_model", "") ?: "",
         compatiblePresetId = prefs.getString("compatible_preset", "") ?: "",
         localModelPath = prefs.getString("local_model", "") ?: ""
-    )
+        )
+        return runCatching {
+            com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validate(loaded)
+            loaded
+        }.getOrElse {
+            // Preserve encrypted bytes on disk but do not expose malformed legacy
+            // values to request construction or HTTP headers.
+            ProviderConfig(activeProvider = loaded.activeProvider)
+        }
+    }
 
     fun updateCanvaAccessToken(value: String) {
+        com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validateCanvaToken(value)
         prefs.edit().putString("canva_access_token", value).apply()
         canvaState.value = value
     }
 
     fun update(value: ProviderConfig) {
+        com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validate(value)
         prefs.edit()
             .putString("provider", value.activeProvider.name)
             .putString("openai_key", value.openAiKey)
