@@ -67,6 +67,7 @@ class BitemporalMemoryStoreTest {
         )
         assertEquals(first.id, retry.id)
         assertEquals(1, store.all().size)
+        assertFalse(stateFile.readText().contains("pipeline:node:memory"))
 
         var conflictRejected = false
         try {
