@@ -39,7 +39,7 @@ Device deployment is skipped by default. It runs only if all preceding validatio
 - `BLOCKED`: required executable or environment capability is unavailable
 - `SKIPPED`: action was deliberately gated or an upstream action failed
 
-The pipeline fails closed for an empty action list, unknown statuses, blocked required checks, and report persistence errors. Reports contain bounded, redacted output; do not put credentials in command arguments or test fixtures.
+The pipeline fails closed for an empty action list, unknown statuses, blocked required checks, required actions skipped after an upstream failure, and report persistence errors. At least one validation action must actually return `PASS`; `SKIPPED` is never counted as a passing action. The sole non-failing skip is the explicitly gated device install (`OPT_IN_REQUIRED`) after validations pass. Reports contain bounded, redacted output; do not put credentials in command arguments or test fixtures.
 
 ## Execution boundaries
 
