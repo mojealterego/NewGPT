@@ -465,3 +465,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Outbox consent enforced at storage boundary:** moved beyond bridge-only opt-in: `RoomWorkloadOutbox.enqueue` now independently returns `CONSENT_REQUIRED` and persists nothing for unconsented requests, with a terminal bridge mapping and Robolectric regression (`c9fb152`, `6218ce4`, `b2b1072`, fixtures `e11f96d`, test `51a5da7`). Direct callers cannot bypass the default privacy policy by invoking the Room port themselves.
 
 **Isolated concurrent chat gate harness:** reran the copied gate with two racing threads and bounded joins; exactly one acquisition succeeded, both threads terminated, and the gate returned idle: PASS. Repository JUnit/Android suite remains blocked.
+
+**Agent DAG identifier hash bound:** `calculateDeadlines` previously built an `associateBy` map over unvalidated node/agent IDs before applying the 128-char cap. It now validates identity lengths/control characters in a first pass before hashing/map construction (`5657ea6`).
