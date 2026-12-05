@@ -6,7 +6,7 @@ The internal pipeline is a repository-local, standard-library Python runner. It 
 
 - Python 3.10 or newer
 - JDK 17
-- Android SDK with platform 36 and build-tools 36.0.0
+- Android SDK with platform 36 and build-tools 36.0.0, discoverable through `ANDROID_HOME` or `ANDROID_SDK_ROOT` (the adapter validates both and exports the selected existing path to Gradle)
 - Gradle 8.13 available on `PATH`
 - `adb` and a connected device/emulator only for the opt-in deployment action
 
