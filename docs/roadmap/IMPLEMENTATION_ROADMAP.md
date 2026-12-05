@@ -443,3 +443,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Connected-app catalog search boundary:** the static discovery fabric now rejects overlong/control-containing queries before catalog scans and normalizes bounded search text once; tests explicitly preserve `CATALOG` (not connected/verified) status (`ac03f96`, `c0c8473`).
 
 **Workload payload diagnostic redaction:** overridden `WorkloadRequest.toString()` so opaque source/document/task payloads are represented only by character count; added regression for secret-like payload non-disclosure (`b913e37`, `80ad05c`).
+
+**GGUF header structural gate:** importer, HF download publication and Kotlin JNI entry now require the 24-byte GGUF header, supported v1–v3 version, positive bounded tensor count and bounded metadata count rather than accepting a 4-byte magic-only file. Added structural boundary tests and updated SAF fixtures (`d0b2772`, `f9b1e38`, `e3364b6`, `af02f09`, `dcdfb8d`, `3fda8b4`, fixture correction `9373a50`). This is a conservative header preflight, not a complete tensor/metadata parser; llama.cpp remains authoritative and native build/runtime is unverified.
