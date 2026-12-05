@@ -351,3 +351,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat UI state contract:** `ChatUiState` now exposes explicit `IDLE/LOADING/SUCCESS/EMPTY/ERROR` status derived from message/error/send state, and the screen renders a progress indicator during inference (`4af9c1d`, `97fa049`).
 
 **Chat UI state regression tests:** extracted deterministic state resolution and added tests for all five statuses plus error-over-loading priority (`24ab498`, `d334232`).
+
+**Settings error-state/privacy correction:** RAG clear now reports failures instead of escaping the coroutine; RAG/GGUF/HF UI errors use fixed safe messages (avoid surfacing provider URLs or local paths), and HF selection update is included in the guarded result (`bdac391`).
