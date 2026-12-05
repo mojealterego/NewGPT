@@ -451,3 +451,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Isolated GGUF header harness:** compiled copied validator using local `kotlinc`; valid v3 header passes, invalid version, oversized tensor count and truncated header fail. PASS is limited to header policy logic; Robolectric/native build still blocked.
 
 **ConnectedApp legacy registry semantics:** bounded its separate catalog search and renamed `hasOperationalAdapter` to `hasDeclaredActionContract`; catalog presence is not authentication or a live executable connector. Added regression for bounded search and missing metadata (`4a2a9f5`, `72117cc`).
+
+**Chat UI send/clear admission race:** `clear()` previously checked `sending` and launched asynchronously without reserving the gate; a concurrent send could begin and then be erased by the pending clear. Send and clear now share a synchronous admission lock, clear enters LOADING immediately, and both release the gate in `finally` (`b7831c7`). Existing repository history-clear mutex remains the persistence-level defense.
