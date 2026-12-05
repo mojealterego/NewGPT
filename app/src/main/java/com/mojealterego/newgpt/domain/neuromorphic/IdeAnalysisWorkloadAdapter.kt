@@ -1,5 +1,6 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import java.security.MessageDigest
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -77,17 +78,8 @@ class IdeAnalysisWorkloadAdapter(
         return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 
-    private fun truncateUtf8(value: String, maximumBytes: Int): String {
-        val result = StringBuilder(); var offset = 0; var used = 0
-        while (offset < value.length) {
-            val point = value.codePointAt(offset)
-            val bytes = String(Character.toChars(point)).toByteArray(Charsets.UTF_8).size
-            if (used + bytes > maximumBytes) break
-            result.appendCodePoint(point); used += bytes; offset += Character.charCount(point)
-        }
-        return result.toString()
-    }
-
+    private fun truncateUtf8(value: String, maximumBytes: Int): String =
+        Utf8ByteLength.truncateToBytes(value, maximumBytes.toLong())
     private fun elapsedMs(started: Long) = ((System.nanoTime() - started).coerceAtLeast(0L) / 1_000_000L)
     private fun failure(reason: WorkloadFailure, message: String, retryable: Boolean, started: Long) =
         WorkloadResult.Failure(reason, message, retryable, elapsedMs(started))
