@@ -14,6 +14,34 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class MessageDaoRecentTest {
     @Test
+    fun persistsRequestFingerprintAndSupportsStableMessageLookup() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val database = Room.inMemoryDatabaseBuilder(context, ChatDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val dao = database.messageDao()
+            val entity = MessageEntity(
+                id = "agent-user-stable",
+                conversationId = "agent-conversation",
+                content = "base user request",
+                isUser = true,
+                timestamp = 42L,
+                isPending = false,
+                requestFingerprint = "a".repeat(64)
+            )
+            dao.insert(entity)
+            assertEquals(entity, dao.findById(entity.id))
+            dao.insert(entity.copy(content = "retry prompt", timestamp = 42L))
+            assertEquals("retry prompt", dao.findById(entity.id)?.content)
+            dao.clear(entity.conversationId)
+            assertEquals(null, dao.findById(entity.id))
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
     fun recentQueryReturnsOnlyNewestRowsInDescendingOrder() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val database = Room.inMemoryDatabaseBuilder(context, ChatDatabase::class.java)
