@@ -22,7 +22,10 @@ class SemanticIndex @Inject constructor() {
     @Synchronized
     fun upsert(id: String, text: String) {
         require(id.matches(ID_PATTERN)) { "Semantic entry ID is invalid." }
-        val clean = Utf8ByteLength.truncateToCodePoints(text.trim(), MAX_ENTRY_CHARS)
+        val clean = Utf8ByteLength.truncateToCodePoints(
+            Utf8ByteLength.truncateToBytes(text.trim(), MAX_ENTRY_BYTES.toLong()),
+            MAX_ENTRY_CHARS
+        )
         if (clean.isBlank()) return
         val bytes = Utf8ByteLength.countUpTo(clean, MAX_ENTRY_BYTES.toLong())
             ?: throw IllegalArgumentException("Semantic entry text is malformed.")
