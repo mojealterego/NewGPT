@@ -93,6 +93,13 @@ interface WorkloadOutboxDao {
     suspend fun deadLetterExhausted(now: Long): Int
 
     @Query(
+        "UPDATE workload_outbox SET status = 'DEAD', leaseToken = NULL, " +
+            "leaseUntilEpochMs = 0, lastFailure = 'INVALID_PERSISTED_REQUEST' " +
+            "WHERE scopeId = :scope AND epoch = :epoch AND idempotencyKey = :key"
+    )
+    suspend fun deadLetterInvalid(scope: String, epoch: Long, key: String): Int
+
+    @Query(
         "SELECT * FROM workload_outbox WHERE status = 'QUEUED' AND attemptCount < maxAttempts " +
             "AND availableAtEpochMs <= :now " +
             "AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now) " +
@@ -216,24 +223,35 @@ class RoomWorkloadOutbox @Inject constructor(
             database.withTransaction {
                 val dao = database.workloadOutboxDao()
                 dao.deadLetterExhausted(nowEpochMs)
-                val candidate = dao.findClaimable(nowEpochMs) ?: return@withTransaction null
-                val validatedRequest = candidate.toRequest()
-                val effectiveLeaseMillis = maxOf(leaseDurationMs, validatedRequest.budgetMs + LEASE_SAFETY_MILLIS)
-                require(effectiveLeaseMillis <= MAX_LEASE_MILLIS) {
-                    "Outbox lease cannot cover the workload execution budget."
+                while (true) {
+                    val candidate = dao.findClaimable(nowEpochMs) ?: return@withTransaction null
+                    val validatedRequest = try {
+                        candidate.toRequest()
+                    } catch (_: Exception) {
+                        dao.deadLetterInvalid(candidate.scopeId, candidate.epoch, candidate.idempotencyKey)
+                        continue
+                    }
+                    val effectiveLeaseMillis = maxOf(
+                        leaseDurationMs, validatedRequest.budgetMs + LEASE_SAFETY_MILLIS
+                    )
+                    require(effectiveLeaseMillis <= MAX_LEASE_MILLIS) {
+                        "Outbox lease cannot cover the workload execution budget."
+                    }
+                    require(nowEpochMs <= Long.MAX_VALUE - effectiveLeaseMillis) {
+                        "Outbox lease timestamp overflows."
+                    }
+                    val token = UUID.randomUUID().toString()
+                    val until = nowEpochMs + effectiveLeaseMillis
+                    if (dao.claim(
+                            candidate.scopeId, candidate.epoch, candidate.idempotencyKey,
+                            token, nowEpochMs, until
+                        ) != 1) return@withTransaction null
+                    val claimed = dao.find(candidate.scopeId, candidate.epoch, candidate.idempotencyKey)
+                        ?: return@withTransaction null
+                    return@withTransaction WorkloadOutboxLease(
+                        claimed.toRequest(), token, claimed.attemptCount, claimed.leaseUntilEpochMs
+                    )
                 }
-                require(nowEpochMs <= Long.MAX_VALUE - effectiveLeaseMillis) {
-                    "Outbox lease timestamp overflows."
-                }
-                val token = UUID.randomUUID().toString()
-                val until = nowEpochMs + effectiveLeaseMillis
-                if (dao.claim(
-                        candidate.scopeId, candidate.epoch, candidate.idempotencyKey,
-                        token, nowEpochMs, until
-                    ) != 1) return@withTransaction null
-                val claimed = dao.find(candidate.scopeId, candidate.epoch, candidate.idempotencyKey)
-                    ?: return@withTransaction null
-                WorkloadOutboxLease(claimed.toRequest(), token, claimed.attemptCount, claimed.leaseUntilEpochMs)
             }
         }
     }
