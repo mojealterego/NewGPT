@@ -24,6 +24,7 @@ class WorkloadOutboxReplayer @Inject constructor(
 
         for (index in 0 until maxItems) {
             val now = clock()
+            require(now >= 0L) { "Replay clock returned a negative timestamp." }
             val lease = outbox.claimNext(now, leaseDurationMs) ?: break
             claimed++
             val result = try {
@@ -45,7 +46,10 @@ class WorkloadOutboxReplayer @Inject constructor(
                     if (outbox.complete(lease)) completed++
                 }
                 is WorkloadResult.Failure -> {
-                    val retryAt = clock() + retryDelayMillis(lease.attempt)
+                    val retryNow = clock().coerceAtLeast(0L)
+                    val delay = retryDelayMillis(lease.attempt)
+                    val retryAt = if (retryNow > Long.MAX_VALUE - delay) Long.MAX_VALUE
+                    else retryNow + delay
                     if (outbox.fail(lease, result.reason, result.retryable, retryAt)) {
                         if (result.retryable && lease.attempt < lease.request.maxAttempts) deferred++
                         else dead++
