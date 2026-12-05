@@ -23,6 +23,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Bezpieczeństwo logów (kolejna regresja):** po inspekcji wzorca wykryto przypadek, w którym redakcja credentiali mogła uszkodzić końcowy delimiter JSON lub ponownie przetworzyć token Bearer. Zmieniono redakcję na pojedynczy wzorzec z zachowaniem cudzysłowów i schematu Bearer; rozszerzono nazwy pól o prefiksy (`client_secret`, `refresh_token`, `id_token`). Przykładowe przypadki odtworzono lokalnie i potwierdzono poprawne parsowanie JSON oraz usunięcie wartości. Pełny test repo nadal wymaga uruchomienia w środowisku repozytorium.
 
+**Regresja pokrycia:** dodano test jednostkowy dla `client_secret`, `refresh_token` i `id_token`, sprawdzający zarówno brak oryginalnych wartości, jak i parsowalność struktury JSON po redakcji (`53a2f3d`).
+
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
