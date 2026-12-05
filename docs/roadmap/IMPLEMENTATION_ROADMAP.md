@@ -126,6 +126,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 4 — Pamięć i synchronizacja offline-first
 
+**Local HyperRAG adapter regression suite:** added Robolectric coverage for same-key retry upsert/no-duplicate, scope+epoch namespace isolation, malformed/unknown JSON rejection and cancellation-before-write (`cafe878`). Test source committed; Gradle/Robolectric execution remains BLOCKED in this runtime (no repository checkout/Gradle/Android SDK), so no PASS claim.
+
 **Local HyperRAG workload wiring:** added validated JSON index payload port, stable SHA-256 document IDs scoped by memory/epoch, atomic LocalRagStore upsert and Hilt binding; repeated index jobs update one document, not duplicate rows (`3c3bfff`, `f5148a1`, `b2c321e`).
 
 **Workload adapter UTF-8 output safety:** HyperRAG, IDE and OCAF adapters now share the tested byte-budget truncator, avoiding duplicated code-point logic that could emit malformed surrogate output (`32070d1`, `3c105be`, `91688ba`, `7f557d7`, `9a74b6a`, `7352830`, `39f03cc`, `6f23702`, `a3925bf`); regressions ensure malformed UTF-16 output is clipped to valid UTF-8 before Success construction.
