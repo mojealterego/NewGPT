@@ -62,7 +62,7 @@ class Supervisor @Inject constructor(
     private fun tokens(value: String): Set<String> =
         TOKEN_PATTERN.findAll(value.take(MAX_TOKEN_SCAN_CHARS))
             .map { it.value.lowercase() }
-            .filter { it.length >= MIN_TOKEN_LENGTH }
+            .filter { it.length >= MIN_TOKEN_LENGTH && it !in STOP_WORDS }
             .take(MAX_TOKENS)
             .toSet()
 
