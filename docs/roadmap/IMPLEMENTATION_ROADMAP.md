@@ -459,3 +459,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Offline replay retry accounting:** Hilt previously supplied the foreground adapter pipeline (itself up to `maxAttempts`) to the outbox replayer, multiplying retry attempts across the durable lease budget. Replayer now receives the strict router wrapped in a single request-budget deadline; Room outbox attempt/dead-letter policy is the sole retry counter for replay (`f2bdc24`). Foreground submissions retain bounded exponential retry.
 
 **System overview capability status correction:** the 50-domain UI marked Connected App Fabric `IMPLEMENTED`, although its own contract explicitly says the seed catalog is discovery metadata and most providers have no authenticated/live adapter. Changed status to `PARTIAL` and description to distinguish catalog from executable integrations (`0b40689`).
+
+**Isolated chat gate harness:** compiled copied `ChatOperationGate` with local Kotlin compiler and exercised acquire → finish callback → reacquire/LOADING state; PASS. Concurrent JUnit test source is committed but not run as repository suite.
