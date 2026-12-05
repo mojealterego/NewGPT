@@ -248,5 +248,17 @@ class RunnerContractTests(unittest.TestCase):
 
 
 
+    def test_redaction_handles_quoted_secret_values_with_whitespace(self):
+        raw = '{"password":"phrase with embedded spaces","authorization":"Bearer token with spaces"}'
+        output = runner.redact(raw, {})
+        self.assertNotIn("phrase with embedded spaces", output)
+        self.assertNotIn("token with spaces", output)
+        self.assertEqual(json.loads(output), {
+            "password": "[REDACTED]",
+            "authorization": "Bearer [REDACTED]",
+        })
+
+
+
 if __name__ == "__main__":
     unittest.main()
