@@ -57,7 +57,7 @@ Wykorzystano koncepcje z dostarczonych materiałów: Planner → Grounding → E
 
 
 ## Chat inference context
-The message table retains full user-visible history. Provider requests query a bounded recent slice (indexed by conversation/timestamp), then apply a UTF-8 byte budget and exclude stale pending/empty assistant rows. Prompt, system prompt and streamed response have explicit limits; inference errors are propagated as safe domain failures, not returned as successful text.
+The message table retains full user-visible history. Provider requests query a bounded recent slice (indexed by conversation/timestamp), then apply a UTF-8 byte budget and exclude stale pending/empty assistant rows. Prompt, system prompt and streamed response have explicit limits; inference errors are propagated as safe domain failures, not returned as successful text. Agent pipeline sends use stable conversation-scoped message IDs and a persisted SHA-256 fingerprint of the original logical request; a completed assistant response is reused on retry, while changed base inputs are rejected. Failure/cancellation markers are retried rather than mistaken for success.
 
 ## Offline-first memory persistence
 Bitemporal memory and the memory graph use serialized read-modify-write operations and Android `AtomicFile`. Persisted JSON is size-bounded; malformed/oversized state fails closed and is preserved instead of silently replacing user memory with an empty store. Memory and graph records have explicit field/retention bounds; graph edges are pruned to retained node IDs. This is local durable storage, not a cross-device sync/merge protocol.
