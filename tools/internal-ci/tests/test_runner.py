@@ -233,25 +233,27 @@ class RunnerContractTests(unittest.TestCase):
     def test_deploy_adapter_blocks_without_real_toolchain(self):
         with patch.object(deploy_debug.shutil, "which", return_value=None), \
              patch.object(deploy_debug, "sdk_location", return_value=None), \
-             patch.object(deploy_debug.subprocess, "run") as run:
+             patch.object(deploy_debug.runner, "execute") as execute:
             self.assertEqual(deploy_debug.main(), 2)
-        run.assert_not_called()
+        execute.assert_not_called()
 
     def test_deploy_adapter_never_installs_stale_apk_after_build(self):
         with tempfile.TemporaryDirectory() as temp:
             apk = Path(temp) / "app-debug.apk"
             apk.write_bytes(b"stale artifact")
             os.utime(apk, ns=(1, 1))
+            passed = {
+                "status": "PASS", "classification": None, "exit_code": 0,
+                "output": "BUILD SUCCESSFUL",
+            }
             with patch.object(deploy_debug, "APK", apk), \
                  patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
                  patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
                  patch.object(deploy_debug.time, "time_ns", return_value=100), \
-                 patch.object(deploy_debug.subprocess, "run", return_value=subprocess.CompletedProcess(
-                     args=["gradle"], returncode=0, stdout="BUILD SUCCESSFUL"
-                 )) as run:
+                 patch.object(deploy_debug.runner, "execute", return_value=passed) as execute:
                 self.assertEqual(deploy_debug.main(), 1)
-            self.assertEqual(run.call_count, 1)
-            self.assertEqual(run.call_args.args[0][0], "gradle")
+            execute.assert_called_once()
+            self.assertEqual(execute.call_args.args[0]["command"][0], "gradle")
 
     def test_deploy_adapter_installs_only_after_fresh_real_build(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -259,26 +261,60 @@ class RunnerContractTests(unittest.TestCase):
             with zipfile.ZipFile(apk, "w") as archive:
                 archive.writestr("AndroidManifest.xml", b"manifest fixture")
                 archive.writestr("classes.dex", b"dex fixture")
-            build = subprocess.CompletedProcess(
-                args=["gradle"], returncode=0, stdout="BUILD SUCCESSFUL"
-            )
-            install = subprocess.CompletedProcess(
-                args=["adb"], returncode=0, stdout="Success"
-            )
+            build = {
+                "status": "PASS", "classification": None, "exit_code": 0,
+                "output": "BUILD SUCCESSFUL",
+            }
+            install = {
+                "status": "PASS", "classification": None, "exit_code": 0,
+                "output": "Success",
+            }
             with patch.object(deploy_debug, "APK", apk), \
                  patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
                  patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
                  patch.object(deploy_debug.time, "time_ns", return_value=0), \
-                 patch.object(deploy_debug.subprocess, "run", side_effect=[build, install]) as run:
+                 patch.object(deploy_debug.runner, "execute", side_effect=[build, install]) as execute:
                 self.assertEqual(deploy_debug.main(), 0)
-            self.assertEqual(run.call_count, 2)
-            gradle_env = run.call_args_list[0].kwargs["env"]
+            self.assertEqual(execute.call_count, 2)
+            gradle_action = execute.call_args_list[0].args[0]
+            gradle_env = execute.call_args_list[0].kwargs["env"]
             self.assertEqual(gradle_env["ANDROID_HOME"], str(Path(temp).resolve()))
             self.assertEqual(gradle_env["ANDROID_SDK_ROOT"], str(Path(temp).resolve()))
-            install_argv = run.call_args_list[1].args[0]
-            self.assertEqual(install_argv[:2], ["adb", "install"])
-            self.assertIn("-r", install_argv)
-            self.assertEqual(install_argv[-1], str(apk))
+            self.assertEqual(gradle_action["command"][0], "gradle")
+            install_action = execute.call_args_list[1].args[0]
+            self.assertEqual(install_action["command"], ["adb", "install", "-r", str(apk)])
+
+    def test_deploy_adapter_rejects_fresh_corrupt_apk(self):
+        with tempfile.TemporaryDirectory() as temp:
+            apk = Path(temp) / "app-debug.apk"
+            apk.write_bytes(b"not a zip")
+            passed = {
+                "status": "PASS", "classification": None, "exit_code": 0,
+                "output": "BUILD SUCCESSFUL",
+            }
+            with patch.object(deploy_debug, "APK", apk), \
+                 patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
+                 patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
+                 patch.object(deploy_debug.time, "time_ns", return_value=0), \
+                 patch.object(deploy_debug.runner, "execute", return_value=passed) as execute:
+                self.assertEqual(deploy_debug.main(), 1)
+            execute.assert_called_once()
+
+    def test_deploy_adapter_does_not_install_when_gradle_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            apk = Path(temp) / "app-debug.apk"
+            apk.write_bytes(b"stale artifact")
+            failed = {
+                "status": "FAIL", "classification": "COMMAND_FAILURE", "exit_code": 1,
+                "output": "BUILD FAILED",
+            }
+            with patch.object(deploy_debug, "APK", apk), \
+                 patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
+                 patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
+                 patch.object(deploy_debug.time, "time_ns", return_value=0), \
+                 patch.object(deploy_debug.runner, "execute", return_value=failed) as execute:
+                self.assertEqual(deploy_debug.main(), 1)
+            execute.assert_called_once()
 
     def test_apk_validation_rejects_symlinked_artifact(self):
         with tempfile.TemporaryDirectory() as temp:
