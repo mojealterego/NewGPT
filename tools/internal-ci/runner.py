@@ -284,6 +284,8 @@ def git_metadata() -> dict[str, str | bool | None]:
 
 def resolve_report_directory(candidate: Path) -> Path:
     """Resolve existing symlink parents and safely append a missing report path."""
+    if "\\x00" in os.fspath(candidate):
+        raise ValueError("report directory contains a NUL byte")
     lexical = Path(os.path.abspath(candidate))
     if lexical == ROOT or ROOT not in lexical.parents:
         raise ValueError("report directory escapes repository")
