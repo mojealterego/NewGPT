@@ -29,7 +29,7 @@ class AgentDagScheduler @Inject constructor() {
         var retainedOutputBytes = 0L
         val pending = plan.nodes.associateByTo(linkedMapOf()) { it.id }
         val running = linkedMapOf<String, Deferred<AgentNodeResult>>()
-        val started = System.currentTimeMillis()
+        val startedNanos = System.nanoTime()
 
         while (pending.isNotEmpty() || running.isNotEmpty()) {
             // Fail-closed transitive propagation. A->B->C with failed A must not stall at C.
@@ -123,7 +123,7 @@ class AgentDagScheduler @Inject constructor() {
             plan = plan,
             results = ordered,
             success = ordered.all { it.status == AgentNodeStatus.SUCCEEDED },
-            durationMs = System.currentTimeMillis() - started
+            durationMs = ((System.nanoTime() - startedNanos).coerceAtLeast(0L)) / 1_000_000L
         )
     }
 
