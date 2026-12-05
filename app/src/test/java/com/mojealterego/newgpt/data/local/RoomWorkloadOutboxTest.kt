@@ -83,6 +83,19 @@ class RoomWorkloadOutboxTest {
     }
 
     @Test
+    fun idempotencyFingerprintIncludesPayloadControlBytesExactly() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        assertEquals(
+            WorkloadEnqueueResult.ENQUEUED,
+            outbox.enqueue(request(payload = "prefix\\u0000suffix"), 2_000)
+        )
+        assertEquals(
+            WorkloadEnqueueResult.KEY_CONFLICT,
+            outbox.enqueue(request(payload = "prefix-suffix"), 2_001)
+        )
+    }
+
+    @Test
     fun rejectsEnqueueAtQueueCapacityWithoutEvictingPendingWork() = runBlocking {
         val db = openDatabase()
         val dao = db.workloadOutboxDao()
