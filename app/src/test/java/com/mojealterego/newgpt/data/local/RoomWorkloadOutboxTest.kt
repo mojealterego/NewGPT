@@ -151,13 +151,38 @@ class RoomWorkloadOutboxTest {
                 lastFailure = null
             )
         )
+        db.workloadOutboxDao().insertIgnore(
+            WorkloadOutboxEntity(
+                scopeId = "offline-scope",
+                epoch = 1,
+                idempotencyKey = "unknown-state",
+                workloadId = "workload-1",
+                kind = WorkloadKind.HYPERRAG_INDEX.name,
+                mode = WorkloadExecutionMode.STATELESS.name,
+                payloadBytes = 1,
+                payloadUtf8 = "x",
+                budgetMs = 1_000,
+                maxAttempts = 2,
+                fingerprint = "unknown-state-fingerprint",
+                attemptCount = 0,
+                status = "CORRUPTED_STATUS",
+                availableAtEpochMs = 2_000,
+                leaseToken = null,
+                leaseUntilEpochMs = 0,
+                createdAtEpochMs = 500,
+                lastFailure = null
+            )
+        )
         val outbox = RoomWorkloadOutbox(db)
         outbox.enqueue(request(key = "valid-key"), 2_000)
 
         val lease = outbox.claimNext(2_000, 1_000)
         assertNotNull(lease)
         assertEquals("valid-key", lease!!.request.idempotencyKey)
-        assertEquals(1, outbox.deadCount())
+        assertEquals(2, outbox.deadCount())
+        val invalidState = db.workloadOutboxDao().find("offline-scope", 1, "unknown-state")
+        assertEquals("", invalidState?.payloadUtf8)
+        assertEquals(0L, invalidState?.payloadBytes)
         val dead = db.workloadOutboxDao().find("offline-scope", 1, "corrupt-key")
         assertEquals("", dead?.payloadUtf8)
         assertEquals(0L, dead?.payloadBytes)
