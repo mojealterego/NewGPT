@@ -56,8 +56,9 @@ class LocalIdeAnalysisPort @Inject constructor() : IdeAnalysisPort {
         val byteCount = Utf8ByteLength.countUpTo(sourceUtf8, MAX_SOURCE_BYTES.toLong())
             ?.toInt() ?: throw IllegalArgumentException("Source is malformed or exceeds its byte budget.")
         require(byteCount <= MAX_SOURCE_BYTES) { "Source exceeds the offline analysis byte budget." }
+        val lineCount = 1 + sourceUtf8.count { it == '\n' }
+        require(lineCount <= MAX_LINES) { "Source exceeds the offline analysis line budget." }
         val lines = sourceUtf8.split('\n')
-        require(lines.size <= MAX_LINES) { "Source exceeds the offline analysis line budget." }
 
         val findings = ArrayList<LocalIdeFinding>(minOf(MAX_FINDINGS, 32))
         var truncated = false
