@@ -172,10 +172,11 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
 
     suspend fun retrieve(query: String, topK: Int): List<RagDocument> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val terms = query.take(MAX_QUERY_CHARS).lowercase(Locale.ROOT)
+            val terms = Utf8ByteLength.truncateToCodePoints(query, MAX_QUERY_CHARS)
+                .lowercase(Locale.ROOT)
                 .split(Regex("""[^\p{L}\p{Nd}]+"""))
                 .filter { it.length >= 3 }
-                .map { it.take(MAX_TERM_CHARS) }
+                .map { Utf8ByteLength.truncateToCodePoints(it, MAX_TERM_CHARS) }
                 .distinct()
                 .take(MAX_QUERY_TERMS)
             if (terms.isEmpty()) return@withLock emptyList()
