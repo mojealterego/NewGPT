@@ -33,6 +33,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Lokalna walidacja summary runnera:** wykonano odizolowane asercje na aktualnym kontrakcie summary: pusty pipeline, opt-in-only, PASS + legal opt-in skip, wymagany skip i nieznany status — PASS. Pełne `tools/internal-ci/tests/test_runner.py` nadal nie zostało uruchomione z checkoutu repo.
 
+**Timeout procesu potomnego (regresja):** runner używa teraz odrębnej grupy procesów na POSIX i przy timeout zabija całą grupę, nie tylko bezpośredni proces; zapobiega to pozostawieniu potomków utrzymujących otwarty pipe stdout/stderr i blokujących zakończenie runnera. Dodano test uruchamiający potomka dziedziczącego pipe. Zmiany: `62b197e`, test: `925637f`. Test nie został uruchomiony na checkoutcie repo w tej sesji; pozostaje IN_PROGRESS, bez deklaracji PASS.
+
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
