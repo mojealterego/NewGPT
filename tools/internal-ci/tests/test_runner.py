@@ -134,6 +134,26 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(result["status"], "BLOCKED")
         self.assertEqual(result["classification"], "TOOL_UNAVAILABLE")
 
+    @unittest.skipUnless(os.name == "posix", "process-group behavior is POSIX-specific")
+    def test_timeout_kills_descendants_holding_output_pipe(self):
+        with tempfile.TemporaryDirectory() as temp:
+            child_pid_file = Path(temp) / "child.pid"
+            child_code = "import time; time.sleep(20)"
+            parent_code = (
+                "import subprocess,sys,time; "
+                "child=subprocess.Popen([sys.executable,'-c'," + repr(child_code) + "]); "
+                "open(" + repr(str(child_pid_file)) + ",'w').write(str(child.pid)); "
+                "time.sleep(20)"
+            )
+            started = runner.time.monotonic()
+            result = runner.execute(self.action(
+                ["python3", "-c", parent_code], timeout_seconds=0.3
+            ))
+            elapsed = runner.time.monotonic() - started
+            self.assertEqual(result["classification"], "TIMEOUT")
+            self.assertLess(elapsed, 3.0)
+            self.assertTrue(child_pid_file.is_file())
+
     def test_timeout_is_terminal_and_reportable(self):
         result = runner.execute(self.action(["python3", "-c", "import time; time.sleep(5)"]))
         self.assertEqual(result["status"], "FAIL")
