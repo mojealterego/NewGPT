@@ -140,6 +140,31 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
         name
     }
 
+    /** Atomically upserts a caller-stable document ID for offline workload replay. */
+    suspend fun upsertDocument(documentId: String, name: String, text: String): String =
+        withContext(Dispatchers.IO) {
+            require(documentId.isNotBlank() && documentId.length <= MAX_DOCUMENT_ID_CHARS) {
+                "RAG document ID is invalid."
+            }
+            require(name.isNotBlank() && name.length <= MAX_NAME_CHARS) {
+                "RAG document name is invalid."
+            }
+            require(text.isNotBlank() && text.length <= MAX_DOCUMENT_CHARS) {
+                "RAG document text is invalid or exceeds the character limit."
+            }
+            require(Utf8ByteLength.countUpTo(text, MAX_DOCUMENT_BYTES.toLong()) != null) {
+                "RAG document text is malformed or exceeds the UTF-8 byte limit."
+            }
+            val safeName = Utf8ByteLength.truncateToCodePoints(name, MAX_NAME_CHARS)
+            mutex.withLock {
+                val existing = load()
+                val updated = existing.filterNot { it.id == documentId } +
+                    RagDocument(documentId, safeName, text, System.currentTimeMillis())
+                save(updated)
+            }
+            documentId
+        }
+
     suspend fun count(): Int = withContext(Dispatchers.IO) {
         mutex.withLock { load().size }
     }
@@ -219,6 +244,8 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
         private const val MAX_DOCUMENT_CHARS = 256 * 1024
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private const val MAX_NAME_CHARS = 256
+        private const val MAX_DOCUMENT_ID_CHARS = 128
+        private const val MAX_DOCUMENT_BYTES = 1024 * 1024
         private const val MAX_ID_CHARS = 256
         private val SOURCE_KEY_PATTERN = Regex("[0-9a-f]{64}")
         private const val MAX_TERM_CHARS = 64
