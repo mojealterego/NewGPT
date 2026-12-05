@@ -68,6 +68,12 @@ Bitemporal memory writes accept optional operation keys; only SHA-256 fingerprin
 ## Runtime deadlines and checkpoint retention
 The DAG scheduler bounds concurrency, each executor attempt, and total pipeline duration. Node timeout becomes a retryable safe failure; a pipeline deadline cancels running work and returns a partial ExecutionReport with remaining work marked CANCELLED. CheckpointStore is synchronized, LRU-by-save-order, and caps each payload at 32 KiB and total entries at 256. It is currently in-memory only; it does not yet provide durable process-death resume.
 
+## Durable workload outbox
+Room schema v6 stores validated workload requests with a composite scope/epoch/idempotency key and SHA-256 request fingerprint. Queue bounds are 5,000 queued items, 10,000 retained records and 64 MiB total UTF-8 payload; rows expire after 30 days. Claims use lease tokens, enforce a lease longer than the request budget, recover expired claims and dead-letter malformed or exhausted requests. WorkloadDispatcherBridge persists retryable results only when a WorkloadOutbox is explicitly supplied. WorkloadOutboxReplayer must be composed with a concrete workload executor and invoked by a platform scheduler; worker cadence and production adapter routing are not yet wired, so background replay is not automatic. After expiry/capacity eviction, a caller must not reuse an old idempotency key.
+
+## Stable pipeline retry IDs
+AgentRuntime.runPipeline(..., operationId = null) accepts a caller-owned stable ID for retries; omitted IDs create a new UUID run. The planner validates the ID and derives a fixed 64-character SHA-256 node operation key for checkpoint/chat/memory side effects. A caller must reuse the same operation ID only for the same logical inputs; changed prompt/provider/agent content is rejected by the downstream idempotency fingerprint.
+
 ## Tool Catalog
 NewGPT contains a declarative AgentToolCatalog with explicit capability classes:
 - READ_ONLY
