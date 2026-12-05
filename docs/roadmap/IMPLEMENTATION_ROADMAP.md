@@ -353,3 +353,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat UI state regression tests:** extracted deterministic state resolution and added tests for all five statuses plus error-over-loading priority (`24ab498`, `d334232`).
 
 **Settings error-state/privacy correction:** RAG clear now reports failures instead of escaping the coroutine; RAG/GGUF/HF UI errors use fixed safe messages (avoid surfacing provider URLs or local paths), and HF selection update is included in the guarded result (`bdac391`).
+
+**Local model registry lookup CPU bound:** explicit ID/capability length limits now precede regex and map operations; oversized remove/search inputs short-circuit (`57f122c`).
