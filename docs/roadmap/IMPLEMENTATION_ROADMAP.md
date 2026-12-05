@@ -441,3 +441,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Workload runtime facade:** exposed a singleton application-facing `WorkloadRuntime.submit()` and bounded `replayPending()` API over the Hilt dispatcher/outbox stack, with explicit close for tests/process owner (`592a4c1`). No existing screen/agent feature yet submits workload requests, and replay cadence remains manual until platform worker integration.
 
 **Connected-app catalog search boundary:** the static discovery fabric now rejects overlong/control-containing queries before catalog scans and normalizes bounded search text once; tests explicitly preserve `CATALOG` (not connected/verified) status (`ac03f96`, `c0c8473`).
+
+**Workload payload diagnostic redaction:** overridden `WorkloadRequest.toString()` so opaque source/document/task payloads are represented only by character count; added regression for secret-like payload non-disclosure (`b913e37`, `80ad05c`).
