@@ -51,11 +51,11 @@ class LocalRagStoreTest {
 
     @Test
     fun importedDocumentIsClippedAtDeclaredCharacterLimit() = runBlocking {
-        sourceFile.writeText("z".repeat(LocalRagStore.MAX_DOCUMENT_CHARS + 10_000))
+        sourceFile.writeText("z".repeat(300_000))
         store.importUri(Uri.fromFile(sourceFile))
         val result = store.retrieve("zzzz", topK = 1).single()
         assertTrue(result.text.length <= 6_000)
-        assertTrue(store.count() == 1)
+        assertEquals(1, store.count())
     }
 
     @Test
