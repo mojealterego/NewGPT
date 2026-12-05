@@ -239,7 +239,10 @@ class RoomWorkloadOutbox @Inject constructor(
         require(retryAtEpochMs >= 0L) { "Retry timestamp must be non-negative." }
         mutex.withLock {
             database.withTransaction {
-                val terminal = !retryable || lease.attempt >= lease.request.maxAttempts
+                val mayRetry = retryable && failure != WorkloadFailure.CANCELLED &&
+                    failure != WorkloadFailure.INVALID_INPUT &&
+                    failure != WorkloadFailure.PERMISSION_DENIED
+                val terminal = !mayRetry || lease.attempt >= lease.request.maxAttempts
                 database.workloadOutboxDao().settleFailure(
                     lease.request.scopeId, lease.request.epoch, lease.request.idempotencyKey,
                     lease.leaseToken,
