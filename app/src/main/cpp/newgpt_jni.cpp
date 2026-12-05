@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <mutex>
+#include <new>
 #include <string>
 #include <vector>
 
@@ -155,7 +156,11 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_loadModelNative(
 
     if (!model) return 0;
 
-    auto* native = new NativeContext();
+    auto* native = new (std::nothrow) NativeContext();
+    if (!native) {
+        llama_model_free(model);
+        return 0;
+    }
     native->model = model;
     return reinterpret_cast<jlong>(native);
 }
