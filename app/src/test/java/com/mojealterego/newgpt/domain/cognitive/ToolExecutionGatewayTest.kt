@@ -59,6 +59,28 @@ class ToolExecutionGatewayTest {
     }
 
     @Test
+    fun oversizedArgumentsAreRejectedBeforeAdapterRuns() = runBlocking {
+        val gateway = gateway()
+        var invoked = false
+        gateway.register(object : ToolAdapter {
+            override val toolId = "rag"
+            override suspend fun execute(arguments: Map<String, String>): String {
+                invoked = true
+                return "unexpected"
+            }
+        })
+        val result = gateway.execute(ToolExecutionRequest(
+            executionId = "oversized-args",
+            actor = "test",
+            tool = requireNotNull(AgentToolCatalog.find("rag")),
+            arguments = mapOf("query" to "Q".repeat(ToolExecutionGateway.MAX_ARGUMENT_VALUE_CHARS + 1))
+        ))
+        assertEquals(CapabilityStatus.DENIED, result.status)
+        assertFalse(invoked)
+        assertFalse(result.reason.contains("Q"))
+    }
+
+    @Test
     fun oversizedToolOutputIsRejectedWithSafeFailure() = runBlocking {
         val audit = ExecutionAudit()
         val gateway = gateway(audit)
