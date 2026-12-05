@@ -224,6 +224,20 @@ class RunnerContractTests(unittest.TestCase):
             self.assertIn("-r", install_argv)
             self.assertEqual(install_argv[-1], str(apk))
 
+    def test_apk_validation_rejects_duplicate_manifest_and_oversize(self):
+        with tempfile.TemporaryDirectory() as temp:
+            duplicate = Path(temp) / "duplicate.apk"
+            with zipfile.ZipFile(duplicate, "w") as archive:
+                archive.writestr("AndroidManifest.xml", b"one")
+                archive.writestr("AndroidManifest.xml", b"two")
+            self.assertFalse(deploy_debug.is_fresh_valid_apk(duplicate, 0))
+
+            oversized = Path(temp) / "oversized.apk"
+            with oversized.open("wb") as stream:
+                stream.seek(deploy_debug.MAX_APK_BYTES)
+                stream.write(b"x")
+            self.assertFalse(deploy_debug.is_fresh_valid_apk(oversized, 0))
+
     def test_deploy_adapter_rejects_fresh_corrupt_apk(self):
         with tempfile.TemporaryDirectory() as temp:
             apk = Path(temp) / "app-debug.apk"
