@@ -1,5 +1,6 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import java.security.MessageDigest
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -91,21 +92,8 @@ class HyperRagWorkloadAdapter(
     private fun elapsedMs(started: Long): Long =
         ((System.nanoTime() - started).coerceAtLeast(0L) / 1_000_000L)
 
-    private fun truncateUtf8(value: String, maximumBytes: Int): String {
-        val result = StringBuilder()
-        var offset = 0
-        var used = 0
-        while (offset < value.length) {
-            val codePoint = value.codePointAt(offset)
-            val bytes = String(Character.toChars(codePoint)).toByteArray(Charsets.UTF_8).size
-            if (used + bytes > maximumBytes) break
-            result.appendCodePoint(codePoint)
-            used += bytes
-            offset += Character.charCount(codePoint)
-        }
-        return result.toString()
-    }
-
+    private fun truncateUtf8(value: String, maximumBytes: Int): String =
+        Utf8ByteLength.truncateToBytes(value, maximumBytes.toLong())
     private fun fingerprint(request: WorkloadRequest): String {
         val canonical = listOf(
             request.kind.name,
