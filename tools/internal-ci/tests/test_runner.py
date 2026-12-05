@@ -169,6 +169,25 @@ class RunnerContractTests(unittest.TestCase):
         self.assertLessEqual(len(result["output"]), runner.MAX_LOG_CHARS)
         self.assertEqual(result["output"], "A" * runner.MAX_LOG_CHARS)
 
+    @unittest.skipUnless(os.name == "posix", "process-group behavior is POSIX-specific")
+    def test_timeout_covers_descendant_pipe_after_parent_exits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            child_pid_file = Path(temp) / "child.pid"
+            child_code = "import time; time.sleep(20)"
+            parent_code = (
+                "import subprocess,sys; "
+                "child=subprocess.Popen([sys.executable,'-c'," + repr(child_code) + "]); "
+                "open(" + repr(str(child_pid_file)) + ",'w').write(str(child.pid))"
+            )
+            started = runner.time.monotonic()
+            result = runner.execute(self.action(
+                ["python3", "-c", parent_code], timeout_seconds=2.0
+            ))
+            self.assertEqual(result["classification"], "TIMEOUT")
+            self.assertLess(runner.time.monotonic() - started, 5.0)
+            self.assertTrue(child_pid_file.is_file())
+
+
     def test_sensitive_environment_values_are_redacted(self):
         secret = "CI_SECRET_VALUE_93"
         output = runner.redact("credential=" + secret, {"MY_SECRET": secret})
