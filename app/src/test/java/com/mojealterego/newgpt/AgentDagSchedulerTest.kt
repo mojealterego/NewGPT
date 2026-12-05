@@ -41,7 +41,8 @@ class AgentDagSchedulerTest {
             AgentExecutionNode(id = "x".repeat(10_000), agentId = "agent", input = ""),
             AgentExecutionNode(id = "bad\u0000id", agentId = "agent", input = ""),
             AgentExecutionNode(id = "bad\uD800", agentId = "agent", input = ""),
-            AgentExecutionNode(id = "valid", agentId = "a".repeat(10_000), input = "")
+            AgentExecutionNode(id = "valid", agentId = "a".repeat(10_000), input = ""),
+            AgentExecutionNode(id = "dependency", agentId = "agent", dependsOn = listOf("d".repeat(10_000)), input = "")
         ).forEach { invalidNode ->
             val rejected = runCatching {
                 scheduler.execute(AgentExecutionPlan(nodes = listOf(invalidNode))) { node, _ ->
