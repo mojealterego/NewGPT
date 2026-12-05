@@ -94,6 +94,7 @@ class HyperRagWorkloadAdapter(
 
     private fun truncateUtf8(value: String, maximumBytes: Int): String =
         Utf8ByteLength.truncateToBytes(value, maximumBytes.toLong())
+
     private fun fingerprint(request: WorkloadRequest): String {
         val canonical = listOf(
             request.kind.name,
