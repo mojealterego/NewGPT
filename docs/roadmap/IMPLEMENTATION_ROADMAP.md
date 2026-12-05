@@ -275,3 +275,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Retention deletion SQL harness:** local SQLite verified the DAO's oldest-first subquery delete removes the correct first row and retains the newest 500-record window (PASS; Room/KSP not run).
 
 **Chat provider configuration boundary:** even though `SecureSettings` validates writes, `ChatRepositoryImpl` accepts a `ProviderConfig` directly from callers; now applies the pure provider validator before idempotency/persistence/request construction (`d6b94f5`).
+
+**Chat context Unicode clipping:** RAG/memory/web snippets and the final enriched system prompt still used UTF-16 `.take()`, which could split supplementary characters and invalidate otherwise safe provider input. Switched labels, snippets and final prompt clipping to the code-point helper (`52dd301`).
