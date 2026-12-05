@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import math
 import os
 import shutil
 from pathlib import Path
@@ -219,7 +220,7 @@ def simulate_report_performance(report_dir: Path) -> dict:
     ordered = sorted(samples_ms)
 
     def percentile(p: float) -> float:
-        position = max(0, min(len(ordered) - 1, int((p * len(ordered) + 0.999999)) - 1))
+        position = max(0, min(len(ordered) - 1, math.ceil(p * len(ordered)) - 1))
         return round(ordered[position], 4)
 
     return {
