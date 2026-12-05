@@ -130,7 +130,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Local HyperRAG adapter regression suite:** added Robolectric coverage for same-key retry upsert/no-duplicate, scope+epoch namespace isolation, malformed/unknown JSON rejection and cancellation-before-write (`cafe878`, suspend-assertion cleanup `8543501`, unused-import cleanup `93d0667`). Test source committed; Gradle/Robolectric execution remains BLOCKED in this runtime (no repository checkout/Gradle/Android SDK), so no PASS claim.
 
-**Local offline IDE analysis port:** added bounded read-only source scan (≤256 KiB/20k lines/200 findings), SHA-256 summary, deterministic language classification and secret-safe rule messages; rejects traversal/malformed UTF-16 and never executes or writes code. Hilt binding is explicit (`6e3e843`, `cf5e493`).
+**Local offline IDE analysis port:** added bounded read-only source scan (≤256 KiB/20k lines/200 findings), SHA-256 summary, deterministic language classification and secret-safe rule messages; rejects traversal/malformed UTF-16 and never executes or writes code. Hilt binding is explicit (`6e3e843`, `cf5e493`, `9874335`).
 
 **Local HyperRAG workload wiring:** added validated JSON index payload port, stable SHA-256 document IDs scoped by memory/epoch, atomic LocalRagStore upsert and Hilt binding; repeated index jobs update one document, not duplicate rows (`3c3bfff`, `f5148a1`, `b2c321e`); Robolectric test source (`cafe878`, `8543501`, `93d0667`) covers stable replay identity across retries, scope/epoch isolation, strict JSON rejection and cancellation before persistence.
 
