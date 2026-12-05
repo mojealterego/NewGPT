@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Supervisor metadata cap:** rejection reasons are clipped to `AgentNodeResult.MAX_ERROR_CHARS` before construction, so malicious/large verification output cannot trigger a second constructor failure/retry (`3c1c172`).
+
 **Historia timestamp collision:** recent SQL sort doprecyzowano o `rowid DESC`, aby dwie wiadomości o tym samym millisecond timestamp nie były zwracane w losowej kolejności; test wstawia kolidujące timestampy i sprawdza insertion order (`b6f9979`, `9f66f1a`).
 
 **History hygiene:** selector pomija stale `isPending` rows i puste assistant messages, które po crashu mogły trafić do kolejnego provider request (`e10686f`, `7e1928c`); regression test for pending and empty assistant rows (`f978cb1`).
