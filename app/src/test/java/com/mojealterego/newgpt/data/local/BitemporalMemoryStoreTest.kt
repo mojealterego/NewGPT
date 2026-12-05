@@ -122,6 +122,30 @@ class BitemporalMemoryStoreTest {
     }
 
     @Test
+    fun bitemporalContentClippingPreservesSupplementaryCharacters() = runBlocking {
+        val rocket = String(Character.toChars(0x1F680))
+        val item = store.remember(
+            content = rocket.repeat(8_191) + rocket + "trailing",
+            kind = MemoryKind.SEMANTIC,
+            source = "unicode-test"
+        )
+        assertTrue(item.content.endsWith(rocket))
+        var index = 0
+        while (index < item.content.length) {
+            val current = item.content[index]
+            if (Character.isHighSurrogate(current)) {
+                assertTrue(index + 1 < item.content.length)
+                assertTrue(Character.isLowSurrogate(item.content[index + 1]))
+                index += 2
+            } else {
+                assertFalse(Character.isLowSurrogate(current))
+                index++
+            }
+        }
+        assertEquals(8_192, item.content.codePointCount(0, item.content.length))
+    }
+
+    @Test
     fun bitemporalCloseRespectsValidAndRecordedIntervals() = runBlocking {
         val item = store.remember(
             content = "temporal memory fact",
