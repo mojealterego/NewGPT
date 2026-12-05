@@ -1,11 +1,15 @@
 package com.mojealterego.newgpt.data.local
 
 import android.content.Context
+import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -46,19 +50,65 @@ data class MemoryRecord(
 @Singleton
 class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context) {
     private val file = File(context.filesDir, "memory/memory_graph.json")
+    private val atomicFile = AtomicFile(file)
+    private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
 
     private fun load(): Pair<MemoryGraph, List<MemoryRecord>> {
-        if (!file.exists()) return MemoryGraph() to emptyList()
-        return runCatching {
-            val payload = json.decodeFromString<MemoryPayload>(file.readText())
+        val backup = File(file.path + ".bak")
+        if (!file.exists() && !backup.exists()) return MemoryGraph() to emptyList()
+        return try {
+            val bytes = atomicFile.openRead().use { input ->
+                val output = ByteArrayOutputStream(minOf(file.length(), MAX_FILE_BYTES.toLong()).toInt())
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_FILE_BYTES) {
+                        throw MemoryPersistenceException("Memory graph exceeds the safe read limit; source preserved.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            val payload = json.decodeFromString<MemoryPayload>(String(bytes, Charsets.UTF_8))
             payload.graph to payload.records
-        }.getOrDefault(MemoryGraph() to emptyList())
+        } catch (failure: MemoryPersistenceException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw MemoryPersistenceException("Memory graph is unreadable; source file preserved.", failure)
+        }
     }
 
     private fun save(graph: MemoryGraph, records: List<MemoryRecord>) {
         file.parentFile?.mkdirs()
-        file.writeText(json.encodeToString(MemoryPayload(graph, records.takeLast(500))))
+        val nodes = graph.nodes.distinctBy { it.id }.takeLast(MAX_NODES)
+        val nodeIds = nodes.mapTo(HashSet()) { it.id }
+        val edges = graph.edges.distinctBy { it.from + "|" + it.to + "|" + it.relation }
+            .filter { it.from in nodeIds && it.to in nodeIds }
+            .takeLast(MAX_EDGES)
+        val boundedGraph = MemoryGraph(nodes, edges)
+        val boundedRecords = records.takeLast(MAX_RECORDS).map {
+            it.copy(kind = it.kind.take(MAX_KIND_CHARS), text = it.text.take(MAX_RECORD_CHARS))
+        }
+        val encoded = json.encodeToString(MemoryPayload(boundedGraph, boundedRecords))
+        val bytes = encoded.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_FILE_BYTES) {
+            throw MemoryPersistenceException("Memory graph exceeds the safe write limit; source preserved.")
+        }
+        val output = atomicFile.startWrite()
+        try {
+            output.write(bytes)
+            atomicFile.finishWrite(output)
+        } catch (failure: Exception) {
+            atomicFile.failWrite(output)
+            throw MemoryPersistenceException("Memory graph could not be atomically saved.", failure)
+        } catch (failure: Error) {
+            atomicFile.failWrite(output)
+            throw failure
+        }
     }
 
     suspend fun rememberWorking(text: String) = remember("working", text)
@@ -66,70 +116,89 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
     suspend fun rememberPermanent(text: String) = remember("permanent", text)
 
     suspend fun remember(kind: String, text: String) = withContext(Dispatchers.IO) {
-        val clean = text.trim().take(12000)
-        if (clean.isBlank()) return@withContext
-        val (oldGraph, oldRecords) = load()
-        val now = System.currentTimeMillis()
-        val record = MemoryRecord(UUID.randomUUID().toString(), kind, clean, now)
-        val terms = terms(clean).take(24)
-        val nodes = oldGraph.nodes.toMutableList()
-        val edges = oldGraph.edges.toMutableList()
-        val memoryId = "memory:" + record.id
-        nodes += MemoryNode(memoryId, clean.take(72), kind, if (kind == "permanent") 2f else 1f, now)
-        val termIds = terms.map { term ->
-            val id = "concept:" + term
-            if (nodes.none { node -> node.id == id }) nodes += MemoryNode(id, term, "concept", 1f, now)
-            id
+        mutex.withLock {
+            val clean = text.trim().take(MAX_RECORD_CHARS)
+            if (clean.isBlank()) return@withLock
+            val (oldGraph, oldRecords) = load()
+            val now = System.currentTimeMillis()
+            val record = MemoryRecord(UUID.randomUUID().toString(), kind.take(MAX_KIND_CHARS), clean, now)
+            val terms = terms(clean).take(24)
+            val nodes = oldGraph.nodes.toMutableList()
+            val edges = oldGraph.edges.toMutableList()
+            val memoryId = "memory:" + record.id
+            nodes += MemoryNode(memoryId, clean.take(72), record.kind, if (record.kind == "permanent") 2f else 1f, now)
+            val termIds = terms.map { term ->
+                val id = "concept:" + term
+                if (nodes.none { node -> node.id == id }) {
+                    nodes += MemoryNode(id, term, "concept", 1f, now)
+                }
+                id
+            }
+            termIds.forEach { conceptId ->
+                edges += MemoryEdge(memoryId, conceptId, "associated_with", 1f)
+            }
+            termIds.zipWithNext().forEach { pair ->
+                edges += MemoryEdge(pair.first, pair.second, "co_occurs", 0.5f)
+            }
+            save(
+                MemoryGraph(
+                    nodes.distinctBy { it.id }.takeLast(MAX_NODES),
+                    edges.distinctBy { it.from + "|" + it.to + "|" + it.relation }.takeLast(MAX_EDGES)
+                ),
+                oldRecords + record
+            )
         }
-        termIds.forEach { conceptId ->
-            edges += MemoryEdge(memoryId, conceptId, "associated_with", 1f)
-        }
-        termIds.zipWithNext().forEach { pair ->
-            edges += MemoryEdge(pair.first, pair.second, "co_occurs", 0.5f)
-        }
-        val compactEdges = edges.distinctBy { edge -> edge.from + "|" + edge.to + "|" + edge.relation }.takeLast(2500)
-        save(MemoryGraph(nodes.distinctBy { node -> node.id }.takeLast(1200), compactEdges), oldRecords + record)
     }
 
     suspend fun retrieve(query: String, limit: Int = 5): List<MemoryRecord> = withContext(Dispatchers.IO) {
-        val (_, records) = load()
-        val terms = terms(query).toSet()
-        records.asSequence()
-            .map { record ->
-                val score = terms.sumOf { term ->
-                    Regex(Regex.escape(term), RegexOption.IGNORE_CASE).findAll(record.text).count().coerceAtMost(6)
-                } + if (record.kind == "permanent") 1 else 0
-                record to score
-            }
-            .filter { pair -> pair.second > 0 }
-            .sortedByDescending { pair -> pair.second }
-            .take(limit.coerceIn(1, 12))
-            .map { pair -> pair.first }
-            .toList()
+        mutex.withLock {
+            val (_, records) = load()
+            val terms = terms(query).toSet()
+            records.asSequence()
+                .map { record ->
+                    val score = terms.sumOf { term ->
+                        Regex(Regex.escape(term), RegexOption.IGNORE_CASE)
+                            .findAll(record.text).count().coerceAtMost(6)
+                    } + if (record.kind == "permanent") 1 else 0
+                    record to score
+                }
+                .filter { pair -> pair.second > 0 }
+                .sortedByDescending { pair -> pair.second }
+                .take(limit.coerceIn(1, 12))
+                .map { pair -> pair.first }
+                .toList()
+        }
     }
 
-    suspend fun graph(): MemoryGraph = withContext(Dispatchers.IO) { load().first }
+    suspend fun graph(): MemoryGraph = withContext(Dispatchers.IO) {
+        mutex.withLock { load().first }
+    }
 
     suspend fun clearWorking() = withContext(Dispatchers.IO) {
-        val (graph, records) = load()
-        val ids = records.filter { record -> record.kind == "working" }.map { record -> "memory:" + record.id }.toSet()
-        save(
-            graph.copy(
-                nodes = graph.nodes.filterNot { node -> node.id in ids },
-                edges = graph.edges.filterNot { edge -> edge.from in ids }
-            ),
-            records.filter { record -> record.kind != "working" }
-        )
+        mutex.withLock {
+            val (graph, records) = load()
+            val ids = records.filter { it.kind == "working" }.map { "memory:" + it.id }.toSet()
+            val remainingNodes = graph.nodes.filterNot { it.id in ids }
+            val remainingIds = remainingNodes.mapTo(HashSet()) { it.id }
+            save(
+                graph.copy(
+                    nodes = remainingNodes,
+                    edges = graph.edges.filter { it.from in remainingIds && it.to in remainingIds }
+                ),
+                records.filter { it.kind != "working" }
+            )
+        }
     }
 
     suspend fun clearAll() = withContext(Dispatchers.IO) {
-        if (file.exists()) file.delete()
+        mutex.withLock { atomicFile.delete() }
     }
 
     private fun terms(text: String): List<String> =
         text.lowercase(Locale.ROOT)
-            .split(Regex("""[^p{L}p{Nd}]+"""))
+            .split(Regex("""[^\p{L}\p{Nd}]+"""))
             .filter { term -> term.length >= 4 }
+            .map { it.take(MAX_TERM_CHARS) }
             .distinct()
             .filterNot { term -> term in STOPWORDS }
 
@@ -140,6 +209,13 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
     )
 
     companion object {
+        private const val MAX_NODES = 1_200
+        private const val MAX_EDGES = 2_500
+        private const val MAX_RECORDS = 500
+        private const val MAX_RECORD_CHARS = 4_000
+        private const val MAX_KIND_CHARS = 64
+        private const val MAX_TERM_CHARS = 128
+        private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private val STOPWORDS = setOf(
             "jest","jestem","jako","który","która","które","oraz","albo","tego","taka","takie",
             "this","that","with","from","have","your","about","into","then","when","where"
