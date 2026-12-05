@@ -29,9 +29,11 @@ class PolicyEngine @Inject constructor() {
         if (tool.capability == AgentTool.Capability.NOTIFICATIONS && !explicitApproval) {
             return PolicyDecision(false, true, "notification_action_requires_approval")
         }
-        if (tool.capability == AgentTool.Capability.NETWORK &&
-            !trustedContext && !explicitApproval && tool.requiresApproval) {
-            return PolicyDecision(false, true, "network_capability_requires_trust_or_approval")
+        if (tool.capability == AgentTool.Capability.NETWORK && tool.requiresApproval) {
+            if (!trustedContext && !explicitApproval) {
+                return PolicyDecision(false, true, "network_capability_requires_trust_or_approval")
+            }
+            return PolicyDecision(true, false, "network_trusted_or_approved")
         }
         // The metadata flag is a mandatory gate for every remaining capability.
         // Previously FILE_SYSTEM/CONNECTED_APPS and READ_ONLY tools marked as
