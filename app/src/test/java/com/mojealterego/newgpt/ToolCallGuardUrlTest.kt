@@ -20,7 +20,9 @@ class ToolCallGuardUrlTest {
             "http://100.64.0.1/",
             "http://198.18.0.1/",
             "http://203.0.113.1/",
-            "http://192.0.0.9/"
+            "http://192.0.0.8/",
+            "http://192.0.0.170/",
+            "http://192.0.0.171/"
         ).forEach { url ->
             assertFalse("Expected blocked: $url", guard.validateHttpUrl(url).isSuccess)
         }
@@ -52,6 +54,12 @@ class ToolCallGuardUrlTest {
     fun acceptsPublicIpLiteralsWithoutPerformingDnsLookup() {
         assertTrue(guard.validateHttpUrl("https://8.8.8.8/dns-query").isSuccess)
         assertTrue(guard.validateHttpUrl("https://[2001:4860:4860::8888]/").isSuccess)
+    }
+
+    @Test
+    fun acceptsIanaGloballyReachableProtocolAnycastExceptions() {
+        assertTrue(guard.validateHttpUrl("https://192.0.0.9/").isSuccess)
+        assertTrue(guard.validateHttpUrl("https://192.0.0.10/").isSuccess)
     }
 
     @Test
