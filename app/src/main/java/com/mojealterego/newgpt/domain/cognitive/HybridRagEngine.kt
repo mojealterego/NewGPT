@@ -21,7 +21,9 @@ class HybridRagEngine @Inject constructor(
     suspend fun search(
         query: String,
         temporalAt: Long? = null,
-        topK: Int = 8
+        topK: Int = 8,
+        includeDocuments: Boolean = true,
+        includeMemory: Boolean = true
     ): List<RagHit> {
         require(topK in 1..MAX_TOP_K) { "RAG topK must be 1..$MAX_TOP_K." }
         require(temporalAt == null || temporalAt >= 0L) { "RAG temporal timestamp must be non-negative." }
@@ -31,7 +33,8 @@ class HybridRagEngine @Inject constructor(
             "RAG query is blank, malformed or oversized."
         }
 
-        val documentHits = documents.retrieve(safeQuery, topK)
+        if (!includeDocuments && !includeMemory) return emptyList()
+        val documentHits = if (includeDocuments) documents.retrieve(safeQuery, topK)
             .take(topK)
             .mapIndexed { index, doc ->
                 RagHit(
@@ -40,9 +43,9 @@ class HybridRagEngine @Inject constructor(
                     score = DOCUMENT_SCORE_BASE / (index + 1),
                     temporal = false
                 )
-            }
+            } else emptyList()
 
-        val memoryHits = memory.query(
+        val memoryHits = if (includeMemory) memory.query(
             query = safeQuery,
             atValidTime = temporalAt,
             atRecordedTime = temporalAt,
@@ -57,7 +60,7 @@ class HybridRagEngine @Inject constructor(
                     MEMORY_IMPORTANCE_WEIGHT * importance).coerceIn(0f, 1f),
                 temporal = temporalAt != null
             )
-        }
+        } else emptyList()
 
         return (documentHits + memoryHits)
             .sortedByDescending { it.score }
