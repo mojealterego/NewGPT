@@ -74,9 +74,11 @@ class ChatRepositoryImpl @Inject constructor(
         com.mojealterego.newgpt.domain.repository.ChatRequestValidator.validate(
             conversationId, prompt, systemPrompt
         )
-        val previousMessages = dao.observe(conversationId).first().map {
-            Message(it.id, it.conversationId, it.content, it.isUser, it.timestamp, it.isPending)
-        }
+        val previousMessages = com.mojealterego.newgpt.domain.repository.ChatHistoryWindow.select(
+            dao.recent(conversationId, com.mojealterego.newgpt.domain.repository.ChatHistoryWindow.MAX_MESSAGES)
+                .asReversed()
+                .map { Message(it.id, it.conversationId, it.content, it.isUser, it.timestamp, it.isPending) }
+        )
         val userId = UUID.randomUUID().toString()
         val now = System.currentTimeMillis()
         dao.insert(MessageEntity(userId, conversationId, prompt, true, now, false))
