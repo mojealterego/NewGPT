@@ -337,3 +337,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Hugging Face GGUF integrity/disk boundary:** downloader now requires a bounded `.gguf` basename, verifies `GGUF` magic before atomic publish, enforces available-space budget even when Content-Length is absent, and cancels response channels in `finally` for read/write/progress failures as well as overflow (`69dc47b`).
 
 **Evolution mutation input boundary:** proposal/evaluation now validate parent/candidate IDs, cap genotype field count and aggregate UTF-8 bytes, bound key/value syntax and hypothesis length, and truncate by code point before trimming (`0586f9b`). The current boolean evaluation API still depends on the caller's claim that tests/regression checks ran; it is not itself a sandbox/test executor, so accepted mutation is not production deployment.
+
+**Evolution mutation regression coverage:** added malformed genotype key, overlength genotype value and blank oversized hypothesis tests; exposed the documented value cap for tests (`f1d1a16`, `77728f2`).
