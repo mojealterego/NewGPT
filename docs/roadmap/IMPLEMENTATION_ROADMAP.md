@@ -281,3 +281,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat idempotency collision/input correction:** fingerprinting concatenated prompt/system/config with NUL separators (user prompt may contain NUL) and serialized the entire config string; operation IDs had a similar ambiguous join. Replaced with validated UTF-8 bounds and SHA-256 length-prefixed fields over each provider config property; agent retries now combine operation/agent/base fingerprint through the same canonical primitive (`a28d748`, `713c084`). Existing idempotency tests extended next.
 
 **Chat fingerprint collision regression:** added tests proving embedded NULs cannot alias prompt/system boundaries and invalid/oversized provider inputs are rejected (`92ca1a8`, public budget constant `ac9549f`, test numeric correction `11fa8d1`).
+
+**Generic fingerprint API hard cap:** added a 512 KiB aggregate and 128 KiB per-field UTF-8/character bound inside the length-prefixed digest primitive, preventing callers from bypassing the validated chat-specific wrapper (`06d541f`).
