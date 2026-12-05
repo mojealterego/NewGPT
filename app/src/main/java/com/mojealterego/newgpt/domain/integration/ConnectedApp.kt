@@ -77,10 +77,17 @@ object ConnectedAppRegistry {
 
     fun find(id: String): ConnectedApp? = catalog.firstOrNull { it.id == id }
 
-    fun search(query: String): List<ConnectedApp> = catalog.filter {
-        it.name.contains(query, true) ||
-            it.category.contains(query, true) ||
-            it.actions.any { action -> action.description.contains(query, true) }
+    const val MAX_QUERY_CHARS = 256
+
+    fun search(query: String): List<ConnectedApp> {
+        if (query.length > MAX_QUERY_CHARS || query.any { it.isISOControl() }) return emptyList()
+        val normalized = query.trim()
+        if (normalized.isEmpty()) return catalog
+        return catalog.filter {
+            it.name.contains(normalized, true) ||
+                it.category.contains(normalized, true) ||
+                it.actions.any { action -> action.description.contains(normalized, true) }
+        }
     }
 
     fun searchFabric(query: String): List<FabricAppDescriptor> =
@@ -89,9 +96,6 @@ object ConnectedAppRegistry {
     fun byFabricCategory(category: FabricCategory): List<FabricAppDescriptor> =
         ConnectedAppFabricPolicy.byCategory(category)
 
-    /**
-     * Returns true only for providers represented by the operational contract
-     * above. Discovery metadata never silently becomes an executable connector.
-     */
-    fun hasOperationalAdapter(id: String): Boolean = catalog.any { it.id == id }
+    /** Returns declared action metadata only; this does not assert a live/authenticated adapter. */
+    fun hasDeclaredActionContract(id: String): Boolean = catalog.any { it.id == id }
 }
