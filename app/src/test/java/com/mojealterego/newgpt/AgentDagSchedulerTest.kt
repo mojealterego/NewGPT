@@ -211,7 +211,8 @@ class AgentDagSchedulerTest {
             AgentNodeResult(
                 node.id, node.agentId, AgentNodeStatus.CANCELLED,
                 output = "cancelled-secret-output",
-                error = "token=cancelled-secret"
+                error = "token=cancelled-secret",
+                retryable = false
             )
         }
         val result = report.results.single()
