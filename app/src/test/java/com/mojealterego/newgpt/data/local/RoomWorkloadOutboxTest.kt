@@ -12,6 +12,9 @@ import com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadRequest
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadResult
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -215,6 +218,27 @@ class RoomWorkloadOutboxTest {
             WorkloadEnqueueResult.ALREADY_DEAD,
             outbox.enqueue(request(attempts = 1), first.leaseUntilEpochMs)
         )
+    }
+
+    @Test
+    fun replayCancellationReleasesLeaseAndRestoresAttemptBudget() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        outbox.enqueue(request(), 5_000)
+        val replayer = WorkloadOutboxReplayer(outbox) { _, cancellation ->
+            while (!cancellation.isCancellationRequested()) delay(5)
+            cancellation.throwIfCancelled()
+            WorkloadResult.Success("unreachable", 0)
+        }
+        val replayJob = launch { replayer.replayBatch(maxItems = 1, clock = { 5_000 }) }
+        delay(50)
+        replayJob.cancelAndJoin()
+
+        assertEquals(1, outbox.queuedCount())
+        val persisted = requireNotNull(
+            database!!.workloadOutboxDao().find("offline-scope", 1, "outbox-key")
+        )
+        assertEquals(0, persisted.attemptCount)
+        assertNull(persisted.leaseToken)
     }
 
     @Test
