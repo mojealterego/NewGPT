@@ -24,7 +24,7 @@ class MessageDaoRecentTest {
                 dao.insert(
                     MessageEntity(
                         id = "message-$index",
-                        conversationId = if (index == 5) "other" else "primary",
+                        conversationId = if (index == 99) "other" else "primary",
                         content = "body-$index",
                         isUser = index % 2 == 0,
                         timestamp = index.toLong(),
@@ -35,8 +35,8 @@ class MessageDaoRecentTest {
 
             val recent = dao.recent("primary", 40)
             assertEquals(40, recent.size)
-            assertEquals(99L, recent.first().timestamp)
-            assertEquals(60L, recent.last().timestamp)
+            assertEquals(98L, recent.first().timestamp)
+            assertEquals(59L, recent.last().timestamp)
             assertTrue(recent.zipWithNext().all { (left, right) -> left.timestamp > right.timestamp })
             assertTrue(recent.none { it.conversationId != "primary" })
         } finally {
