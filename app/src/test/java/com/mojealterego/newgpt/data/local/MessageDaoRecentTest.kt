@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,6 +43,8 @@ class MessageDaoRecentTest {
             assertEquals(61L, recent.last().timestamp)
             assertTrue(recent.zipWithNext().all { (left, right) -> left.timestamp > right.timestamp })
             assertTrue(recent.none { it.conversationId != "primary" })
+            val observed = dao.observe("primary").first()
+            assertEquals(listOf("tie-first", "tie-second"), observed.takeLast(2).map { it.id })
         } finally {
             database.close()
         }
