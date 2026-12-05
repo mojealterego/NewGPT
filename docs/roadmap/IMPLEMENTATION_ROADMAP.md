@@ -379,3 +379,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Native JNI allocation preflight:** capped model-path UTF-16 length, chat message count/individual/aggregate UTF-16 lengths before vector/string conversion, and generation prompt length before tokenization (`c2af7a3`). NDK/llama.cpp compilation and device runtime remain unverified in this environment.
 
 **GGUF prompt/context alignment:** removed the accidental 3,072-token hard cutoff; prompt token allocation is now capped at 32,768 and explicitly refuses prompts larger than the configured context before llama decode (`83fe103`). Device quality/performance still needs on-device measurement.
+
+**GGUF JNI model-load boundary:** Kotlin engine now rejects content URIs, missing/non-regular/oversized files and non-GGUF magic before loading the native library (`98fca26`); malformed local path failures are handled before llama.cpp mmap/allocation.
