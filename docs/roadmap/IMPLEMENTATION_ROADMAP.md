@@ -307,3 +307,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Durable workload fingerprint canonicalization:** replaced NUL-joined outbox request fields with SHA-256 length-prefixed UTF-8 fields, preventing ambiguous serialization and preserving exact idempotency comparison (`5f9a832`).
 
 **Outbox fingerprint regression:** added an idempotency test using a literal NUL payload byte and a distinct payload under the same key; verifies byte-exact conflict behavior (`9670be3`, corrected escaped NUL fixture `c163bf8`).
+
+**GGUF native model replacement fail-closed state:** model replacement previously freed the active JNI context but left its pointer/path published if the subsequent native load failed, allowing a stale pointer to be reused. Clears published state before teardown and publishes only a successful nonzero new context; stores the effective GPU-layer value (`1a519cb`).
