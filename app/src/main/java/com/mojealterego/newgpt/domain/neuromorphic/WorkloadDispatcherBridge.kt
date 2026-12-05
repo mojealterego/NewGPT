@@ -21,6 +21,7 @@ class WorkloadDispatcherBridge(
     private val virtualDeadlineUs: (WorkloadRequest) -> Long = { 0L },
     private val dispatchBudgetMs: (WorkloadRequest) -> Double = { it.budgetMs.toDouble() }
     private val outbox: WorkloadOutbox? = null
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     suspend fun execute(request: WorkloadRequest): WorkloadResult {
         try {
@@ -110,7 +111,7 @@ class WorkloadDispatcherBridge(
         val durableOutbox = outbox ?: return result
         if (result !is WorkloadResult.Failure || !result.retryable) return result
         val queued = try {
-            durableOutbox.enqueue(request, System.currentTimeMillis())
+            durableOutbox.enqueue(request, clock())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
