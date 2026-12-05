@@ -6,6 +6,7 @@ import com.mojealterego.newgpt.domain.agent.AgentDefinition
 import com.mojealterego.newgpt.domain.agent.AgentGraphValidator
 import com.mojealterego.newgpt.domain.agent.AgentRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,25 +64,43 @@ class AgentBuilderViewModel @Inject constructor(
                 errors.value = (validation.errors + graph.errors).distinct()
                 return@launch
             }
-            repository.upsert(agent)
-            errors.value = emptyList()
-            manualSelected.value = agent.id
+            try {
+                repository.upsert(agent)
+                errors.value = emptyList()
+                manualSelected.value = agent.id
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errors.value = listOf("Nie udało się trwale zapisać agenta.")
+            }
         }
     }
 
     fun delete(id: String) {
         viewModelScope.launch {
-            repository.delete(id)
-            errors.value = emptyList()
-            manualSelected.value = null
+            try {
+                repository.delete(id)
+                errors.value = emptyList()
+                manualSelected.value = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errors.value = listOf("Nie udało się usunąć agenta.")
+            }
         }
     }
 
     fun reset() {
         viewModelScope.launch {
-            repository.resetToDefaults()
-            errors.value = emptyList()
-            manualSelected.value = null
+            try {
+                repository.resetToDefaults()
+                errors.value = emptyList()
+                manualSelected.value = null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errors.value = listOf("Nie udało się przywrócić agentów domyślnych.")
+            }
         }
     }
 }
