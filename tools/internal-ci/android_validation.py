@@ -22,24 +22,35 @@ FORCE_SIMULATION_ENV = "NEWGPT_FORCE_ANDROID_SIMULATION"
 
 
 def sdk_location() -> Path | None:
-    configured = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
-    candidates = [Path(configured)] if configured else []
+    configured = [
+        os.environ.get("ANDROID_HOME"),
+        os.environ.get("ANDROID_SDK_ROOT"),
+    ]
+    candidates = [Path(value) for value in configured if value]
     candidates.extend([
         Path.home() / "Android" / "Sdk",
         Path("/opt/android-sdk"),
         Path("/usr/lib/android-sdk"),
     ])
-    return next((candidate for candidate in candidates if candidate.is_dir()), None)
+    return next((candidate.resolve() for candidate in candidates if candidate.is_dir()), None)
 
 
-def run_real_gradle(task: str, gradle: str) -> int:
+def sdk_environment(sdk: Path) -> dict[str, str]:
+    """Pass the selected, validated SDK path consistently to Gradle."""
+    env = os.environ.copy()
+    env["ANDROID_HOME"] = str(sdk)
+    env["ANDROID_SDK_ROOT"] = str(sdk)
+    return env
+
+
+def run_real_gradle(task: str, gradle: str, sdk: Path) -> int:
     result = runner.execute({
         "id": "android-real-" + task,
         "name": "Actual Gradle " + task,
         "command": [gradle, "--no-daemon", "--offline", "--stacktrace", task],
         "_resolved_cwd": runner.ROOT,
         "timeout_seconds": 2400,
-    })
+    }, env=sdk_environment(sdk))
     payload = {
         "validation": "REAL_GRADLE",
         "task": task,
@@ -107,7 +118,7 @@ def main() -> int:
     forced = os.environ.get(FORCE_SIMULATION_ENV) == "1"
 
     if gradle and sdk and not forced:
-        return run_real_gradle(task, gradle)
+        return run_real_gradle(task, gradle, sdk)
 
     reason_parts = []
     if not gradle:
