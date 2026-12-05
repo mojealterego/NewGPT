@@ -1,8 +1,6 @@
 package com.mojealterego.newgpt.domain.neuromorphic;
 
 import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -12,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Time budgets are cooperative and best-effort, not hard realtime guarantees.
  */
 public final class NewGptNeuroKernel implements AutoCloseable {
-    public enum Status { COMMITTED, CACHE_HIT, BUDGET_EXCEEDED }
+    public enum Status { COMMITTED, /** Retained for API compatibility; stateful frames are never cache hits. */ CACHE_HIT, BUDGET_EXCEEDED }
     public enum Lane { P_CRITICAL, E_BACKGROUND }
 
     public static final class Result {
