@@ -241,6 +241,32 @@ class RoomWorkloadIdempotencyLedgerTest {
     }
 
     @Test
+    fun redactsLegacyFailureMessageWhenReplayed() = runBlocking {
+        val db = openDatabase()
+        db.workloadLedgerDao().insert(
+            WorkloadLedgerEntity(
+                scopeId = "legacy-redaction",
+                epoch = 1,
+                idempotencyKey = "legacy-key",
+                fingerprint = "fp",
+                resultType = "failure",
+                resultPayload = WorkloadFailure.PERMISSION_DENIED.name,
+                safeMessage = "authorization: Bearer legacy-secret",
+                elapsedMs = 2,
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        val replay = RoomWorkloadIdempotencyLedger(db).executeOnce(
+            "legacy-redaction", 1, "legacy-key", "fp"
+        ) {
+            fail("Persisted terminal result should be replayed")
+            WorkloadResult.Success("unreachable", 0)
+        } as WorkloadResult.Failure
+        assertFalse(replay.safeMessage.contains("legacy-secret"))
+        assertTrue(replay.safeMessage.contains("[REDACTED]"))
+    }
+
+    @Test
     fun concurrentDuplicateCallsExecuteOperationOnce() = runBlocking {
         val ledger = RoomWorkloadIdempotencyLedger(openDatabase())
         val calls = AtomicInteger()
