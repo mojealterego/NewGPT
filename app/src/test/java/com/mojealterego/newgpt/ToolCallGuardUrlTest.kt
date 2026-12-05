@@ -1,0 +1,59 @@
+package com.mojealterego.newgpt
+
+import com.mojealterego.newgpt.domain.cognitive.PolicyEngine
+import com.mojealterego.newgpt.domain.cognitive.ToolCallGuard
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ToolCallGuardUrlTest {
+    private val guard = ToolCallGuard(PolicyEngine())
+
+    @Test
+    fun rejectsLoopbackPrivateLinkLocalAndReservedIpv4Targets() {
+        listOf(
+            "http://127.0.0.1/",
+            "http://10.2.3.4/",
+            "http://172.20.1.1/",
+            "http://192.168.1.1/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://100.64.0.1/",
+            "http://198.18.0.1/",
+            "http://203.0.113.1/"
+        ).forEach { url ->
+            assertFalse("Expected blocked: $url", guard.validateHttpUrl(url).isSuccess)
+        }
+    }
+
+    @Test
+    fun rejectsIpv6LoopbackUniqueLocalAndDocumentationAddresses() {
+        listOf(
+            "http://[::1]/",
+            "http://[fc00::1]/",
+            "http://[fe80::1]/",
+            "http://[2001:db8::1]/"
+        ).forEach { url ->
+            assertFalse("Expected blocked: $url", guard.validateHttpUrl(url).isSuccess)
+        }
+    }
+
+    @Test
+    fun rejectsCredentialsUnsupportedSchemesAndNonstandardPorts() {
+        listOf(
+            "https://user:pass@example.com/",
+            "file:///etc/passwd",
+            "http://example.com:8080/",
+            "http://localhost./"
+        ).forEach { url ->
+            assertFalse("Expected blocked: $url", guard.validateHttpUrl(url).isSuccess)
+        }
+    }
+
+    @Test
+    fun rejectsMalformedAndOversizedUrlsWithoutNetworkAccess() {
+        assertFalse(guard.validateHttpUrl("not a url").isSuccess)
+        assertFalse(guard.validateHttpUrl("https://").isSuccess)
+        assertFalse(guard.validateHttpUrl("https://example.com/" + "x".repeat(2_100)).isSuccess)
+        assertTrue(guard.validateHttpUrl("http://127.0.0.1/").isFailure)
+    }
+}
