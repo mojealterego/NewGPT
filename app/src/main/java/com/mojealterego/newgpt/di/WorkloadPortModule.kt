@@ -75,34 +75,42 @@ object WorkloadPortModule {
     @Singleton
     fun provideWorkloadOutboxReplayer(
         outbox: WorkloadOutbox,
-        executor: WorkloadExecutor
-    ): com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer =
-        com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer(outbox, executor)
+        router: WorkloadExecutorRouter
+    ): com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer {
+        val singleAttemptExecutor = com.mojealterego.newgpt.domain.neuromorphic.WorkloadDeadlineExecutor(
+            router,
+            totalBudgetMs = { request -> request.budgetMs }
+        )
+        return com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer(
+            outbox, singleAttemptExecutor
+        )
+    }
 
     @Provides
     @Singleton
-    fun provideWorkloadExecutor(
+    fun provideWorkloadExecutorRouter(
         hyperRagPort: HyperRagIndexPort,
         idePort: IdeAnalysisPort,
         ledger: RoomWorkloadIdempotencyLedger
-    ): WorkloadExecutor {
-        val routes = WorkloadExecutorRouter(
-            mapOf(
-                com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind.HYPERRAG_INDEX to
-                    HyperRagWorkloadAdapter(hyperRagPort, ledger),
-                com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind.IDE_ANALYSIS to
-                    IdeAnalysisWorkloadAdapter(idePort, ledger)
-            )
+    ): WorkloadExecutorRouter = WorkloadExecutorRouter(
+        mapOf(
+            com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind.HYPERRAG_INDEX to
+                HyperRagWorkloadAdapter(hyperRagPort, ledger),
+            com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind.IDE_ANALYSIS to
+                IdeAnalysisWorkloadAdapter(idePort, ledger)
         )
-        return WorkloadExecutionPipeline.create(
-            adapter = routes,
+    )
+
+    @Provides
+    @Singleton
+    fun provideWorkloadExecutor(router: WorkloadExecutorRouter): WorkloadExecutor =
+        WorkloadExecutionPipeline.create(
+            adapter = router,
             totalBudgetMs = { request ->
                 val perAttempt = request.budgetMs * request.maxAttempts.toLong()
-                val retryAllowance = 10_000L
-                (perAttempt + retryAllowance).coerceAtMost(
+                (perAttempt + 10_000L).coerceAtMost(
                     com.mojealterego.newgpt.domain.neuromorphic.WorkloadDeadlineExecutor.MAX_OPERATION_BUDGET_MS
                 ).coerceAtLeast(request.budgetMs)
             }
         )
-    }
 }
