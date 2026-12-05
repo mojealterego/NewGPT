@@ -146,6 +146,16 @@ class HyperRagWorkloadAdapterTest {
         assertEquals(3, calls)
     }
 
+    @Test fun malformedSurrogateOutputIsClippedBeforeSuccessResult() = runBlocking {
+        val adapter = HyperRagWorkloadAdapter(
+            HyperRagIndexPort { _, _, _, _ -> "stable\uD800tail" },
+            SimulatedLedger()
+        )
+        val result = adapter.execute(request(), WorkloadCancellation { false })
+        assertTrue(result is WorkloadResult.Success)
+        assertEquals("stable", (result as WorkloadResult.Success).outputUtf8)
+    }
+
     @Test fun outputIsBoundedByUtf8BytesWithoutBreakingCodePoints() = runBlocking {
         val oversized = "🙂".repeat(WorkloadRequest.MAX_OUTPUT_BYTES / 4 + 20)
         val adapter = HyperRagWorkloadAdapter(
