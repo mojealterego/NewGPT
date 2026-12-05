@@ -46,6 +46,35 @@ class RunnerContractTests(unittest.TestCase):
         self.assertFalse(gradle_sim["actual_android_compile_performed"])
         self.assertEqual(gradle_sim["tasks_contract_checked"], ["testDebugUnitTest", "assembleDebug"])
 
+    def test_android_validation_adapter_simulates_missing_toolchain_honestly(self):
+        adapter = runner.ROOT / "tools" / "internal-ci" / "android_validation.py"
+        self.assertTrue(adapter.is_file(), "Android validation adapter must exist")
+        env = os.environ.copy()
+        env["NEWGPT_FORCE_ANDROID_SIMULATION"] = "1"
+        for task in ("testDebugUnitTest", "assembleDebug"):
+            proc = subprocess.run(
+                [sys.executable, str(adapter), task],
+                cwd=runner.ROOT,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=20,
+                check=False,
+                shell=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr[-3000:])
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["validation"], "ENGINEERING_SIMULATION")
+            self.assertEqual(payload["result"], "PASS")
+            self.assertEqual(payload["actual_execution_status"], "BLOCKED")
+            self.assertFalse(payload["actual_android_compile_performed"])
+            self.assertFalse(payload["apk_generated"])
+            self.assertTrue(payload["simulated_argv_exact_match"])
+
     def test_summary_has_machine_readable_overall_result(self):
         passed = runner.summarize([
             {"status": "PASS"},
