@@ -47,7 +47,10 @@ class ChatViewModel @Inject constructor(
     private val sendMutex = Mutex()
 
     private val messages = observeMessages(CONVERSATION_ID)
-        .catch { emit(emptyList()) }
+        .catch {
+            errorMessage.value = "Nie można odczytać historii rozmowy."
+            emit(emptyList())
+        }
 
     val state: StateFlow<ChatUiState> = combine(messages, sending, errorMessage) { items, isSending, error ->
         ChatUiState(
@@ -81,6 +84,14 @@ class ChatViewModel @Inject constructor(
     fun clear() {
         if (sending.value) return
         errorMessage.value = null
-        viewModelScope.launch { clearHistory(CONVERSATION_ID) }
+        viewModelScope.launch {
+            try {
+                clearHistory(CONVERSATION_ID)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errorMessage.value = "Nie udało się wyczyścić historii rozmowy."
+            }
+        }
     }
 }
