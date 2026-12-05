@@ -125,6 +125,7 @@ class ChatRepositoryImpl @Inject constructor(
         } else {
             dao.update(aiId, "", true)
         }
+        dao.pruneConversation(conversationId)
 
         val strategy: AiInferenceStrategy = when (config.activeProvider) {
             ProviderType.OPENAI -> openAi
@@ -208,14 +209,17 @@ class ChatRepositoryImpl @Inject constructor(
             }
             val completed = response.toString()
             dao.update(aiId, completed, false)
+            dao.pruneConversation(conversationId)
             completed
         } catch (cancelled: CancellationException) {
             runCatching { dao.update(aiId, CANCELLATION_MARKER, false) }
+            runCatching { dao.pruneConversation(conversationId) }
             throw cancelled
         } catch (_: Exception) {
             // Fixed marker; provider/storage exceptions may contain credentials,
             // request URLs, prompts, or raw response fragments.
             runCatching { dao.update(aiId, INFERENCE_FAILURE_MARKER, false) }
+            runCatching { dao.pruneConversation(conversationId) }
             throw com.mojealterego.newgpt.domain.repository.ChatInferenceException()
         }
 
