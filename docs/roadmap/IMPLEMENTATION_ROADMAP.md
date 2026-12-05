@@ -102,7 +102,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 3 — Runtime/agent orchestration
 
-**Scheduler duration clock:** elapsed report duration now uses `System.nanoTime()` rather than wall clock, preventing negative/incorrect latency when device clock changes (`f61b5e9`).
+**Scheduler duration clock:** elapsed report duration now uses `System.nanoTime()` rather than wall clock, preventing negative/incorrect latency when device clock changes (`f61b5e9`). **Deadlines:** each node attempt has bounded 1..300s timeout (default120s), pipeline deadline bounded1..900s (default10m); timeout maps to safe FAILED/CANCELLED report entries and propagates child cancellation. Regressions cover node and pipeline deadline (`3beabaf`, `5228111`).
 
 **Checkpoint retention:** `CheckpointStore` był nieograniczoną mapą i zachowywał jeden wpis na każdy pipeline run bez TTL/clear. Dodano synchronized bounded store (256 run checkpoints), deterministyczną evikcję najstarszego i test granicy/clear (`1a9dd6e`, `4604711`); lokalny harness `kotlinc 1.9.0` potwierdził cap 256 i eviction indeksów 0..43 z 300 entries: PASS (izolowane, nie Gradle). To nadal checkpoint in-memory, nie durable resume. **Payload hardening:** payload ≤32 KiB UTF-8, ID/stage bounds, malformed UTF-16 fail-closed; resave odświeża LRU insertion order zamiast ufać caller timestamp; regresje invalid/oversize/recency (`763cfe7`, `9e29061`, `b5a7919`); concurrent 1k-save test asserts hard cap; runtime per-agent stage is clipped to contract ≤64 chars to avoid checkpoint failure for valid long agent IDs (`83034f0`).
 - Dispatcher, admission/capacity, cancellation, retry, deadline i izolacja błędów.
