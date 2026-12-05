@@ -144,7 +144,7 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
 
     private fun redactPersistedMessage(value: String): String {
         val credentialPattern = Regex(
-            """(?i)\b(client[_-]?secret|refresh[_-]?token|id[_-]?token|api[_-]?key|access[_-]?token|password|credential|authorization|secret|token)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)"""
+            """(?i)\b(client[_-]?secret|refresh[_-]?token|id[_-]?token|api[_-]?key|access[_-]?token|password|credential|authorization|secret|token)\b(\s*[:=]\s*)(?:Bearer\s+[^\s,;]+|"[^"]*"|'[^']*'|[^\s,;]+)"""
         )
         val withFieldsRedacted = credentialPattern.replace(value) { match ->
             match.groupValues[1] + match.groupValues[2] + "[REDACTED]"
