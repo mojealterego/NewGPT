@@ -94,6 +94,15 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(runner.skip_reason(action, True, failed), "UPSTREAM_ACTION_FAILED")
         self.assertIsNone(runner.skip_reason(action, True, passed))
 
+    def test_main_exit_code_fails_closed_for_unknown_status(self):
+        with patch.object(runner, "execute", return_value={
+            "id": "injected", "name": "injected", "status": "SUCCEEDED",
+            "classification": None, "exit_code": 0, "duration_seconds": 0.0,
+            "output": "",
+        }), patch.object(runner, "persist_report", return_value=runner.ROOT / "report.json"), \
+             patch.object(sys, "argv", ["runner.py"]):
+            self.assertEqual(runner.main(), 1)
+
     def test_command_success_and_failure_are_reported(self):
         success = runner.execute(self.action(["python3", "-c", "print('ok')"]))
         failure = runner.execute(self.action(["python3", "-c", "raise SystemExit(7)"]))
