@@ -153,7 +153,7 @@ class AgentDagScheduler @Inject constructor() {
                         startedAt = receipt.startedAt ?: firstStartedAt,
                         finishedAt = receipt.finishedAt ?: System.currentTimeMillis()
                     )
-                    AgentNodeStatus.FAILED -> lastFailure = receipt.error ?: "Executor reported failure."
+                    AgentNodeStatus.FAILED -> lastFailure = "Executor reported failure."
                     AgentNodeStatus.BLOCKED, AgentNodeStatus.PENDING, AgentNodeStatus.RUNNING -> {
                         return AgentNodeResult(
                             nodeId = node.id, agentId = node.agentId,
