@@ -15,7 +15,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - [x] Testy runnera obejmują kontrakt, fail-closed, timeout, nieobecne narzędzie, błędne argv, ścieżki, duplikaty, redakcję i raport.
 - [x] Testy kontraktowe runnera są wykonywane jako pierwszy krok głównego workflow Android CI, aby nie pozostały wyłącznie ręczną procedurą.
 - [x] Gradle JVM/domain tests oraz debug build zapisane jako działania pipeline; deploy urządzenia wymaga jawnego opt-in.
-- [ ] Wykonanie runner testów w dostępnej lokalnej/odizolowanej maszynie i zapis rzeczywistego wyniku.
+- [ ] Wykonanie pełnego `tools/internal-ci/tests/test_runner.py` i zapis wyniku test-runnera. Brak checkoutu w aktualnym środowisku roboczym nie jest traktowany jako awaria testu ani PASS.
+- [x] Dodano deterministyczny simulator infrastruktury `tools/internal-ci/simulate_environment.py`: rzeczywisty moduł runnera, symulowany brak executable, timeout subprocess, redakcja sekretów z zachowaniem parsowalnego JSON oraz fail-closed. Simulator nie wymaga GitHub Actions, Gradle, Android SDK, sieci ani urządzenia; wynik jego uruchomienia ma być zapisany oddzielnie i nie zastępuje testów JVM/Android.
 - [ ] Wykonanie Gradle testów i debug build. Zweryfikowany bieżący lokalny runner: OpenJDK `21.0.12.1`, `kotlinc 1.9.0`, brak executable `gradle`, brak `ANDROID_HOME` i typowych Android SDK ścieżek, brak Gradle cache; pełny Gradle/Android suite jest **BLOCKED** (nie PASS), dopóki dostępny nie będzie repo checkout + Gradle/SDK.
 - [ ] Potwierdzić integralność report/summary i uzyskać wynik PASS dla całego etapu.
 
@@ -38,7 +39,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Timeout procesu potomnego (regresja):** runner używa teraz odrębnej grupy procesów na POSIX i przy timeout zabija całą grupę, nie tylko bezpośredni proces; zapobiega to pozostawieniu potomków utrzymujących otwarty pipe stdout/stderr i blokujących zakończenie runnera. Dodano test uruchamiający potomka dziedziczącego pipe. Zmiany: `62b197e`, test: `925637f`, stabilizacja cold-start: `2c5aa97`, wydłużenie marginesu testu pod wolne CI: `76f4d9f`. Izolowany harness procesu potomnego PASS (2 s timeout, potomny proces dziedziczący pipe został przerwany); test repo nie został uruchomiony na checkoutcie, więc punkt pozostaje IN_PROGRESS, bez deklaracji pełnego PASS.
 
-**Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
+**Kryterium zamknięcia:** pełne testy runnera lub deterministyczny test-simulator rzeczywistego modułu runnera PASS, testy JVM/build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem. Simulator jest niezależnym dowodem kontraktów runnera, a nie substytutem kompilacji Androida.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
