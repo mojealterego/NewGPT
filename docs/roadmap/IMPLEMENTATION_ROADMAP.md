@@ -35,7 +35,9 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
-**Audyt kontraktu agent DAG (praca rozpoczęta w punkcie 2):** zastąpiono rekurencyjne wykrywanie cykli algorytmem Kahn O(V+E), dodano jawne limity registry/ID/handoff/tools/skills oraz kontrolę duplikatów/self-handoff. Regresje obejmują 3000-węzłowy cykl bez rekurencji i registry ponad limit (`739dfd1`, `1d21d93`). Testy nie zostały uruchomione w pełnym repozytorium; nie oznaczono tego jako PASS.
+**Audyt kontraktu agent DAG (praca rozpoczęta w punkcie 2):** zastąpiono rekurencyjne wykrywanie cykli algorytmem Kahn O(V+E), dodano jawne limity registry/ID/handoff/tools/skills oraz kontrolę duplikatów/self-handoff. Regresje obejmują 3000-węzłowy cykl bez rekurencji i registry ponad limit (`739dfd1`, `1d21d93`).
+
+**Rozszerzenie walidacji danych trwałych:** `validateGraph` sprawdza również długości nazw, opisów, system promptów oraz deklaracji tools/skills przed budową grafu. Dodano regresję dla promptu ponad 32 KiB (`7fab486`, `86451cf`). Testy nie zostały uruchomione w pełnym repozytorium; nie oznaczono tego jako PASS.
 - Zmapować moduły, publiczne API, zależności i aktualne testy.
 - Ustalić stan kompilacji, testów i błędów bazowych.
 - Uzupełnić brakujące testy krytycznych kontraktów; bez refaktoryzacji poza zakresem punktu.
