@@ -127,9 +127,20 @@ class BitemporalMemoryStore @Inject constructor(
         val backup = File(file.path + ".bak")
         if (!file.exists() && !backup.exists()) return emptyList()
         return try {
-            val bytes = atomicFile.openRead().use { it.readBytes() }
-            if (bytes.size > MAX_FILE_BYTES) {
-                throw MemoryPersistenceException("Memory file exceeds the safe read limit; source preserved.")
+            val bytes = atomicFile.openRead().use { input ->
+                val output = java.io.ByteArrayOutputStream(minOf(file.length(), MAX_FILE_BYTES.toLong()).toInt())
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_FILE_BYTES) {
+                        throw MemoryPersistenceException("Memory file exceeds the safe read limit; source preserved.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
             }
             json.decodeFromString<MemoryState>(String(bytes, Charsets.UTF_8)).items
         } catch (failure: MemoryPersistenceException) {
