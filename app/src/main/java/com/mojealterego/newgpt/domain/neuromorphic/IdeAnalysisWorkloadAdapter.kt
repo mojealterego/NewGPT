@@ -73,9 +73,8 @@ class IdeAnalysisWorkloadAdapter(
         require(extension in ALLOWED_EXTENSIONS) { "Unsupported source extension." }
     }
 
-    private fun fingerprint(path: String, source: String, mode: WorkloadExecutionMode): String {
-        val bytes = (mode.name + "\u0000" + path + "\u0000" + source).toByteArray(Charsets.UTF_8)
-        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun fingerprint(path: String, source: String, mode: WorkloadExecutionMode): String =
+        WorkloadFingerprint.sha256(mode.name, path, source)
     }
 
     private fun truncateUtf8(value: String, maximumBytes: Int): String =
