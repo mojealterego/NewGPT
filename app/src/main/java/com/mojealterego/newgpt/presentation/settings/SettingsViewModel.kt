@@ -60,17 +60,21 @@ class SettingsViewModel @Inject constructor(
 
     fun importGguf(uri: Uri, onDone: (String) -> Unit) {
         viewModelScope.launch {
-            runCatching { ggufImporter.import(uri) }
-                .onSuccess { file ->
-                    secureSettings.update(
-                        config.value.copy(
-                            localModelPath = file.absolutePath,
-                            activeProvider = com.mojealterego.newgpt.domain.model.ProviderType.LOCAL_GGUF
-                        )
+            val result = runCatching {
+                val file = ggufImporter.import(uri)
+                secureSettings.update(
+                    config.value.copy(
+                        localModelPath = file.absolutePath,
+                        activeProvider = com.mojealterego.newgpt.domain.model.ProviderType.LOCAL_GGUF
                     )
-                    onDone("Zaimportowano GGUF do pamięci aplikacji: " + file.name)
-                }
-                .onFailure { onDone("Błąd importu GGUF: plik nie został zapisany.") }
+                )
+                file
+            }
+            result.onSuccess { file ->
+                onDone("Zaimportowano GGUF do pamięci aplikacji: " + file.name)
+            }.onFailure {
+                onDone("Błąd importu GGUF: plik nie został zapisany.")
+            }
         }
     }
 
