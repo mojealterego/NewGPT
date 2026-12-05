@@ -11,6 +11,7 @@ import com.mojealterego.newgpt.data.local.gguf.GgufModelFileImporter
 import com.mojealterego.newgpt.data.remote.HuggingFaceModelService
 import com.mojealterego.newgpt.domain.model.ProviderConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -52,7 +53,7 @@ class SettingsViewModel @Inject constructor(
 
     fun importRag(uri: Uri, onDone: (String) -> Unit) {
         viewModelScope.launch {
-            runCatching { rag.importUri(uri) }
+            safeResult { rag.importUri(uri) }
                 .onSuccess(onDone)
                 .onFailure { onDone("Błąd RAG: dokument nie został zaimportowany.") }
         }
@@ -60,7 +61,7 @@ class SettingsViewModel @Inject constructor(
 
     fun importGguf(uri: Uri, onDone: (String) -> Unit) {
         viewModelScope.launch {
-            val result = runCatching {
+            val result = safeResult {
                 val file = ggufImporter.import(uri)
                 secureSettings.update(
                     config.value.copy(
@@ -80,7 +81,7 @@ class SettingsViewModel @Inject constructor(
 
     fun clearRag(onDone: (String) -> Unit) {
         viewModelScope.launch {
-            runCatching { rag.clear() }
+            safeResult { rag.clear() }
                 .onSuccess { onDone("Indeks RAG wyczyszczony.") }
                 .onFailure { onDone("Nie udało się wyczyścić indeksu RAG.") }
         }
@@ -94,7 +95,7 @@ class SettingsViewModel @Inject constructor(
         onDone: (String) -> Unit
     ) {
         viewModelScope.launch {
-            val result = runCatching {
+            val result = safeResult {
                 val file = hf.download(repoId, fileName, revision, token.ifBlank { null }) { _, _ -> }
                 secureSettings.update(
                     config.value.copy(
@@ -109,3 +110,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 }
+
+private suspend fun <T> safeResult(block: suspend () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Result.failure(failure)
+    }
