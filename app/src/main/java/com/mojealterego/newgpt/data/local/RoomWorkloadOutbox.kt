@@ -157,7 +157,7 @@ class RoomWorkloadOutbox @Inject constructor(
                 val dao = database.workloadOutboxDao()
                 dao.deleteExpired(nowEpochMs - RETENTION_MILLIS)
                 dao.deadLetterExhausted(nowEpochMs)
-                val fingerprint = fingerprint(request)
+                val fingerprint = requestFingerprint(request)
                 val existing = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
                 if (existing != null) {
                     return@withTransaction if (existing.fingerprint == fingerprint) {
@@ -329,10 +329,11 @@ class RoomWorkloadOutbox @Inject constructor(
             .countUpTo(payloadUtf8, WorkloadRequest.MAX_INPUT_BYTES.toLong())
             ?: throw IllegalArgumentException("Persisted outbox payload is malformed.")
         require(payloadBytes == actualBytes) { "Persisted outbox payload byte count is inconsistent." }
+        require(fingerprint == requestFingerprint(request)) { "Persisted outbox request fingerprint is inconsistent." }
         return request
     }
 
-    private fun fingerprint(request: WorkloadRequest): String {
+    private fun requestFingerprint(request: WorkloadRequest): String {
         val canonical = listOf(
             request.workloadId, request.idempotencyKey, request.kind.name,
             request.scopeId, request.epoch.toString(), request.mode.name,
