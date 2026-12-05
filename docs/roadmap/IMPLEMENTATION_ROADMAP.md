@@ -245,3 +245,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Authorization Bearer audit edge case:** expanded keyed-secret redaction to consume the entire `Authorization: Bearer <token>` value rather than only the `Bearer` word, which could otherwise leave the actual token in the event (`4c66aee`, regression `aa0e582`).
 
 **Final audit regex harness:** exact current Kotlin raw-string pattern now passes keyed unquoted, quoted-with-whitespace, `Authorization: Bearer`, and standalone Bearer cases with no token remnants (`kotlinc` isolated PASS).
+
+**Cognitive decision graph bounds:** `CognitiveRuntime` accepted non-finite confidence/cost/risk, arbitrary parent references and unlimited cycle growth; labels used UTF-16 truncation. Added code-point-safe labels, finite/clamped scores, validated parent IDs/count, 1,024-node/4,096-candidate ceilings and invalid-candidate filtering in selection, with tests (`b30a014`, `6e397ac`, assertion cleanup `83846eb`, `5b863cb`).
