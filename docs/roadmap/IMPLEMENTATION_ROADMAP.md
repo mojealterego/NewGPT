@@ -483,3 +483,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Single-agent graph validation ordering:** the `validate(agent, all)` overload now validates all supplied registry definitions before constructing its ID set, closing the same oversized-ID hashing path outside `validateGraph` (`0ae2d9f`).
 
 **Pipeline planner identity bounds:** root agent IDs were deduplicated and plan/node operation IDs regex-matched before explicit length checks; now bounded grammar is applied first to root IDs and plan/node keys. Added million-character root/key regressions (`0af6d89`, `6686f74`).
+
+**Agent definition whitespace scan bound:** moved name/system-prompt length checks ahead of `isBlank()`, preventing oversized persisted fields from forcing full-string whitespace scans before rejection (`b03e58d`).
