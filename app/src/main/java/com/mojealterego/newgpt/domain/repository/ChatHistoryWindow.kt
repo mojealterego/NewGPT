@@ -13,7 +13,9 @@ object ChatHistoryWindow {
     fun select(messagesInChronologicalOrder: List<Message>): List<Message> {
         val selected = ArrayDeque<Message>()
         var retainedBytes = 0L
-        messagesInChronologicalOrder.asReversed()\n            .filterNot { it.isPending || (!it.isUser && it.content.isBlank()) }\n            .take(MAX_MESSAGES).forEach { message ->
+        messagesInChronologicalOrder.asReversed()
+            .filterNot { it.isPending || (!it.isUser && it.content.isBlank()) }
+            .take(MAX_MESSAGES).forEach { message ->
             val bytes = Utf8ByteLength.countUpTo(message.content, MAX_MESSAGE_BYTES.toLong()) ?: return@forEach
             if (retainedBytes + bytes > MAX_TOTAL_BYTES) return@forEach
             selected.addFirst(message)
