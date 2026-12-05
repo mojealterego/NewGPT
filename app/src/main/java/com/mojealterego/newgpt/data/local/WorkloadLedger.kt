@@ -62,7 +62,9 @@ interface WorkloadLedgerDao {
  * Room-backed idempotency ledger. A single process mutex serializes calls before
  * they enter Room; Room's transaction provides atomic persistence across process
  * restarts and concurrent database callers. Only successful or terminal results
- * are retained; retryable failures never poison a key.
+ * are retained; retryable failures never poison a key. Entries expire after 30 days
+ * and the table is pruned in deterministic 1k-row batches at its 10k high-water mark;
+ * after expiry/eviction the caller must not reuse an old operation key.
  *
  * The operation executes inside the DB transaction so a crash before commit
  * rolls back the result record. Side effects in an external provider still need
