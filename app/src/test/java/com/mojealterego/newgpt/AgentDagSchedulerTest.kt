@@ -10,6 +10,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.delay
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -136,6 +137,43 @@ class AgentDagSchedulerTest {
             }
             assertTrue(job.await().success)
         }
+    }
+
+    @Test
+    fun nodeDeadlineConvertsTimeoutIntoBoundedFailureResult() = runBlocking {
+        val report = AgentDagScheduler().execute(
+            AgentExecutionPlan(nodes = listOf(
+                AgentExecutionNode(id = "slow-node", agentId = "a", input = "", maxRetries = 0)
+            )),
+            maxNodeDurationMillis = 1_000L,
+            maxPipelineDurationMillis = 5_000L
+        ) { node, _ ->
+            delay(2_000L)
+            AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED)
+        }
+        assertFalse(report.success)
+        assertEquals(AgentNodeStatus.FAILED, report.results.single().status)
+        assertTrue(report.results.single().error.orEmpty().contains("deadline"))
+    }
+
+    @Test
+    fun pipelineDeadlineCancelsRunningAndPendingNodesButReturnsReport() = runBlocking {
+        val plan = AgentExecutionPlan(nodes = (0 until 5).map { index ->
+            AgentExecutionNode(id = "node-$index", agentId = "a", input = "")
+        })
+        val report = AgentDagScheduler().execute(
+            plan,
+            maxParallel = 2,
+            maxNodeDurationMillis = 5_000L,
+            maxPipelineDurationMillis = 1_000L
+        ) { node, _ ->
+            delay(5_000L)
+            AgentNodeResult(node.id, node.agentId, AgentNodeStatus.SUCCEEDED)
+        }
+        assertFalse(report.success)
+        assertEquals(5, report.results.size)
+        assertTrue(report.results.all { it.status == AgentNodeStatus.CANCELLED })
+        assertTrue(report.results.all { it.error.orEmpty().contains("deadline") })
     }
 
     @Test
