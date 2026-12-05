@@ -357,3 +357,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Local model registry lookup CPU bound:** explicit ID/capability length limits now precede regex and map operations; oversized remove/search inputs short-circuit (`57f122c`).
 
 **Local model registry bound tests:** added invalid overlength model ID/capability and oversized capability lookup/removal regressions (`64e02c8`).
+
+**Audit redaction regex resource cap:** source detail is now code-point bounded before secret regex evaluation, preventing arbitrarily large strings from driving redaction CPU while preserving bounded diagnostic text (`dbfe850`).
