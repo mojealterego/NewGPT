@@ -36,7 +36,7 @@ def run_real_gradle(task: str, gradle: str) -> int:
     result = runner.execute({
         "id": "android-real-" + task,
         "name": "Actual Gradle " + task,
-        "command": [gradle, "--no-daemon", "--stacktrace", task],
+        "command": [gradle, "--no-daemon", "--offline", "--stacktrace", task],
         "_resolved_cwd": runner.ROOT,
         "timeout_seconds": 2400,
     })
