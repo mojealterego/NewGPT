@@ -118,7 +118,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 4 — Pamięć i synchronizacja offline-first
 
-**Workload ledger retention:** Room idempotency rows now expire after 30 days and capacity pressure prunes oldest 1k rows once at 10k; tests cover expiry re-execution and cap behavior (`de6d87c`, `484e2e0`, `39214f9`, `03c2da7`, `db82e03`); Room test fixture now supplies the full v1→v5 migration chain. Idempotency durability is intentionally bounded by retention/capacity; after eviction, callers must not reuse old keys.
+**Workload ledger retention:** Room idempotency rows now expire after 30 days and capacity pressure prunes oldest 1k rows once at 10k; tests cover expiry re-execution and cap behavior (`de6d87c`, `484e2e0`, `39214f9`, `03c2da7`, `db82e03`); Room test fixture now supplies the full v1→v5 migration chain. Idempotency durability is intentionally bounded by retention/capacity; after eviction, callers must not reuse old keys. Scope/key syntax, fingerprint size and non-negative epoch are validated before entering the transaction (`92f1607`, `0d0ecaf`).
 
 **Local RAG store:** `documents.json` miał niezabezpieczony read-modify-write, nonatomic write i corrupt JSON → empty list; import czytał cały plik bez cap, retrieval robił regex count i nie limitował doc count. Wprowadzono mutex, AtomicFile, fail-closed read, 100 docs/256 KiB chars/doc/16 MiB state, bounded stream import, capped terms/occurrences/snippets, tests concurrency/corrupt/clear (`2a0b4b4`, `5cce05c`, `02c1a6b`).
 
