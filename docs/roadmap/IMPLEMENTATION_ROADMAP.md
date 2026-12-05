@@ -301,3 +301,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Offline IDE analysis identifier/path validation:** workspace identifiers now use a bounded portable allowlist and UTF-8 byte budget; paths reject Windows drive/colon forms, control characters, malformed UTF-16, traversal and oversized encodings. Regression tests cover `C:/` and control-bearing workspace IDs (`e4794e0`, `a96d3a5`).
 
 **Semantic index identifier CPU bound:** ID validation now rejects overlength identifiers before regex evaluation (`a72a6b9`).
+
+**Chat repository compile/import correction:** source inspection found the newly introduced Unicode helper referenced unqualified without its import (and a remaining UTF-16 `.take()` on RAG labels). Added import and code-point-safe label clipping (`8bf57d8`).
