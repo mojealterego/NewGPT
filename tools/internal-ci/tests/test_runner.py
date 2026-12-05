@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import runner
+import deploy_debug
 
 
 class RunnerContractTests(unittest.TestCase):
@@ -170,6 +171,32 @@ class RunnerContractTests(unittest.TestCase):
         deployment = actions[-1]
         self.assertEqual(deployment["opt_in_flag"], "deploy-device")
         self.assertTrue(deployment["requires_success"])
+        self.assertEqual(deployment["command"], [
+            "python3", "tools/internal-ci/deploy_debug.py"
+        ])
+
+    def test_deploy_adapter_blocks_without_real_toolchain(self):
+        with patch.object(deploy_debug.shutil, "which", return_value=None), \
+             patch.object(deploy_debug, "sdk_location", return_value=None), \
+             patch.object(deploy_debug.subprocess, "run") as run:
+            self.assertEqual(deploy_debug.main(), 2)
+        run.assert_not_called()
+
+    def test_deploy_adapter_never_installs_stale_apk_after_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            apk = Path(temp) / "app-debug.apk"
+            apk.write_bytes(b"stale artifact")
+            os.utime(apk, ns=(1, 1))
+            with patch.object(deploy_debug, "APK", apk), \
+                 patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
+                 patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
+                 patch.object(deploy_debug.time, "time_ns", return_value=100), \
+                 patch.object(deploy_debug.subprocess, "run", return_value=subprocess.CompletedProcess(
+                     args=["gradle"], returncode=0, stdout="BUILD SUCCESSFUL"
+                 )) as run:
+                self.assertEqual(deploy_debug.main(), 1)
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0][0], "gradle")
 
     def test_device_deployment_requires_opt_in_and_all_checks_pass(self):
         action = {"id": "device", "opt_in_flag": "deploy-device", "requires_success": True}
