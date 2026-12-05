@@ -110,7 +110,7 @@ class AgentRuntime @Inject constructor(
             if (!verification.accepted) {
                 AgentNodeResult(
                     node.id, node.agentId, AgentNodeStatus.FAILED,
-                    error = "Supervisor rejected output: " + verification.reasons.joinToString(","),
+                    error = ("Supervisor rejected output: " + verification.reasons.joinToString(",")).take(AgentNodeResult.MAX_ERROR_CHARS),
                     retryable = false
                 )
             } else {
