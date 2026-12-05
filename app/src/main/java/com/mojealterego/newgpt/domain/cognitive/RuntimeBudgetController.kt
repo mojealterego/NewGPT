@@ -14,6 +14,7 @@ data class RuntimeBudget(
 @Singleton
 class RuntimeBudgetController @Inject constructor() {
     fun budget(complexity: Float, latencySensitive: Boolean): RuntimeBudget {
+        require(complexity.isFinite()) { "complexity must be finite." }
         val c = complexity.coerceIn(0f, 1f)
         return RuntimeBudget(
             maxTokens = if (latencySensitive) 2048 else (4096 + (c * 12288).toInt()),
