@@ -10,13 +10,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readRemaining
 import io.ktor.utils.io.core.readBytes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withTimeout
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,14 +26,7 @@ class WebAccessService @Inject constructor(
     }
 
     suspend fun fetch(url: String): String {
-        val safeUrl = try {
-            withTimeout(URL_VALIDATION_TIMEOUT_MS) {
-                withContext(Dispatchers.IO) { guard.validateHttpUrl(url).getOrThrow() }
-            }
-        } catch (timeout: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            throw IOException("Outbound URL validation timed out.", timeout)
-        }
+        val safeUrl = guard.validateHttpUrl(url).getOrThrow()
         val response = client.get(safeUrl) {
             header(HttpHeaders.UserAgent, "NewGPT-Mojealterego/2.0")
         }
@@ -74,7 +60,6 @@ class WebAccessService @Inject constructor(
     }
 
     companion object {
-        private const val URL_VALIDATION_TIMEOUT_MS = 5_000L
         private const val MAX_HTML_BYTES = 512 * 1024
         private const val MAX_EXTRACTED_CHARS = 20_000
     }
