@@ -23,6 +23,7 @@ class ExecutionAudit @Inject constructor() {
     companion object {
         const val MAX_EVENTS = 2_000
         const val MAX_DETAIL_CHARS = 512
+        const val MAX_DETAIL_INPUT_CHARS = 8_192
         const val MAX_ACTOR_CHARS = 128
         const val MAX_ACTION_CHARS = 64
         const val MAX_CAPABILITY_CHARS = 128
@@ -38,8 +39,11 @@ class ExecutionAudit @Inject constructor() {
 
     @Synchronized
     fun record(event: AuditEvent) {
+        val boundedDetail = Utf8ByteLength.truncateToCodePoints(
+            event.detail, MAX_DETAIL_INPUT_CHARS
+        )
         val safeDetail = Utf8ByteLength.truncateToCodePoints(
-            redact(event.detail), MAX_DETAIL_CHARS
+            redact(boundedDetail), MAX_DETAIL_CHARS
         )
         events.addLast(event.copy(
             id = Utf8ByteLength.truncateToCodePoints(event.id, MAX_ID_CHARS),
