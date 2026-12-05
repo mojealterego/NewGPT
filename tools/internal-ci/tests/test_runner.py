@@ -218,5 +218,17 @@ class RunnerContractTests(unittest.TestCase):
         execute.assert_not_called()
 
 
+    def test_report_persistence_failure_forces_nonzero_pipeline_exit(self):
+        passing = {
+            "id": "injected", "name": "injected", "status": "PASS",
+            "classification": None, "exit_code": 0, "duration_seconds": 0.0,
+            "output": "",
+        }
+        with patch.object(runner, "execute", return_value=passing), \
+             patch.object(runner, "persist_report", side_effect=OSError("disk unavailable")), \
+             patch.object(sys, "argv", ["runner.py"]):
+            self.assertEqual(runner.main(), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
