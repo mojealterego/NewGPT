@@ -2,17 +2,12 @@ package com.mojealterego.newgpt
 
 import com.mojealterego.newgpt.domain.cognitive.PolicyEngine
 import com.mojealterego.newgpt.domain.cognitive.ToolCallGuard
-import com.mojealterego.newgpt.domain.cognitive.PublicAddressResolver
-import java.net.InetAddress
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ToolCallGuardUrlTest {
-    private val publicResolver = PublicAddressResolver {
-        listOf(InetAddress.getByName("8.8.8.8"))
-    }
-    private val guard = ToolCallGuard(PolicyEngine(), publicResolver)
+    private val guard = ToolCallGuard(PolicyEngine())
 
     @Test
     fun rejectsLoopbackPrivateLinkLocalAndReservedIpv4Targets() {
@@ -50,20 +45,9 @@ class ToolCallGuardUrlTest {
     }
 
     @Test
-    fun rejectsDnsNamesThatResolveToPrivateOrMixedAddresses() {
-        val privateResolver = PublicAddressResolver {
-            listOf(InetAddress.getByName("127.0.0.1"))
-        }
-        val mixedResolver = PublicAddressResolver {
-            listOf(InetAddress.getByName("8.8.8.8"), InetAddress.getByName("10.0.0.2"))
-        }
-        assertFalse(ToolCallGuard(PolicyEngine(), privateResolver)
-            .validateHttpUrl("https://dns-fixture.invalid/").isSuccess)
-        assertFalse(ToolCallGuard(PolicyEngine(), mixedResolver)
-            .validateHttpUrl("https://dns-fixture.invalid/").isSuccess)
+    fun acceptsSyntacticallyValidDnsNamesForSocketTimePolicy() {
         assertTrue(guard.validateHttpUrl("https://dns-fixture.invalid/").isSuccess)
     }
-
     @Test
     fun acceptsPublicIpLiteralsWithoutPerformingDnsLookup() {
         assertTrue(guard.validateHttpUrl("https://8.8.8.8/dns-query").isSuccess)
