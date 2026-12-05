@@ -60,7 +60,7 @@
         "python3",
         "tools/internal-ci/deploy_debug.py"
       ],
-      "timeout_seconds": 180,
+      "timeout_seconds": 2700,
       "opt_in_flag": "deploy-device",
       "requires_success": true
     }
