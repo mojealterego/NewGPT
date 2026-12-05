@@ -86,34 +86,8 @@ class AgentRuntime @Inject constructor(
         require(agentIds.isNotEmpty()) { "Pipeline wymaga co najmniej jednego agenta." }
 
         val registry = agents.agents.first()
-        val graph = AgentGraphValidator.validateGraph(registry)
-        check(graph.valid) { graph.errors.joinToString(" ") }
-
-        val byId = registry.associateBy { it.id }
-        val selected = LinkedHashSet<String>()
-
-        fun expand(id: String, depth: Int) {
-            require(depth <= 16) { "Pipeline przekracza maksymalną głębokość 16." }
-            if (!selected.add(id)) return
-            val agent = byId[id] ?: error("Nie znaleziono agenta w pipeline: " + id)
-            check(agent.enabled) { "Agent jest wyłączony: " + agent.name }
-            agent.handoffs.forEach { expand(it, depth + 1) }
-        }
-
-        agentIds.forEach { expand(it, 0) }
-
-        val nodes = selected.map { id ->
-            val agent = byId.getValue(id)
-            AgentExecutionNode(
-                id = id,
-                agentId = id,
-                dependsOn = agent.handoffs.filter { it in selected },
-                input = prompt,
-                maxRetries = 1
-            )
-        }
-        val plan = AgentExecutionPlan(nodes = nodes)
-        checkpoints.save(ExecutionCheckpoint(plan.id, "planned", "nodes=" + nodes.size))
+        val plan = AgentPipelinePlanner.createPlan(agentIds, registry, prompt, maxRetries = 1)
+        checkpoints.save(ExecutionCheckpoint(plan.id, "planned", "nodes=" + plan.nodes.size))
 
         val report = scheduler.execute(plan, maxParallel = 4) { node, previous ->
             val dependencyOutput = node.dependsOn.mapNotNull { previous[it]?.output }
