@@ -263,6 +263,7 @@ class RoomWorkloadOutbox @Inject constructor(
                         claimed.toRequest(), token, claimed.attemptCount, claimed.leaseUntilEpochMs
                     )
                 }
+                return@withTransaction null
             }
         }
     }
