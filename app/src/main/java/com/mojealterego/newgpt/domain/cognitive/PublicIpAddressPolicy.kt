@@ -14,7 +14,7 @@ object PublicIpAddressPolicy {
                 a == 0 || a == 10 || a == 127 -> false
                 a == 169 && b == 254 -> false
                 a == 172 && b in 16..31 -> false
-                a == 192 && (b == 168 || (b == 0 && c <= 2) || (b == 88 && c == 99)) -> false
+                a == 192 && (b == 168 || (b == 0 && c <= 2 && !(c == 0 && (bytes[3] == 9 || bytes[3] == 10))) || (b == 88 && c == 99)) -> false
                 a == 198 && (b == 18 || b == 19 || (b == 51 && c == 100)) -> false
                 a == 203 && b == 0 && c == 113 -> false
                 a == 100 && b in 64..127 -> false
