@@ -1,32 +1,16 @@
 package com.mojealterego.newgpt.domain.agent
 
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
+
 object AgentGraphValidator {
     data class Result(val valid: Boolean, val errors: List<String>)
 
     fun validate(agent: AgentDefinition, all: List<AgentDefinition>): Result {
-        val errors = buildList {
-            if (agent.id.isBlank() || agent.id.length > MAX_ID_LENGTH) {
-                add("ID agenta musi mieć 1..$MAX_ID_LENGTH znaków.")
-            }
-            if (agent.name.isBlank() || agent.name.length > MAX_NAME_LENGTH) {
-                add("Nazwa agenta musi mieć 1..$MAX_NAME_LENGTH znaków.")
-            }
-            if (agent.systemPrompt.isBlank() || agent.systemPrompt.length > MAX_PROMPT_LENGTH) {
-                add("System prompt musi mieć 1..$MAX_PROMPT_LENGTH znaków.")
-            }
-            if (agent.handoffs.size > MAX_HANDOFFS) add("Agent przekracza limit handoffów.")
-            if (agent.handoffs.any { it == agent.id }) add("Agent nie może przekazywać zadania sam do siebie.")
-            if (agent.handoffs.distinct().size != agent.handoffs.size) add("Lista handoffs zawiera duplikaty.")
-            if (agent.tools.size > MAX_DECLARATIONS || agent.skills.size > MAX_DECLARATIONS) {
-                add("Agent przekracza limit deklaracji tools/skills.")
-            }
-            if (agent.tools.distinct().size != agent.tools.size) add("Lista tools zawiera duplikaty.")
-            if (agent.skills.distinct().size != agent.skills.size) add("Lista skills zawiera duplikaty.")
-            agent.tools.filter { AgentToolCatalog.find(it) == null }.forEach { add("Nieznane tool: $it") }
-            val ids = all.map { it.id }.toSet()
-            agent.handoffs.filterNot { it in ids }.forEach { add("Nieznany handoff: $it") }
-            if (all.count { it.id == agent.id } > 1) add("ID agenta musi być unikalne.")
-        }
+        val errors = mutableListOf<String>()
+        validateDefinition(agent, errors)
+        if (all.count { it.id == agent.id } > 1) addError(errors, "Agent ID must be unique.")
+        val ids = all.map { it.id }.toSet() + agent.id
+        agent.handoffs.filterNot { it in ids }.forEach { addError(errors, "Unknown agent handoff.") }
         return Result(errors.isEmpty(), errors)
     }
 
@@ -37,51 +21,23 @@ object AgentGraphValidator {
     fun validateGraph(all: List<AgentDefinition>): Result {
         val errors = mutableListOf<String>()
         if (all.size > MAX_AGENTS) {
-            return Result(false, listOf("Registry przekracza limit $MAX_AGENTS agentów."))
+            return Result(false, listOf("Registry exceeds the safe agent count."))
         }
 
         val byId = LinkedHashMap<String, AgentDefinition>(all.size)
         all.forEach { agent ->
-            if (agent.id.isBlank() || agent.id.length > MAX_ID_LENGTH) {
-                errors += "Agent ma nieprawidłowe ID."
-            }
-            if (agent.name.isBlank() || agent.name.length > MAX_NAME_LENGTH) {
-                errors += "Agent ma nieprawidłową nazwę."
-            }
-            if (agent.description.length > MAX_DESCRIPTION_LENGTH) {
-                errors += "${agent.name}: opis przekracza limit."
-            }
-            if (agent.systemPrompt.isBlank() || agent.systemPrompt.length > MAX_PROMPT_LENGTH) {
-                errors += "${agent.name}: system prompt jest pusty lub przekracza limit."
-            }
-            if (agent.tools.any { it.isBlank() || it.length > MAX_DECLARATION_LENGTH } ||
-                agent.skills.any { it.isBlank() || it.length > MAX_DECLARATION_LENGTH }) {
-                errors += "${agent.name}: deklaracja tool/skill ma nieprawidłowy rozmiar."
-            }
+            validateDefinition(agent, errors)
             if (byId.putIfAbsent(agent.id, agent) != null) {
-                errors += "Registry zawiera zduplikowane ID: '${agent.id}'."
+                addError(errors, "Registry contains duplicate agent IDs.")
             }
-            if (agent.handoffs.size > MAX_HANDOFFS) {
-                errors += "${agent.name}: przekroczono limit handoffów."
-            }
-            if (agent.handoffs.distinct().size != agent.handoffs.size) {
-                errors += "${agent.name}: lista handoffs zawiera duplikaty."
-            }
-            if (agent.id in agent.handoffs) {
-                errors += "${agent.name}: agent nie może przekazywać zadania sam do siebie."
-            }
-            if (agent.tools.size > MAX_DECLARATIONS || agent.skills.size > MAX_DECLARATIONS) {
-                errors += "${agent.name}: przekroczono limit tools/skills."
-            }
-            agent.tools.filter { AgentToolCatalog.find(it) == null }
-                .forEach { errors += "${agent.name}: nieznane tool '$it'." }
         }
+        if (errors.isNotEmpty()) return Result(false, errors)
 
         all.forEach { agent ->
             agent.handoffs.filterNot { it in byId }
-                .forEach { errors += "${agent.name}: nieznany handoff '$it'." }
+                .forEach { addError(errors, "Agent references an unknown handoff.") }
         }
-        if (errors.isNotEmpty()) return Result(false, errors.distinct())
+        if (errors.isNotEmpty()) return Result(false, errors)
 
         val indegree = HashMap<String, Int>(all.size)
         val successors = HashMap<String, MutableList<String>>(all.size)
@@ -105,16 +61,59 @@ object AgentGraphValidator {
                 if (remaining == 0) ready.addLast(dependent)
             }
         }
-        if (visitedCount != all.size) errors += "Wykryto cykl handoffów w registry."
-        return Result(errors.isEmpty(), errors.distinct())
+        if (visitedCount != all.size) addError(errors, "Handoff graph contains a cycle.")
+        return Result(errors.isEmpty(), errors)
+    }
+
+    private fun validateDefinition(agent: AgentDefinition, errors: MutableList<String>) {
+        if (!agent.id.matches(ID_PATTERN)) addError(errors, "Agent ID is invalid.")
+        if (agent.name.isBlank() || agent.name.length > MAX_NAME_LENGTH ||
+            agent.name.any { it.isISOControl() }) addError(errors, "Agent name is invalid.")
+        if (agent.description.length > MAX_DESCRIPTION_LENGTH ||
+            agent.description.any { it.isISOControl() && it !in '\n' '\r' '\t' }) {
+            addError(errors, "Agent description is invalid.")
+        }
+        if (agent.systemPrompt.isBlank() || agent.systemPrompt.length > MAX_PROMPT_LENGTH ||
+            Utf8ByteLength.countUpTo(agent.systemPrompt, MAX_PROMPT_BYTES.toLong()) == null) {
+            addError(errors, "Agent system prompt is invalid or oversized.")
+        }
+        if (agent.tools.size > MAX_DECLARATIONS || agent.skills.size > MAX_DECLARATIONS) {
+            addError(errors, "Agent tool/skill declarations exceed their limit.")
+        }
+        if (agent.tools.any { !it.matches(DECLARATION_PATTERN) } ||
+            agent.skills.any { !it.matches(DECLARATION_PATTERN) }) {
+            addError(errors, "Agent tool/skill declaration is invalid.")
+        }
+        if (agent.tools.distinct().size != agent.tools.size ||
+            agent.skills.distinct().size != agent.skills.size) {
+            addError(errors, "Agent tool/skill declarations contain duplicates.")
+        }
+        agent.tools.filter { AgentToolCatalog.find(it) == null }
+            .forEach { addError(errors, "Agent declares an unknown tool.") }
+        if (agent.handoffs.size > MAX_HANDOFFS ||
+            agent.handoffs.any { !it.matches(ID_PATTERN) }) {
+            addError(errors, "Agent handoff declaration is invalid.")
+        }
+        if (agent.handoffs.distinct().size != agent.handoffs.size) {
+            addError(errors, "Agent handoff list contains duplicates.")
+        }
+        if (agent.id in agent.handoffs) addError(errors, "Agent cannot hand off to itself.")
+    }
+
+    private fun addError(errors: MutableList<String>, message: String) {
+        if (errors.size < MAX_ERRORS) errors += message
     }
 
     private const val MAX_AGENTS = 4096
+    private const val MAX_ERRORS = 64
     private const val MAX_ID_LENGTH = 128
     private const val MAX_NAME_LENGTH = 256
     private const val MAX_DESCRIPTION_LENGTH = 2_048
     private const val MAX_DECLARATION_LENGTH = 128
     private const val MAX_PROMPT_LENGTH = 32_000
+    private const val MAX_PROMPT_BYTES = 128 * 1024
     private const val MAX_HANDOFFS = 64
     private const val MAX_DECLARATIONS = 128
+    private val ID_PATTERN = Regex("[a-z0-9][a-z0-9._-]{0,127}")
+    private val DECLARATION_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 }
