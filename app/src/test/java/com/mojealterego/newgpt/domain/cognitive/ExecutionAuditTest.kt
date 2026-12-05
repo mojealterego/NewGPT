@@ -15,12 +15,13 @@ class ExecutionAuditTest {
             action = "x".repeat(100),
             capability = "c".repeat(300),
             decision = "d".repeat(100),
-            detail = "token=alpha-secret password=\"private phrase\" Bearer eyJhbGciOiJIUzI1NiJ9 " + "z".repeat(1_000),
+            detail = "token=alpha-secret password=\"private phrase\" authorization: Bearer auth-secret Bearer eyJhbGciOiJIUzI1NiJ9 " + "z".repeat(1_000),
             timestamp = -1L
         ))
         val event = audit.recent().single()
         assertFalse(event.detail.contains("alpha-secret"))
         assertFalse(event.detail.contains("private phrase"))
+        assertFalse(event.detail.contains("auth-secret"))
         assertFalse(event.detail.contains("eyJhbGciOiJIUzI1NiJ9"))
         assertTrue(event.detail.contains("[REDACTED]"))
         assertEquals(ExecutionAudit.MAX_ID_CHARS, event.executionId.length)
