@@ -16,6 +16,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URLEncoder
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
@@ -59,22 +60,22 @@ class HuggingFaceModelService @Inject constructor(
             val url = "https://huggingface.co/$repoId/resolve/" +
                 encodePath(revisionName) + "/" + encodePath(fileName)
             val response = fetchModelResponse(url, token)
-            check(response.status.value == 200) {
-                "Hugging Face model endpoint did not return a complete successful response."
-            }
-            val total = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
-            require(total == null || total in 1L..MAX_MODEL_BYTES) {
-                "Model download exceeds the safe file-size limit."
-            }
-            val available = StatFs(modelDirectory.path).availableBytes
-            val usableBytes = (available - STORAGE_RESERVE_BYTES).coerceAtLeast(0L)
-            require(usableBytes > 0L && (total == null || total <= usableBytes)) {
-                "Insufficient free storage for the model download."
-            }
-            temporary.delete()
-            var written = 0L
+            val channel = response.bodyAsChannel()
             try {
-                val channel = response.bodyAsChannel()
+                check(response.status.value == 200) {
+                    "Hugging Face model endpoint did not return a complete successful response."
+                }
+                val total = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+                require(total == null || total in 1L..MAX_MODEL_BYTES) {
+                    "Model download exceeds the safe file-size limit."
+                }
+                val available = StatFs(modelDirectory.path).availableBytes
+                val usableBytes = (available - STORAGE_RESERVE_BYTES).coerceAtLeast(0L)
+                require(usableBytes > 0L && (total == null || total <= usableBytes)) {
+                    "Insufficient free storage for the model download."
+                }
+                temporary.delete()
+                var written = 0L
                 try {
                     temporary.outputStream().buffered().use { output ->
                         val buffer = ByteArray(64 * 1024)
@@ -93,28 +94,28 @@ class HuggingFaceModelService @Inject constructor(
                             onProgress(written, total)
                         }
                     }
-                } finally {
-                    channel.cancel()
+                    require(written >= GGUF_HEADER_BYTES && (total == null || written == total)) {
+                        "Model download ended before a complete GGUF file was received."
+                    }
+                    require(hasGgufHeader(temporary)) {
+                        "Downloaded file does not have a GGUF header."
+                    }
+                    Files.move(
+                        temporary.toPath(),
+                        destination.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                    )
+                    destination
+                } catch (failure: Exception) {
+                    temporary.delete()
+                    throw failure
+                } catch (failure: Error) {
+                    temporary.delete()
+                    throw failure
                 }
-                require(written >= GGUF_HEADER_BYTES && (total == null || written == total)) {
-                    "Model download ended before a complete GGUF file was received."
-                }
-                require(hasGgufHeader(temporary)) {
-                    "Downloaded file does not have a GGUF header."
-                }
-                Files.move(
-                    temporary.toPath(),
-                    destination.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE
-                )
-                destination
-            } catch (failure: Exception) {
-                temporary.delete()
-                throw failure
-            } catch (failure: Error) {
-                temporary.delete()
-                throw failure
+            } finally {
+                channel.cancel()
             }
         }
     }
