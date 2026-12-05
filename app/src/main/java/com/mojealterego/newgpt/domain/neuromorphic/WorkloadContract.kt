@@ -1,5 +1,7 @@
 package com.mojealterego.newgpt.domain.neuromorphic
 
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
+
 /**
  * Stable domain boundary for application workloads scheduled through the P/E runtime.
  * Payloads are opaque UTF-8 data: admission policy must never inspect their contents.
@@ -23,7 +25,7 @@ data class WorkloadRequest(
         require(idempotencyKey.matches(IDEMPOTENCY_PATTERN)) { "Invalid idempotencyKey." }
         require(scopeId.matches(SCOPE_PATTERN)) { "Invalid scopeId." }
         require(epoch >= 0L) { "epoch must be non-negative." }
-        require(payloadUtf8.toByteArray(Charsets.UTF_8).size in 1..MAX_INPUT_BYTES) {
+        require(payloadUtf8.isNotEmpty() && Utf8ByteLength.countUpTo(payloadUtf8, MAX_INPUT_BYTES.toLong()) != null) {
             "Payload must contain 1..$MAX_INPUT_BYTES UTF-8 bytes."
         }
         require(budgetMs in 1L..MAX_BUDGET_MS) { "budgetMs must be 1..$MAX_BUDGET_MS." }
@@ -49,7 +51,7 @@ sealed interface WorkloadResult {
     data class Success(val outputUtf8: String, val elapsedMs: Long) : WorkloadResult {
         init {
             require(elapsedMs >= 0L) { "elapsedMs must be non-negative." }
-            require(outputUtf8.toByteArray(Charsets.UTF_8).size <= WorkloadRequest.MAX_OUTPUT_BYTES) {
+            require(Utf8ByteLength.countUpTo(outputUtf8, WorkloadRequest.MAX_OUTPUT_BYTES.toLong()) != null) {
                 "Output exceeds the contract limit."
             }
         }
