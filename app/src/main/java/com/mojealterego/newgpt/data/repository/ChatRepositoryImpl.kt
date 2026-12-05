@@ -211,6 +211,7 @@ class ChatRepositoryImpl @Inject constructor(
                 }
             }
             val completed = response.toString()
+            require(completed.isNotBlank()) { "Inference completed without a response." }
             dao.update(aiId, completed, false)
             dao.pruneConversation(conversationId)
             completed
