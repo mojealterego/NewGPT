@@ -164,9 +164,11 @@ class RoomWorkloadOutbox @Inject constructor(
                 val fingerprint = requestFingerprint(request)
                 val existing = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
                 if (existing != null) {
-                    return@withTransaction if (existing.fingerprint == fingerprint) {
-                        WorkloadEnqueueResult.ALREADY_EXISTS
-                    } else WorkloadEnqueueResult.KEY_CONFLICT
+                    return@withTransaction when {
+                        existing.fingerprint != fingerprint -> WorkloadEnqueueResult.KEY_CONFLICT
+                        existing.status == STATUS_DEAD -> WorkloadEnqueueResult.ALREADY_DEAD
+                        else -> WorkloadEnqueueResult.ALREADY_QUEUED
+                    }
                 }
                 val payloadBytes = com.mojealterego.newgpt.domain.util.Utf8ByteLength
                     .countUpTo(request.payloadUtf8, WorkloadRequest.MAX_INPUT_BYTES.toLong())
@@ -207,8 +209,11 @@ class RoomWorkloadOutbox @Inject constructor(
                 if (inserted != -1L) WorkloadEnqueueResult.ENQUEUED
                 else {
                     val raced = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
-                    if (raced?.fingerprint == fingerprint) WorkloadEnqueueResult.ALREADY_EXISTS
-                    else WorkloadEnqueueResult.KEY_CONFLICT
+                    when {
+                        raced?.fingerprint != fingerprint -> WorkloadEnqueueResult.KEY_CONFLICT
+                        raced.status == STATUS_DEAD -> WorkloadEnqueueResult.ALREADY_DEAD
+                        else -> WorkloadEnqueueResult.ALREADY_QUEUED
+                    }
                 }
             }
         }
