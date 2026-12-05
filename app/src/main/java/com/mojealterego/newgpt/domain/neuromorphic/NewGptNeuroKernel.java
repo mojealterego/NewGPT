@@ -1,9 +1,5 @@
 package com.mojealterego.newgpt.domain.neuromorphic;
 
-import java.security.MessageDigest;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -40,17 +36,9 @@ public final class NewGptNeuroKernel implements AutoCloseable {
             double spike=Math.tanh(potential);potential*=0.25;refractory=1;return spike;
         }
     }
-    private static final class Slot {
-        final double[] input,output;final String scope;final long epoch;
-        Slot(double[] i,double[] o,String s,long e){input=i.clone();output=o.clone();scope=s;epoch=e;}
-    }
     private final Node[] nodes=new Node[68];
-    private final Map<String,Slot> cache=new LinkedHashMap<String,Slot>(256,0.75f,true){
-        @Override protected boolean removeEldestEntry(Map.Entry<String,Slot> e){return size()>256;}
-    };
     private final ThreadPoolExecutor pQueue,eQueue;
     private final AtomicBoolean closed=new AtomicBoolean();
-    private long hits;
     private long tick;
     private final long budgetNs;
 
@@ -84,11 +72,7 @@ public final class NewGptNeuroKernel implements AutoCloseable {
         double[] input=validate(signals,scope,epoch,warmth,speedup,criticality);
         long start=System.nanoTime();
         double score=0.45*warmth+0.35*Math.min(1,speedup/4)+0.20*criticality;
-        String key=key(input,scope,epoch);
-        Slot slot=cache.get(key);
-        if(slot!=null&&slot.epoch==epoch&&slot.scope.equals(scope)&&Arrays.equals(input,slot.input)){
-            hits++;return new Result(Status.CACHE_HIT,slot.output,score,(System.nanoTime()-start)/1e6,cache.size(),hits);
-        }
+        // This kernel mutates LIF state on every frame; replaying cached output would skip state transitions.
         Node[] snapshot=new Node[nodes.length];
         for(int i=0;i<nodes.length;i++)snapshot[i]=nodes[i].copy();
         long frame=++tick;
@@ -102,10 +86,9 @@ public final class NewGptNeuroKernel implements AutoCloseable {
         double elapsed=(System.nanoTime()-start)/1e6;
         if(elapsed*1e6>budgetNs || Arrays.stream(result).anyMatch(v->!Double.isFinite(v))){
             for(int i=0;i<nodes.length;i++)nodes[i]=snapshot[i];
-            tick--;return new Result(Status.BUDGET_EXCEEDED,new double[36],score,elapsed,cache.size(),hits);
+            tick--;return new Result(Status.BUDGET_EXCEEDED,new double[36],score,elapsed,0,0);
         }
-        cache.put(key,new Slot(input,result,scope,epoch));
-        return new Result(Status.COMMITTED,result,score,elapsed,cache.size(),hits);
+        return new Result(Status.COMMITTED,result,score,elapsed,0,0);
     }
     private double[] project(double[] x,int inputDim,int outputDim,int offset,int domain,long frame,
                              double threshold,double leak){
@@ -137,19 +120,6 @@ public final class NewGptNeuroKernel implements AutoCloseable {
         if(!Double.isFinite(w)||w<0||w>1||!Double.isFinite(s)||s<0||s>4||!Double.isFinite(c)||c<0||c>1)
             throw new IllegalArgumentException("Invalid telemetry");
         return x.clone();
-    }
-    private static String key(double[] x,String scope,long epoch){
-        try{
-            MessageDigest md=MessageDigest.getInstance("SHA-256");
-            md.update(scope.getBytes(StandardCharsets.UTF_8));
-            ByteBuffer buffer=ByteBuffer.allocate(8+16*8).order(ByteOrder.BIG_ENDIAN);
-            buffer.putLong(epoch);
-            for(double v:x)buffer.putDouble(v);
-            byte[] digest=md.digest(buffer.array());
-            StringBuilder b=new StringBuilder(64);
-            for(byte v:digest)b.append(String.format("%02x",v&0xff));
-            return b.toString();
-        }catch(Exception ex){throw new IllegalStateException(ex);}
     }
     @Override public void close(){
         if(closed.compareAndSet(false,true)){pQueue.shutdownNow();eQueue.shutdownNow();}
