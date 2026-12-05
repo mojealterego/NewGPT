@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Chat input contract:** walidacja przed odczytem historii/DB/provider: niepusty prompt, UTF-8 ≤128 KiB, conversationId ≤128 znaków i system prompt ≤32k; multibyte payload liczy bajty, nie UTF-16 code units. UI rozróżnia invalid input od inference error; testy graniczne ASCII/Unicode/system prompt (`8302816`, `bcd3b11`, `5d06347`, `7e39b4a`).
+
 **Chat współbieżność:** send/sendAgentMessage dla jednego conversationId są serializowane przez 32 bounded lock stripes; zapobiega to równoległym snapshotom historii i przeplataniu tokenów w jednym assistant row, bez nieograniczonej mapy Mutex (`027e73b`).
 
 **Chat inference failure contract:** provider exceptions nie są już zwracane jako zwykły tekst, który Agent Supervisor mógł uznać za sukces. Repo zapisuje stały, bezpieczny marker i rzuca `ChatInferenceException`; ChatViewModel zachowuje CancellationException, ustawia Error, a ekran pokazuje komunikat. Naprawiono również maskowanie błędu obserwacji historii jako pustego stanu i obsłużono failure clearHistory (`c271fb5`, `54c2f06`, `3eda386`, `f71477d`, `06be610`); test kontraktu fixed safe exception (`9e9a379`).
