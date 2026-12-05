@@ -73,6 +73,14 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
     return text[-MAX_LOG_CHARS:]
 
 
+def is_utf8_encodable(value: str) -> bool:
+    try:
+        value.encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def load_config(path: Path) -> list[dict[str, Any]]:
     if path.stat().st_size > MAX_CONFIG_BYTES:
         raise ValueError("config file exceeds size limit")
@@ -101,6 +109,7 @@ def load_config(path: Path) -> list[dict[str, Any]]:
             not isinstance(action_name, str)
             or not action_name.strip()
             or len(action_name) > 160
+            or not is_utf8_encodable(action_name)
             or any(ord(char) < 32 or ord(char) == 127 for char in action_name)
         ):
             raise ValueError(f"{action_id}: invalid action name")
@@ -110,6 +119,7 @@ def load_config(path: Path) -> list[dict[str, Any]]:
             or not command
             or len(command) > MAX_ARGV_ITEMS
             or not all(isinstance(x, str) and x for x in command)
+            or any(not is_utf8_encodable(item) for item in command)
             or any(chr(0) in item or len(item) > MAX_ARG_CHARS for item in command)
             or sum(len(item) for item in command) > MAX_COMMAND_CHARS
         ):
@@ -124,6 +134,7 @@ def load_config(path: Path) -> list[dict[str, Any]]:
         cwd = action.get("cwd", ".")
         if (
             not isinstance(cwd, str)
+            or not is_utf8_encodable(cwd)
             or len(cwd) > MAX_CWD_CHARS
             or chr(0) in cwd
             or any(ord(char) < 32 or ord(char) == 127 for char in cwd)
