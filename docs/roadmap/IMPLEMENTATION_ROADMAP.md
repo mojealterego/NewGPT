@@ -4,23 +4,23 @@
 Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem następnego. Wszystkie zmiany wyłącznie na `main`. Zakaz tworzenia gałęzi i usuwania istniejących plików. Statusy oznaczają dowody w repozytorium, nie deklaracje.
 
 ## Punkt 1 — Powtarzalna, bezpieczna walidacja repozytorium
-**Status: w toku.** Repo zawiera lokalny runner CI, konfigurację działań, testy kontraktowe i raport JSON; ostatnie commity obejmują atomowy zapis raportu, test współbieżności, wynik maszynowy i metadane rewizji.
+**Status: w toku.** Repo zawiera lokalny runner CI (Python stdlib), konfigurację pipeline, regresje i atomowy raport JSON. GitHub Actions nie jest używany jako jedyna bramka, ponieważ dotychczasowe uruchomienia kończyły się przed udostępnieniem kroków/logów.
+
 - [x] Runner niezależny od GitHub Actions.
-- [x] Testy runnera offline (stdlib).
-- [x] Gradle JVM/domain tests oraz debug build zdefiniowane w pipeline.
-- [x] Deploy na urządzenie tylko po jawnej zgodzie.
-- [ ] Uruchomić cały pipeline na środowisku z JDK/Android SDK/Gradle i utrwalić PASS/FAIL/BLOCKED (GitHub Actions run 604 zakończony failure bez dostępnego śladu kroków).
-- [x] Walidacja ścieżek konfiguracji i raportu ogranicza zapis/odczyt do katalogu repozytorium (potwierdzono w runnerze).
-- [x] Raport zawiera rewizję Git; nieznany status akcji jest teraz klasyfikowany fail-closed (zmiana i test dodane, test wykonawczy oczekuje na uruchomienie).
-**Ostatnia praca:** commit `8b63c66` wymusza FAIL dla nieznanych statusów; commit `1f1d1be` dodaje regresję tej reguły. Poprzednie commity wprowadziły atomowy zapis i test współbieżności raportu.
+- [x] Kontrakt stanów PASS/FAIL/BLOCKED/SKIPPED oraz fail-closed dla statusów nieznanych i pustego pipeline.
+- [x] Walidacja konfiguracji: struktura, ID, timeout, typy, ścieżki repo, brak shell-stringów.
+- [x] Izolacja subprocess: bez shell, stdin zamknięte, timeout, kontrola błędów narzędzi i kodów wyjścia.
+- [x] Redakcja sekretów z environment i pól credential/token/password/secret/API/access/private key; limity logów.
+- [x] Raport atomic replace, cleanup po błędzie, test współbieżnych writerów.
+- [x] Testy runnera obejmują kontrakt, fail-closed, timeout, nieobecne narzędzie, błędne argv, ścieżki, duplikaty, redakcję i raport.
+- [x] Gradle JVM/domain tests oraz debug build zapisane jako działania pipeline; deploy urządzenia wymaga jawnego opt-in.
+- [ ] Wykonanie runner testów w dostępnej lokalnej/odizolowanej maszynie i zapis rzeczywistego wyniku.
+- [ ] Wykonanie Gradle testów i debug build; jeśli środowisko nie ma JDK/Android SDK/Gradle, raport BLOCKED z konkretnymi wersjami i diagnostyką.
+- [ ] Potwierdzić integralność report/summary i uzyskać wynik PASS dla całego etapu.
 
-**Aktualny dowód GitHub:** run `47447326306` dla commit `5fca1b0` zakończył się `failure`, ale API nie zwróciło kroków ani logów joba. To nie dowodzi awarii testów kodu; diagnoza runnera pozostaje nierozstrzygnięta.
+**Ostatnie zmiany:** testy credential/timeout: `bff8161`; redakcja krótkich i credential-classified env secrets: `72db8d3`; test krótkich/access credentials: `0d32883`; inline access-key/credential redaction: `58b30ae`. Każdy zapis został potwierdzony przez odczyt pliku z `main`; wykonanie testów pozostaje niepotwierdzone.
 
-**Kryterium zamknięcia:** testy runnera PASS, testy JVM i build zakończone lub jawnie sklasyfikowane jako BLOCKED z konkretnym brakiem narzędzia; raport spójny i bez wycieku sekretów.
-
-**Najnowsza poprawka w toku:** runner nie opiera już exit code na osobnej, niepełnej agregacji statusów; po wykonaniu wszystkich akcji kod procesu wynika z `summary.result`, więc każdy status spoza kontraktu wymusza FAIL także na poziomie procesu. Dodano test `test_main_exit_code_fails_closed_for_unknown_status`. Commit: `9e11617` (runner), `bb70ab9` (test). Weryfikacja wykonawcza oczekuje na CI; nie oznaczono testu jako zaliczonego.
-
-**CI dla aktualizacji:** run `47460020657` (run #607) został przyjęty i pozostaje queued w chwili ostatniego odczytu. Poprzedni run #604 wykazał job zakończony po ok. 3 s, bez runnera, bez kroków i bez logów; adnotacja check-run ma zostać zdiagnozowana, jeśli API udostępni ją w kolejnych odczytach.
+**Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 - Zmapować moduły, publiczne API, zależności i aktualne testy.
