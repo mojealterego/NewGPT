@@ -14,12 +14,15 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.mojealterego.newgpt.domain.repository.LocalModelImporter
 
 /** Copies a SAF-selected GGUF into app-owned storage; native llama.cpp needs a real path. */
 @Singleton
 class GgufModelFileImporter @Inject constructor(
     @ApplicationContext private val context: Context
-) {
+) : LocalModelImporter {
+    override suspend fun importModel(contentUri: String): String = import(Uri.parse(contentUri)).absolutePath
+
     suspend fun import(uri: Uri): File = withContext(Dispatchers.IO) {
         require(uri.scheme == "content") { "Select a model through Android's document picker." }
         val displayName = queryDisplayName(uri)
