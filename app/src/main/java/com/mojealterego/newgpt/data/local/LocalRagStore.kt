@@ -24,7 +24,8 @@ data class RagDocument(
     val id: String,
     val name: String,
     val text: String,
-    val addedAt: Long
+    val addedAt: Long,
+    val sourceKey: String? = null
 )
 
 @Singleton
@@ -124,8 +125,16 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
         require(text.isNotBlank()) { "Imported document is empty." }
         mutex.withLock {
             val existing = load()
-            val item = RagDocument(UUID.randomUUID().toString(), name, text, System.currentTimeMillis())
-            save(existing + item)
+            val sourceKey = sourceKey(uri)
+            val previous = existing.firstOrNull { it.sourceKey == sourceKey }
+            val item = RagDocument(
+                id = previous?.id ?: UUID.randomUUID().toString(),
+                name = name,
+                text = text,
+                addedAt = System.currentTimeMillis(),
+                sourceKey = sourceKey
+            )
+            save(existing.filterNot { it.sourceKey == sourceKey } + item)
         }
         name
     }
@@ -136,6 +145,12 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
 
     suspend fun clear() = withContext(Dispatchers.IO) {
         mutex.withLock { atomicFile.delete() }
+    }
+
+    private fun sourceKey(uri: Uri): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(uri.normalize().toString().toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
     private fun safeSnippet(text: String, start: Int, end: Int): String {
