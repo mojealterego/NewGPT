@@ -90,6 +90,40 @@ class RoomWorkloadOutboxTest {
     }
 
     @Test
+    fun malformedPersistedQueueItemIsDeadLetteredWithoutBlockingNextWork() = runBlocking {
+        val db = openDatabase()
+        db.workloadOutboxDao().insertIgnore(
+            WorkloadOutboxEntity(
+                scopeId = "offline-scope",
+                epoch = 1,
+                idempotencyKey = "corrupt-key",
+                workloadId = "workload-1",
+                kind = "NOT_A_WORKLOAD_KIND",
+                mode = WorkloadExecutionMode.STATELESS.name,
+                payloadBytes = 1,
+                payloadUtf8 = "x",
+                budgetMs = 1_000,
+                maxAttempts = 2,
+                fingerprint = "invalid-fingerprint",
+                attemptCount = 0,
+                status = "QUEUED",
+                availableAtEpochMs = 2_000,
+                leaseToken = null,
+                leaseUntilEpochMs = 0,
+                createdAtEpochMs = 1_000,
+                lastFailure = null
+            )
+        )
+        val outbox = RoomWorkloadOutbox(db)
+        outbox.enqueue(request(key = "valid-key"), 2_000)
+
+        val lease = outbox.claimNext(2_000, 1_000)
+        assertNotNull(lease)
+        assertEquals("valid-key", lease!!.request.idempotencyKey)
+        assertEquals(1, outbox.deadCount())
+    }
+
+    @Test
     fun leasesPreventConcurrentClaimsAndExpiredLeaseCanBeRecovered() = runBlocking {
         val outbox = RoomWorkloadOutbox(openDatabase())
         outbox.enqueue(request(), 10_000)
