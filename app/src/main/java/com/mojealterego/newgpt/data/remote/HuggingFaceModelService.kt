@@ -138,12 +138,7 @@ class HuggingFaceModelService @Inject constructor(
     }
 
     private fun validateRedirectTarget(uri: URI) {
-        val host = uri.host?.lowercase() ?: error("Model redirect has no hostname.")
-        val allowedHost = host == "huggingface.co" || host.endsWith(".huggingface.co") ||
-            host == "hf.co" || host.endsWith(".hf.co") || host.endsWith(".xethub.hf.co")
-        require(uri.scheme.equals("https", true) && uri.rawUserInfo == null &&
-            (uri.port == -1 || uri.port == 443) && allowedHost &&
-            !host.startsWith("[") && !host.all { it.isDigit() || it == '.' }) {
+        require(isTrustedRedirect(uri)) {
             "Model redirect target is outside the trusted HTTPS host set."
         }
     }
@@ -191,6 +186,15 @@ class HuggingFaceModelService @Inject constructor(
             .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     companion object {
+        internal fun isTrustedRedirect(uri: URI): Boolean {
+            val host = uri.host?.lowercase() ?: return false
+            val allowedHost = host == "huggingface.co" || host.endsWith(".huggingface.co") ||
+                host == "hf.co" || host.endsWith(".hf.co") || host.endsWith(".xethub.hf.co")
+            return uri.scheme.equals("https", true) && uri.rawUserInfo == null &&
+                (uri.port == -1 || uri.port == 443) && allowedHost &&
+                !host.startsWith("[") && !host.all { it.isDigit() || it == '.' }
+        }
+
         const val MAX_REDIRECTS = 5
         private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
         const val MAX_MODEL_BYTES = 20L * 1024L * 1024L * 1024L
