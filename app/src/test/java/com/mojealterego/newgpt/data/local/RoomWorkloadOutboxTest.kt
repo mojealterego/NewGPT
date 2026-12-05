@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -224,13 +225,15 @@ class RoomWorkloadOutboxTest {
     fun replayCancellationReleasesLeaseAndRestoresAttemptBudget() = runBlocking {
         val outbox = RoomWorkloadOutbox(openDatabase())
         outbox.enqueue(request(), 5_000)
+        val started = CompletableDeferred<Unit>()
         val replayer = WorkloadOutboxReplayer(outbox) { _, cancellation ->
+            started.complete(Unit)
             while (!cancellation.isCancellationRequested()) delay(5)
             cancellation.throwIfCancelled()
             WorkloadResult.Success("unreachable", 0)
         }
         val replayJob = launch { replayer.replayBatch(maxItems = 1, clock = { 5_000 }) }
-        delay(50)
+        started.await()
         replayJob.cancelAndJoin()
 
         assertEquals(1, outbox.queuedCount())
