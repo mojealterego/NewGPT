@@ -10,6 +10,11 @@
 
 static std::once_flag g_backendInit;
 static constexpr int32_t MAX_CHAT_TEMPLATE_BYTES = 1'048'576;
+static constexpr jsize MAX_CHAT_MESSAGES = 128;
+static constexpr jsize MAX_MESSAGE_UTF16_UNITS = 131'072;
+static constexpr jsize MAX_TOTAL_MESSAGE_UTF16_UNITS = 1'048'576;
+static constexpr jsize MAX_PROMPT_UTF16_UNITS = 1'048'576;
+static constexpr jsize MAX_MODEL_PATH_UTF16_UNITS = 4'096;
 
 static void appendUtf8(std::string& output, uint32_t codePoint) {
     if (codePoint <= 0x7f) {
@@ -133,6 +138,7 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_loadModelNative(
         JNIEnv* env, jobject, jstring modelPath, jint gpuLayers) {
     if (!modelPath) return 0;
 
+    if (env->GetStringLength(modelPath) > MAX_MODEL_PATH_UTF16_UNITS) return 0;
     const std::string path = jstringToUtf8(env, modelPath);
     if (path.empty()) return 0;
 
@@ -163,7 +169,25 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_formatChatNative(
 
     const jsize roleCount = env->GetArrayLength(roles);
     const jsize contentCount = env->GetArrayLength(contents);
-    if (roleCount <= 0 || roleCount != contentCount) return nullptr;
+    if (roleCount <= 0 || roleCount > MAX_CHAT_MESSAGES || roleCount != contentCount) return nullptr;
+
+    jlong totalUtf16Units = 0;
+    for (jsize i = 0; i < roleCount; ++i) {
+        auto role = static_cast<jstring>(env->GetObjectArrayElement(roles, i));
+        auto content = static_cast<jstring>(env->GetObjectArrayElement(contents, i));
+        if (!role || !content) {
+            if (role) env->DeleteLocalRef(role);
+            if (content) env->DeleteLocalRef(content);
+            return nullptr;
+        }
+        const jsize roleLength = env->GetStringLength(role);
+        const jsize contentLength = env->GetStringLength(content);
+        env->DeleteLocalRef(role);
+        env->DeleteLocalRef(content);
+        if (roleLength > 32 || contentLength > MAX_MESSAGE_UTF16_UNITS) return nullptr;
+        totalUtf16Units += static_cast<jlong>(roleLength) + contentLength;
+        if (totalUtf16Units > MAX_TOTAL_MESSAGE_UTF16_UNITS) return nullptr;
+    }
 
     const char* tmpl = llama_model_chat_template(native->model, nullptr);
     if (!tmpl || !*tmpl) return nullptr;
@@ -212,6 +236,10 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_generateNative(
         JNIEnv* env, jobject, jlong contextPtr, jstring prompt, jobject callback,
         jint contextSize, jint maxTokens, jfloat temperature, jfloat topP, jint threads) {
     if (!contextPtr || !prompt || !callback) return;
+    if (env->GetStringLength(prompt) > MAX_PROMPT_UTF16_UNITS) {
+        notifyComplete(env, callback);
+        return;
+    }
 
     auto* native = reinterpret_cast<NativeContext*>(contextPtr);
     if (!native->model) return;
