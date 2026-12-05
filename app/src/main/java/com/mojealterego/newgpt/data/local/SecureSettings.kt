@@ -14,6 +14,7 @@ import javax.inject.Singleton
 
 @Singleton
 class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
+    companion object { const val MAX_CREATIVE_SECRET_CHARS = 8_192 }
     private val masterKey = MasterKey.Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
         .build()
@@ -27,9 +28,43 @@ class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
     )
 
     private val state = MutableStateFlow(load())
+    private val creativeState = MutableStateFlow(loadCreativeCredentials())
     private val canvaState = MutableStateFlow(loadCanvaToken())
     val config: StateFlow<ProviderConfig> = state.asStateFlow()
     val canvaAccessToken: StateFlow<String> = canvaState.asStateFlow()
+    val creativeCredentials: StateFlow<CreativeCredentials> = creativeState.asStateFlow()
+
+    private fun loadCreativeCredentials(): CreativeCredentials {
+        fun read(key: String): String = runCatching {
+            val value = prefs.getString(key, "") ?: ""
+            require(value.length <= MAX_CREATIVE_SECRET_CHARS && value.none { it.isISOControl() } &&
+                com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(
+                    value, MAX_CREATIVE_SECRET_CHARS.toLong()
+                ) != null)
+            value
+        }.getOrDefault("")
+        return CreativeCredentials(
+            elevenLabsKey = read("elevenlabs_key"),
+            xaiKey = read("xai_key")
+        )
+    }
+
+    fun updateCreativeCredentials(elevenLabsKey: String, xaiKey: String) {
+        validateCreativeSecret(elevenLabsKey, "ElevenLabs key")
+        validateCreativeSecret(xaiKey, "xAI key")
+        prefs.edit()
+            .putString("elevenlabs_key", elevenLabsKey)
+            .putString("xai_key", xaiKey)
+            .apply()
+        creativeState.value = CreativeCredentials(elevenLabsKey, xaiKey)
+    }
+
+    private fun validateCreativeSecret(value: String, label: String) {
+        require(value.length <= MAX_CREATIVE_SECRET_CHARS && value.none { it.isISOControl() } &&
+            com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(
+                value, MAX_CREATIVE_SECRET_CHARS.toLong()
+            ) != null) { "$label is invalid or exceeds its safe limit." }
+    }
 
     private fun loadCanvaToken(): String {
         val token = prefs.getString("canva_access_token", "") ?: ""
@@ -71,6 +106,8 @@ class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
         prefs.edit().putString("canva_access_token", value).apply()
         canvaState.value = value
     }
+
+    data class CreativeCredentials(val elevenLabsKey: String, val xaiKey: String)
 
     fun update(value: ProviderConfig) {
         com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validate(value)
