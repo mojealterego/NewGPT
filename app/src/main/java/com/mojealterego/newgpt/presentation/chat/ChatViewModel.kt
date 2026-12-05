@@ -30,6 +30,17 @@ import javax.inject.Inject
 @Immutable
 enum class ChatUiStatus { IDLE, LOADING, SUCCESS, EMPTY, ERROR }
 
+object ChatUiStatusResolver {
+    fun resolve(hasMessages: Boolean, isSending: Boolean, error: String?, succeeded: Boolean): ChatUiStatus =
+        when {
+            error != null -> ChatUiStatus.ERROR
+            isSending -> ChatUiStatus.LOADING
+            !hasMessages -> ChatUiStatus.EMPTY
+            succeeded -> ChatUiStatus.SUCCESS
+            else -> ChatUiStatus.IDLE
+        }
+}
+
 data class ChatUiState(
     val messages: ImmutableList<Message> = persistentListOf(),
     val inputEnabled: Boolean = true,
@@ -59,13 +70,12 @@ class ChatViewModel @Inject constructor(
 
     val state: StateFlow<ChatUiState> =
         combine(messages, sending, errorMessage, lastSendSucceeded) { items, isSending, error, succeeded ->
-            val status = when {
-                error != null -> ChatUiStatus.ERROR
-                isSending -> ChatUiStatus.LOADING
-                items.isEmpty() -> ChatUiStatus.EMPTY
-                succeeded -> ChatUiStatus.SUCCESS
-                else -> ChatUiStatus.IDLE
-            }
+            val status = ChatUiStatusResolver.resolve(
+                hasMessages = items.isNotEmpty(),
+                isSending = isSending,
+                error = error,
+                succeeded = succeeded
+            )
             ChatUiState(
                 messages = items.toImmutableList(),
                 inputEnabled = status != ChatUiStatus.LOADING,
