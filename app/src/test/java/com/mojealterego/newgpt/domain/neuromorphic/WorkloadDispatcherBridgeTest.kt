@@ -120,7 +120,7 @@ class WorkloadDispatcherBridgeTest {
             { VirtualDeadlineDispatcher.Lane.P_CRITICAL },
             outbox = outbox
         )
-        val result = bridge.execute(request()) as WorkloadResult.Failure
+        val result = bridge.execute(request().copy(allowOfflinePersistence = true)) as WorkloadResult.Failure
         assertEquals(WorkloadFailure.OFFLINE, result.reason)
         assertTrue(result.safeMessage.contains("stored for offline replay"))
         assertEquals(request(), stored)
