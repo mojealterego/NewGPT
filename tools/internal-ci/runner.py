@@ -220,6 +220,14 @@ def persist_report(report_dir: Path, report: dict[str, Any]) -> Path:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, target)
+        if os.name == "posix":
+            directory_fd = os.open(
+                report_dir, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+            )
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
         return target
     finally:
         if temporary is not None:
