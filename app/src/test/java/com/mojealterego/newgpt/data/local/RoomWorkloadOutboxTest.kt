@@ -149,6 +149,10 @@ class RoomWorkloadOutboxTest {
         assertNull(outbox.claimNext(first.leaseUntilEpochMs, 1_000))
         assertEquals(0, outbox.queuedCount())
         assertEquals(1, outbox.deadCount())
+        assertEquals(
+            WorkloadEnqueueResult.ALREADY_DEAD,
+            outbox.enqueue(request(attempts = 1), first.leaseUntilEpochMs)
+        )
     }
 
     @Test
