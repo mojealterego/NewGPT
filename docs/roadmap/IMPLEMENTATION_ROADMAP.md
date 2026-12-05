@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**System prompt UTF-8 validation:** ChatRequestValidator rejects malformed surrogate sequences and enforces a 128 KiB UTF-8 system prompt budget alongside the 32k-char cap; added regression (`bcbc10e`, `79dd987`).
+
 **Unicode-safe prompt truncation:** UTF-8 helper now clips by codepoint/byte budget without splitting surrogate pairs; AgentRuntime validates original prompt before memory writes and limits augmented cognitive context to ChatRequestValidator's byte ceiling (`1b4b829`, `7e376e4`, `4b80083`, `36ba8f7`, `2c9b909`). Isolated `kotlinc 1.9.0` helper harness PASS for byte/codepoint clipping and malformed surrogate.
 
 **Chat ordering/clear race:** AI row previously used `userTimestamp+1ms`, which could reorder an immediate next send; both rows now share monotonic timestamp from latest persisted row and use rowid tie-break in DAO observe/recent. `clearHistory` shares per-conversation mutex so an in-flight generation cannot resurrect cleared history (`f11ab50`, `bf0ddbd`); DAO regression checks stable live and recent ordering at equal timestamps (`8103570`, `ddc88ca`); assertion treats timestamp equality as valid while checking rowid order.
