@@ -55,6 +55,17 @@ object AgentPipelinePlanner {
         return AgentExecutionPlan(id = planId, nodes = nodes)
     }
 
+    /** Stable bounded key used for per-node chat/memory idempotency across pipeline retries. */
+    fun operationKey(planId: String, nodeId: String): String {
+        require(planId.matches(PLAN_ID_PATTERN) && nodeId.matches(PLAN_ID_PATTERN)) {
+            "Invalid pipeline or node identity."
+        }
+        val value = "$planId\u0000$nodeId"
+        return java.security.MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    }
+
     private val PLAN_ID_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
     private const val MAX_PIPELINE_NODES = 1024
 }
