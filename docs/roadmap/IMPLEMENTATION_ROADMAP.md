@@ -31,6 +31,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Brak pozytywnej walidacji:** summary wymaga co najmniej jednej rzeczywiście wykonanej akcji `PASS`; pipeline składający się wyłącznie z opt-in `SKIPPED` nie może zakończyć się sukcesem. Regresja testowa (`0e406b1`, `546fc64`).
 
+**Lokalna walidacja summary runnera:** wykonano odizolowane asercje na aktualnym kontrakcie summary: pusty pipeline, opt-in-only, PASS + legal opt-in skip, wymagany skip i nieznany status — PASS. Pełne `tools/internal-ci/tests/test_runner.py` nadal nie zostało uruchomione z checkoutu repo.
+
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
