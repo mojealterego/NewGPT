@@ -113,7 +113,11 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
                 return@withTransaction existing.toResult()
             }
 
-            val result = operation()
+            val result = operation().let { outcome ->
+                if (outcome is WorkloadResult.Failure) {
+                    outcome.copy(safeMessage = redactPersistedMessage(outcome.safeMessage))
+                } else outcome
+            }
             if (result.shouldPersist()) {
                 dao.insert(result.toEntity(scopeId, epoch, idempotencyKey, fingerprint))
             }
