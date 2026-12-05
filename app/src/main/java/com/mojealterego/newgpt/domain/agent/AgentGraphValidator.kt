@@ -66,11 +66,11 @@ object AgentGraphValidator {
     }
 
     private fun validateDefinition(agent: AgentDefinition, errors: MutableList<String>) {
-        if (!agent.id.matches(ID_PATTERN)) addError(errors, "Agent ID is invalid.")
+        if (!isValidAgentId(agent.id)) addError(errors, "Agent ID is invalid.")
         if (agent.name.isBlank() || agent.name.length > MAX_NAME_LENGTH ||
             agent.name.any { it.isISOControl() }) addError(errors, "Agent name is invalid.")
         if (agent.description.length > MAX_DESCRIPTION_LENGTH ||
-            agent.description.any { it.isISOControl() && it !in '\n' '\r' '\t' }) {
+            agent.description.any { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) {
             addError(errors, "Agent description is invalid.")
         }
         if (agent.systemPrompt.isBlank() || agent.systemPrompt.length > MAX_PROMPT_LENGTH ||
@@ -80,8 +80,8 @@ object AgentGraphValidator {
         if (agent.tools.size > MAX_DECLARATIONS || agent.skills.size > MAX_DECLARATIONS) {
             addError(errors, "Agent tool/skill declarations exceed their limit.")
         }
-        if (agent.tools.any { !it.matches(DECLARATION_PATTERN) } ||
-            agent.skills.any { !it.matches(DECLARATION_PATTERN) }) {
+        if (agent.tools.any { it.length > MAX_DECLARATION_LENGTH || !it.matches(DECLARATION_PATTERN) } ||
+            agent.skills.any { it.length > MAX_DECLARATION_LENGTH || !it.matches(DECLARATION_PATTERN) }) {
             addError(errors, "Agent tool/skill declaration is invalid.")
         }
         if (agent.tools.distinct().size != agent.tools.size ||
@@ -91,7 +91,7 @@ object AgentGraphValidator {
         agent.tools.filter { AgentToolCatalog.find(it) == null }
             .forEach { addError(errors, "Agent declares an unknown tool.") }
         if (agent.handoffs.size > MAX_HANDOFFS ||
-            agent.handoffs.any { !it.matches(ID_PATTERN) }) {
+            agent.handoffs.any { !isValidAgentId(it) }) {
             addError(errors, "Agent handoff declaration is invalid.")
         }
         if (agent.handoffs.distinct().size != agent.handoffs.size) {
@@ -99,6 +99,9 @@ object AgentGraphValidator {
         }
         if (agent.id in agent.handoffs) addError(errors, "Agent cannot hand off to itself.")
     }
+
+    private fun isValidAgentId(value: String): Boolean =
+        value.length <= MAX_ID_LENGTH && value.matches(ID_PATTERN)
 
     private fun addError(errors: MutableList<String>, message: String) {
         if (errors.size < MAX_ERRORS) errors += message
