@@ -2,13 +2,19 @@ package com.mojealterego.newgpt.data.local
 
 import android.content.Context
 import android.net.Uri
+import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,62 +28,143 @@ data class RagDocument(
 
 @Singleton
 class LocalRagStore @Inject constructor(@ApplicationContext private val context: Context) {
-    private val file get() = File(context.filesDir, "rag/documents.json")
+    private val file = File(context.filesDir, "rag/documents.json")
+    private val atomicFile = AtomicFile(file)
+    private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true; prettyPrint = false }
 
     private fun load(): MutableList<RagDocument> {
-        if (!file.exists()) return mutableListOf()
-        return runCatching { json.decodeFromString<List<RagDocument>>(file.readText()).toMutableList() }
-            .getOrDefault(mutableListOf())
+        val backup = File(file.path + ".bak")
+        if (!file.exists() && !backup.exists()) return mutableListOf()
+        return try {
+            val bytes = atomicFile.openRead().use { input ->
+                val output = ByteArrayOutputStream(minOf(file.length(), MAX_FILE_BYTES.toLong()).toInt())
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_FILE_BYTES) {
+                        throw MemoryPersistenceException("RAG state exceeds the safe read limit; source preserved.")
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            json.decodeFromString<List<RagDocument>>(String(bytes, Charsets.UTF_8)).toMutableList()
+        } catch (failure: MemoryPersistenceException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw MemoryPersistenceException("RAG state is unreadable; source file preserved.", failure)
+        }
     }
 
     private fun save(items: List<RagDocument>) {
         file.parentFile?.mkdirs()
-        file.writeText(json.encodeToString(items))
+        var retained = items.takeLast(MAX_DOCUMENTS).map { doc ->
+            doc.copy(name = doc.name.take(MAX_NAME_CHARS), text = doc.text.take(MAX_DOCUMENT_CHARS))
+        }
+        var encoded = json.encodeToString(retained)
+        while (encoded.toByteArray(Charsets.UTF_8).size > MAX_FILE_BYTES && retained.size > 1) {
+            retained = retained.drop(maxOf(1, retained.size / 8))
+            encoded = json.encodeToString(retained)
+        }
+        val bytes = encoded.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_FILE_BYTES) {
+            throw MemoryPersistenceException("RAG state exceeds the safe write limit; source preserved.")
+        }
+        val output = atomicFile.startWrite()
+        try {
+            output.write(bytes)
+            atomicFile.finishWrite(output)
+        } catch (failure: Exception) {
+            atomicFile.failWrite(output)
+            throw MemoryPersistenceException("RAG state could not be atomically saved.", failure)
+        } catch (failure: Error) {
+            atomicFile.failWrite(output)
+            throw failure
+        }
     }
 
     suspend fun importUri(uri: Uri): String = withContext(Dispatchers.IO) {
-        val name = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "document" } ?: "document"
-        val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-            ?: error("Nie można odczytać pliku.")
-        val clean = text.take(2_000_000)
-        val item = RagDocument(java.util.UUID.randomUUID().toString(), name, clean, System.currentTimeMillis())
-        save(load().apply { add(item) })
+        val name = (uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "document" } ?: "document")
+            .take(MAX_NAME_CHARS)
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Document stream unavailable.")
+        val text = input.bufferedReader().use { reader ->
+            val result = StringBuilder()
+            val buffer = CharArray(8 * 1024)
+            while (result.length < MAX_DOCUMENT_CHARS) {
+                val count = reader.read(buffer, 0, minOf(buffer.size, MAX_DOCUMENT_CHARS - result.length))
+                if (count < 0) break
+                result.append(buffer, 0, count)
+            }
+            result.toString()
+        }.trim()
+        require(text.isNotBlank()) { "Imported document is empty." }
+        mutex.withLock {
+            val existing = load()
+            val item = RagDocument(UUID.randomUUID().toString(), name, text, System.currentTimeMillis())
+            save(existing + item)
+        }
         name
     }
 
-    suspend fun count(): Int = withContext(Dispatchers.IO) { load().size }
+    suspend fun count(): Int = withContext(Dispatchers.IO) {
+        mutex.withLock { load().size }
+    }
 
-    suspend fun clear() = withContext(Dispatchers.IO) { if (file.exists()) file.delete() }
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        mutex.withLock { atomicFile.delete() }
+    }
 
     suspend fun retrieve(query: String, topK: Int): List<RagDocument> = withContext(Dispatchers.IO) {
-        val terms = query.lowercase(Locale.ROOT)
-            .split(Regex("""[^\\p{L}\\p{Nd}]+"""))
-            .filter { it.length >= 3 }
-            .distinct()
-        if (terms.isEmpty()) return@withContext emptyList()
+        mutex.withLock {
+            val terms = query.lowercase(Locale.ROOT)
+                .split(Regex("""[^\p{L}\p{Nd}]+"""))
+                .filter { it.length >= 3 }
+                .map { it.take(MAX_TERM_CHARS) }
+                .distinct()
+                .take(MAX_QUERY_TERMS)
+            if (terms.isEmpty()) return@withLock emptyList()
 
-        load().flatMap { doc ->
-            val haystack = doc.text.lowercase(Locale.ROOT)
-            val score = terms.sumOf { term ->
-                minOf(Regex(Regex.escape(term)).findAll(haystack).count(), 8)
-            }
-            if (score == 0) {
-                emptyList()
-            } else {
-                val firstHit = terms.asSequence()
-                    .mapNotNull { term -> haystack.indexOf(term).takeIf { it >= 0 } }
-                    .minOrNull() ?: 0
-                val start = (firstHit - 1800).coerceAtLeast(0)
-                val end = (start + 6000).coerceAtMost(doc.text.length)
-                listOf(doc.copy(text = doc.text.substring(start, end)))
-            }
-        }
-            .sortedByDescending { doc ->
-                terms.sumOf { term ->
-                    minOf(Regex(Regex.escape(term), RegexOption.IGNORE_CASE).findAll(doc.text).count(), 8)
+            load().mapNotNull { doc ->
+                val haystack = doc.text.lowercase(Locale.ROOT)
+                var score = 0
+                var firstHit = Int.MAX_VALUE
+                terms.forEach { term ->
+                    var offset = haystack.indexOf(term)
+                    if (offset >= 0) {
+                        firstHit = minOf(firstHit, offset)
+                        var occurrences = 0
+                        while (offset >= 0 && occurrences < MAX_TERM_OCCURRENCES) {
+                            score++
+                            occurrences++
+                            offset = haystack.indexOf(term, offset + term.length)
+                        }
+                    }
+                }
+                if (score == 0) null else {
+                    val start = (firstHit - SNIPPET_PREFIX_CHARS).coerceAtLeast(0)
+                    val end = (start + MAX_SNIPPET_CHARS).coerceAtMost(doc.text.length)
+                    doc.copy(text = doc.text.substring(start, end)) to score
                 }
             }
-            .take(topK.coerceIn(1, 20))
+                .sortedByDescending { it.second }
+                .take(topK.coerceIn(1, 12))
+                .map { it.first }
+        }
+    }
+
+    companion object {
+        private const val MAX_DOCUMENTS = 100
+        private const val MAX_DOCUMENT_CHARS = 256 * 1024
+        private const val MAX_FILE_BYTES = 16 * 1024 * 1024
+        private const val MAX_NAME_CHARS = 256
+        private const val MAX_TERM_CHARS = 64
+        private const val MAX_QUERY_TERMS = 8
+        private const val MAX_TERM_OCCURRENCES = 8
+        private const val SNIPPET_PREFIX_CHARS = 1_800
+        private const val MAX_SNIPPET_CHARS = 6_000
     }
 }
