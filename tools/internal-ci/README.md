@@ -32,13 +32,13 @@ python3 tools/internal-ci/simulate_environment.py
 
 The pipeline routes `testDebugUnitTest` and `assembleDebug` through `android_validation.py`: it executes real Gradle only when both Gradle and Android SDK are detected; otherwise it runs a deterministic fake-tool adapter and reports actual execution as `BLOCKED` while the adapter contract can PASS. The simulator uses the actual checked-in runner and locally induces a missing executable, subprocess timeout, secret-redaction/JSON-integrity case, fail-closed summary cases, end-to-end `main()` exit/report consistency, eight concurrent atomic-report writers, a fake Gradle adapter that checks exact argv for `testDebugUnitTest`/`assembleDebug` when Android tooling is unavailable, and a 32-sample atomic-report benchmark recording p50/p95/p99 latency plus Python allocation peak. It does not access GitHub Actions, a network service, Gradle, Android SDK, or a device. A simulation PASS validates runner/tool-invocation contracts only; it is not an Android build or JVM-suite PASS. The adapter report explicitly sets `actual_android_compile_performed: false`.
 
-To explicitly opt in to installing the verified debug APK on a connected device:
+To explicitly opt in to installing a debug APK on a connected device:
 
 ```sh
 python3 tools/internal-ci/runner.py --deploy-device
 ```
 
-Device deployment is skipped by default. It runs only if all preceding validation actions pass.
+Device deployment is skipped by default and only reaches its deployment adapter if all earlier pipeline actions pass. Because Android contract simulations can PASS without compiling Android, the deployment adapter independently requires the real Gradle executable and Android SDK, runs a fresh offline `assembleDebug`, verifies that the APK was produced or updated during that build, and only then invokes `adb install -r`. A stale APK cannot be installed merely because the simulated validation passed.
 
 ## Result contract
 
