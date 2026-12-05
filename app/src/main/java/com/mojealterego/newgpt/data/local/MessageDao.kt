@@ -16,7 +16,8 @@ data class MessageEntity(
     val content: String,
     val isUser: Boolean,
     val timestamp: Long,
-    val isPending: Boolean
+    val isPending: Boolean,
+    val requestFingerprint: String? = null
 )
 
 @Dao
@@ -26,6 +27,9 @@ interface MessageDao {
 
     @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY timestamp DESC, rowid DESC LIMIT :limit")
     suspend fun recent(conversationId: String, limit: Int): List<MessageEntity>
+
+    @Query("SELECT * FROM messages WHERE id = :id LIMIT 1")
+    suspend fun findById(id: String): MessageEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(message: MessageEntity)
