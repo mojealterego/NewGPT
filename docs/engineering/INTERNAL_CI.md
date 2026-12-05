@@ -15,6 +15,8 @@ gradle internalCiDeploy
 python3 tools/internal-ci/runner.py --deploy-device
 ```
 
+The Android build uses SDK platform 36/build-tools 36.0.0, NDK `29.0.13113456`, CMake `3.31.6`, Gradle 8.13, and cached dependencies because Gradle tasks run with `--offline`.
+
 The pipeline executes:
 1. Internal runner contract tests (offline, no third-party Python packages).
 2. Android JVM/domain/contract tests via Gradle.
