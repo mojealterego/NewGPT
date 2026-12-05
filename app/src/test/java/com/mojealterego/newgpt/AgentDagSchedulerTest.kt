@@ -189,6 +189,20 @@ class AgentDagSchedulerTest {
     }
 
     @Test
+    fun failureDetailsFromExecutorAreNotCopiedIntoReport() = runBlocking {
+        val report = AgentDagScheduler().execute(AgentExecutionPlan(nodes = listOf(
+            AgentExecutionNode(id = "failed", agentId = "a", input = "", maxRetries = 0)
+        ))) { node, _ ->
+            AgentNodeResult(
+                node.id, node.agentId, AgentNodeStatus.FAILED,
+                error = "access_token=do-not-leak"
+            )
+        }
+        assertFalse(report.success)
+        assertFalse(report.results.single().error.orEmpty().contains("do-not-leak"))
+    }
+
+    @Test
     fun rejectsNodeInputByUtf8BytesNotUtf16Length() = runBlocking {
         val invalidInput = "é".repeat(32 * 1024 + 1)
         var rejected = false
