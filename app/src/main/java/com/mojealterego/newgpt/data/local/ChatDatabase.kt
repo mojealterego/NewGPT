@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [MessageEntity::class, WorkloadLedgerEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -41,6 +41,15 @@ abstract class ChatDatabase : RoomDatabase() {
                 database.execSQL(
                     "ALTER TABLE workload_idempotency ADD COLUMN safeMessage TEXT " +
                         "NOT NULL DEFAULT 'Previously completed workload.'"
+                )
+            }
+        }
+
+        val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_messages_conversationId_timestamp " +
+                        "ON messages(conversationId, timestamp)"
                 )
             }
         }
