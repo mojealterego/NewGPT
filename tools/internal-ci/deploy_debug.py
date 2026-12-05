@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import lzma
 import os
 from pathlib import Path
 import shutil
@@ -11,7 +10,6 @@ import subprocess
 import sys
 import time
 import zipfile
-import zlib
 
 import runner
 from android_validation import sdk_location
