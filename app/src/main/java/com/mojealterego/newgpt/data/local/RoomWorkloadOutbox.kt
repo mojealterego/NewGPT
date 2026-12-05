@@ -105,7 +105,7 @@ interface WorkloadOutboxDao {
         "SELECT * FROM workload_outbox WHERE status = 'QUEUED' AND attemptCount < maxAttempts " +
             "AND availableAtEpochMs <= :now " +
             "AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now) " +
-            "ORDER BY availableAtEpochMs ASC, createdAtEpochMs ASC LIMIT 1"
+            "ORDER BY availableAtEpochMs ASC, createdAtEpochMs ASC, idempotencyKey ASC LIMIT 1"
     )
     suspend fun findClaimable(now: Long): WorkloadOutboxEntity?
 
