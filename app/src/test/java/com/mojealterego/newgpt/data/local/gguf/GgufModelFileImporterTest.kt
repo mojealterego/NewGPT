@@ -17,10 +17,19 @@ import java.io.File
 class GgufModelFileImporterTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    private fun validHeader(): ByteArray = ByteArray(24).apply {
+        this[0] = 0x47
+        this[1] = 0x47
+        this[2] = 0x55
+        this[3] = 0x46
+        this[4] = 3
+        this[8] = 1 // one tensor; little-endian uint64
+    }
+
     @Test
     fun copiesSafDocumentIntoAppOwnedPathAndReusesSameUri() = kotlinx.coroutines.runBlocking {
         val uri = Uri.parse("content://test-provider/models/tiny.gguf")
-        val bytes = byteArrayOf(0x47, 0x47, 0x55, 0x46, 1, 2, 3, 4)
+        val bytes = validHeader() + byteArrayOf(1, 2, 3, 4)
         shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(bytes))
         File(context.filesDir, "models").deleteRecursively()
 
@@ -38,12 +47,12 @@ class GgufModelFileImporterTest {
     @Test
     fun rejectsNonGgufMagicAndNonGgufFilename() = kotlinx.coroutines.runBlocking {
         val invalidMagicUri = Uri.parse("content://test-provider/models/bad.gguf")
-        shadowOf(context.contentResolver).registerInputStream(invalidMagicUri, ByteArrayInputStream(byteArrayOf(1, 2, 3, 4, 5)))
+        shadowOf(context.contentResolver).registerInputStream(invalidMagicUri, ByteArrayInputStream(validHeader().also { it[0] = 0 }))
         val importer = GgufModelFileImporter(context)
         assertFalse(runCatching { importer.import(invalidMagicUri) }.isSuccess)
 
         val invalidNameUri = Uri.parse("content://test-provider/models/not-a-model.txt")
-        shadowOf(context.contentResolver).registerInputStream(invalidNameUri, ByteArrayInputStream(byteArrayOf(0x47, 0x47, 0x55, 0x46)))
+        shadowOf(context.contentResolver).registerInputStream(invalidNameUri, ByteArrayInputStream(validHeader()))
         assertFalse(runCatching { importer.import(invalidNameUri) }.isSuccess)
     }
 }
