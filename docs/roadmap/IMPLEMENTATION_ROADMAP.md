@@ -25,6 +25,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Regresja pokrycia:** dodano test jednostkowy dla `client_secret`, `refresh_token` i `id_token`, sprawdzający zarówno brak oryginalnych wartości, jak i parsowalność struktury JSON po redakcji (`53a2f3d`).
 
+**Dodatkowa granica redakcji:** uwzględniono sekrety w cytowanych wartościach zawierających spacje (w tym Bearer), zachowując cudzysłowy i poprawny JSON. Dodano regresję dla obu przypadków (`ec9d492`); wzorzec zweryfikowano lokalnie na przykładowych payloadach.
+
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
