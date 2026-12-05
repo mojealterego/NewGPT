@@ -57,10 +57,8 @@
       "id": "deploy-debug-device",
       "name": "Opt-in install on connected Android device/emulator",
       "command": [
-        "adb",
-        "install",
-        "-r",
-        "app/build/outputs/apk/debug/app-debug.apk"
+        "python3",
+        "tools/internal-ci/deploy_debug.py"
       ],
       "timeout_seconds": 180,
       "opt_in_flag": "deploy-device",
