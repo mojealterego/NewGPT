@@ -30,12 +30,15 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
         r"(?:TOKEN|PASSWORD|SECRET|CREDENTIAL|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|AUTH)",
         re.IGNORECASE,
     )
-    values = sorted(
-        (v for k, v in (env if env is not None else os.environ).items()
-         if sensitive_key.search(k) and isinstance(v, str) and v),
-        key=len,
-        reverse=True,
-    )
+    values_set: set[str] = set()
+    for key, value in (env if env is not None else os.environ).items():
+        if sensitive_key.search(key) and isinstance(value, str) and value:
+            values_set.add(value)
+            # Environment values echoed through JSON may be escaped (quotes,
+            # backslashes, controls, or non-ASCII); redact both serializations.
+            values_set.add(json.dumps(value, ensure_ascii=False)[1:-1])
+            values_set.add(json.dumps(value, ensure_ascii=True)[1:-1])
+    values = sorted(values_set, key=len, reverse=True)
     if any(len(value) > MAX_ENV_SECRET_CHARS for value in values):
         return "[REDACTED: output suppressed because an oversized secret is configured]"
     for value in values:
