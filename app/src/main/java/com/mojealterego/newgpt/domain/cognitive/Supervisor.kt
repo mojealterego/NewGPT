@@ -78,6 +78,7 @@ class Supervisor @Inject constructor(
         private const val MIN_TOKEN_LENGTH = 3
         private const val MIN_EVIDENCE_CONFIDENCE = 0.25f
         private val TOKEN_PATTERN = Regex("[\\p{L}\\p{N}]{3,}")
+        private val STOP_WORDS = setOf("the", "and", "for", "with", "from", "this", "that", "are", "was", "were", "you", "your", "not", "into", "has", "have", "will")
         private val ACCEPTED_EVIDENCE_TYPES = setOf(
             EvidenceType.DOCUMENT,
             EvidenceType.TOOL_RESULT,
