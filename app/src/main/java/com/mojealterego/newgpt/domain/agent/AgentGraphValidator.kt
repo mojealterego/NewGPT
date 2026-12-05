@@ -9,6 +9,8 @@ object AgentGraphValidator {
         val errors = mutableListOf<String>()
         if (all.size > MAX_AGENTS) return Result(false, listOf("Registry exceeds the safe agent count."))
         validateDefinition(agent, errors)
+        all.forEach { validateDefinition(it, errors) }
+        if (errors.isNotEmpty()) return Result(false, errors)
         if (all.count { it.id == agent.id } > 1) addError(errors, "Agent ID must be unique.")
         val ids = all.map { it.id }.toSet() + agent.id
         agent.handoffs.filterNot { it in ids }.forEach { addError(errors, "Unknown agent handoff.") }
