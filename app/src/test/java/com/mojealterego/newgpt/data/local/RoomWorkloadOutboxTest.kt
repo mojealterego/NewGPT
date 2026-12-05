@@ -50,7 +50,7 @@ class RoomWorkloadOutboxTest {
             epoch = 1,
             mode = WorkloadExecutionMode.STATELESS,
             payloadUtf8 = payload,
-            budgetMs = 10_000,
+            budgetMs = 1_000,
             maxAttempts = attempts
         )
 
@@ -97,9 +97,9 @@ class RoomWorkloadOutboxTest {
         assertNotNull(first)
         assertNull(outbox.claimNext(10_500, 1_000))
 
-        val recovered = outbox.claimNext(11_000, 1_000)
+        val recovered = outbox.claimNext(first!!.leaseUntilEpochMs, 1_000)
         assertNotNull(recovered)
-        assertTrue(recovered!!.attempt > first!!.attempt)
+        assertTrue(recovered!!.attempt > first.attempt)
         assertFalse(outbox.complete(first))
         assertTrue(outbox.complete(recovered))
         assertEquals(0, outbox.queuedCount())
@@ -111,7 +111,8 @@ class RoomWorkloadOutboxTest {
         outbox.enqueue(request(attempts = 1), 1_000)
         val first = outbox.claimNext(1_000, 1_000)
         assertNotNull(first)
-        assertNull(outbox.claimNext(2_000, 1_000))
+        assertNull(outbox.claimNext(first!!.leaseUntilEpochMs - 1, 1_000))
+        assertNull(outbox.claimNext(first.leaseUntilEpochMs - 1, 1_000))
         assertEquals(0, outbox.queuedCount())
         assertEquals(1, outbox.deadCount())
     }
