@@ -31,6 +31,8 @@ class ToolCallGuardUrlTest {
             "http://[::1]/",
             "http://[fc00::1]/",
             "http://[fe80::1]/",
+            "http://[2001:0::1]/",
+            "http://[2002:7f00:1::1]/",
             "http://[2001:db8::1]/"
         ).forEach { url ->
             assertFalse("Expected blocked: $url", guard.validateHttpUrl(url).isSuccess)
