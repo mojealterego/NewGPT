@@ -15,7 +15,7 @@ interface WorkloadOutbox {
     suspend fun claimNext(nowEpochMs: Long, leaseDurationMs: Long): WorkloadOutboxLease?
     suspend fun complete(lease: WorkloadOutboxLease): Boolean
     /** Retryable failure: backoff and return to queue, or transition to DEAD after maxAttempts. */
-    suspend fun fail(lease: WorkloadOutboxLease, failure: WorkloadFailure, retryAtEpochMs: Long): Boolean
+    suspend fun fail(lease: WorkloadOutboxLease, failure: WorkloadFailure, retryable: Boolean, retryAtEpochMs: Long): Boolean
     suspend fun release(lease: WorkloadOutboxLease, nowEpochMs: Long): Boolean
     suspend fun queuedCount(): Int
     suspend fun deadCount(): Int
