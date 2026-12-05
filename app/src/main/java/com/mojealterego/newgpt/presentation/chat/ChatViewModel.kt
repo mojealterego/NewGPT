@@ -58,7 +58,7 @@ class ChatViewModel @Inject constructor(
     private val sending = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val lastSendSucceeded = MutableStateFlow(false)
-    private val admissionLock = Any()
+    private val operationGate = ChatOperationGate()
 
     private val messages = observeMessages(CONVERSATION_ID)
         .catch {
@@ -84,11 +84,11 @@ class ChatViewModel @Inject constructor(
 
     fun send(text: String) {
         if (text.isBlank()) return
-        synchronized(admissionLock) {
-            if (!sending.compareAndSet(false, true)) return
-            errorMessage.value = null
-            lastSendSucceeded.value = false
-        }
+        if (!operationGate.tryBegin {
+                sending.value = true
+                errorMessage.value = null
+                lastSendSucceeded.value = false
+            }) return
         viewModelScope.launch {
             try {
                 try {
@@ -104,18 +104,17 @@ class ChatViewModel @Inject constructor(
                     errorMessage.value = "Nie udało się wysłać wiadomości. Sprawdź konfigurację i spróbuj ponownie."
                 }
             } finally {
-                synchronized(admissionLock) { sending.value = false }
+                operationGate.finish { sending.value = false }
             }
         }
     }
 
     fun clear() {
-        synchronized(admissionLock) {
-            if (sending.value) return
-            sending.value = true
-            errorMessage.value = null
-            lastSendSucceeded.value = false
-        }
+        if (!operationGate.tryBegin {
+                sending.value = true
+                errorMessage.value = null
+                lastSendSucceeded.value = false
+            }) return
         viewModelScope.launch {
             try {
                 clearHistory(CONVERSATION_ID)
@@ -124,7 +123,7 @@ class ChatViewModel @Inject constructor(
             } catch (_: Exception) {
                 errorMessage.value = "Nie udało się wyczyścić historii rozmowy."
             } finally {
-                synchronized(admissionLock) { sending.value = false }
+                operationGate.finish { sending.value = false }
             }
         }
     }
