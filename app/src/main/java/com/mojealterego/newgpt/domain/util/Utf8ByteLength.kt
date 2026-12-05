@@ -20,7 +20,7 @@ object Utf8ByteLength {
                     index++
                     4
                 }
-                Character.isSurrogate(current) -> 3 // conservative replacement encoding
+                Character.isSurrogate(current) -> return null // reject malformed UTF-16 rather than miscount it
                 else -> 3
             }
             total += bytes
