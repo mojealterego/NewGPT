@@ -92,6 +92,14 @@ class LocalRagStoreTest {
     }
 
     @Test
+    fun retrievalOffsetsRemainAlignedWhenUnicodeLowercaseExpands() = runBlocking {
+        sourceFile.writeText("a".repeat(1_799) + "İneedle " + "tail ".repeat(2_000))
+        store.importUri(Uri.fromFile(sourceFile))
+        val snippet = store.retrieve("needle", 1).single().text
+        assertTrue(snippet.startsWith("a".repeat(1_799) + "İ"))
+    }
+
+    @Test
     fun corruptRagStateIsPreservedAndReported() = runBlocking {
         stateFile.parentFile?.mkdirs()
         val corrupt = "{invalid rag".toByteArray(Charsets.UTF_8)
