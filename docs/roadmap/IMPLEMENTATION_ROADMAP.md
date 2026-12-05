@@ -29,6 +29,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Fail-closed dla pominiętych wymaganych akcji:** summary nie traktuje `SKIPPED` jako sukcesu, chyba że akcja została pominięta wyłącznie z powodu jawnego opt-in (`OPT_IN_REQUIRED`). Dodano regresję dla pominięcia wynikającego z błędu upstream (`56dcfc4`, `4c5720e`).
 
+**Brak pozytywnej walidacji:** summary wymaga co najmniej jednej rzeczywiście wykonanej akcji `PASS`; pipeline składający się wyłącznie z opt-in `SKIPPED` nie może zakończyć się sukcesem. Regresja testowa (`0e406b1`, `546fc64`).
+
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
