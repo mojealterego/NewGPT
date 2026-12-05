@@ -512,6 +512,39 @@ class RunnerContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     runner.load_config(config)
 
+    def test_config_bounds_file_actions_argv_and_cwd_inputs(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            config = Path(temp) / "actions.json"
+            config.write_text(json.dumps({"actions": [
+                {"id": f"action-{i}", "command": ["python3"]}
+                for i in range(runner.MAX_ACTIONS + 1)
+            ]}), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+
+            invalid_commands = (
+                ["python3", "x" * (runner.MAX_ARG_CHARS + 1)],
+                ["python3", chr(0) + "bad"],
+                ["python3"] * (runner.MAX_ARGV_ITEMS + 1),
+            )
+            for index, command in enumerate(invalid_commands):
+                config.write_text(json.dumps({"actions": [{
+                    "id": f"argv-{index}", "command": command
+                }]}), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    runner.load_config(config)
+
+            for index, cwd in enumerate(("x" * (runner.MAX_CWD_CHARS + 1), "bad" + chr(10))):
+                config.write_text(json.dumps({"actions": [{
+                    "id": f"cwd-{index}", "command": ["python3"], "cwd": cwd
+                }]}), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    runner.load_config(config)
+
+            config.write_text(" " * (runner.MAX_CONFIG_BYTES + 1), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+
     def test_duplicate_ids_and_invalid_timeout_are_rejected(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             config = Path(temp) / "actions.json"
