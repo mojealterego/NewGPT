@@ -36,6 +36,12 @@ object AppModule {
     @Provides @Singleton
     fun provideHttpClient(): HttpClient = HttpClient(OkHttp) {
         followRedirects = false
+        engine {
+            config {
+                followRedirects(false)
+                followSslRedirects(false)
+            }
+        }
         install(HttpTimeout) {
             requestTimeoutMillis = 20_000
             connectTimeoutMillis = 10_000
