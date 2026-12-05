@@ -4,7 +4,7 @@
 Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem następnego. Wszystkie zmiany wyłącznie na `main`. Zakaz tworzenia gałęzi i usuwania istniejących plików. Statusy oznaczają dowody w repozytorium, nie deklaracje.
 
 ## Punkt 1 — Powtarzalna, bezpieczna walidacja repozytorium
-**Status: w toku.** Repo zawiera lokalny runner CI (Python stdlib), konfigurację pipeline, regresje i atomowy raport JSON. Kontraktowe testy samego runnera zostały dodatkowo wpięte do głównego Android workflow przed konfiguracją Android SDK (`d3bbb3a`). Najnowszy commit przed tą zmianą (`31ea55d`) miał run #1599; cztery ponowienia joba zakończyły się natychmiastowym failure z `runner_id=0`, pustym `runner_name` i `steps=[]`. To awaria przydziału infrastruktury GitHub Actions, a nie wynik testów; testy nie rozpoczęły się. Commit workflow `d3bbb3a` nie otrzymał automatycznie nowego runu w dostępnej integracji.
+**Status: w toku.** Repo zawiera lokalny runner CI (Python stdlib), konfigurację pipeline, regresje oraz atomowy raport JSON. Realizacja i dowody punktu 1 są prowadzone lokalnie; GitHub Actions nie jest używany jako warunek ani źródło walidacji. Brak Gradle/Android SDK jest zastępowany kontrolowanymi symulacjami kontraktów infrastruktury, a wyniki rzeczywiste i symulowane są rozdzielane.
 
 - [x] Runner niezależny od GitHub Actions.
 - [x] Kontrakt stanów PASS/FAIL/BLOCKED/SKIPPED oraz fail-closed dla statusów nieznanych i pustego pipeline.
