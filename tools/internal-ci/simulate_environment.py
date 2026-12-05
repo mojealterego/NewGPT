@@ -18,6 +18,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import tracemalloc
 import time
 
 import runner
@@ -196,6 +197,41 @@ def simulate_unavailable_android_toolchain() -> dict:
     }
 
 
+def simulate_report_performance(report_dir: Path) -> dict:
+    """Measure report serialization/write latency and Python allocation peak."""
+    report_dir.mkdir(parents=True, exist_ok=True)
+    samples_ms: list[float] = []
+    tracemalloc.start()
+    try:
+        for index in range(32):
+            started = time.perf_counter_ns()
+            target = runner.persist_report(report_dir, {
+                "benchmark_iteration": index,
+                "payload": "P" * 4096,
+                "numbers": list(range(128)),
+            })
+            parsed = json.loads(target.read_text(encoding="utf-8"))
+            require(parsed["benchmark_iteration"] == index, "benchmark report integrity failure")
+            samples_ms.append((time.perf_counter_ns() - started) / 1_000_000)
+        _, peak_bytes = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    ordered = sorted(samples_ms)
+
+    def percentile(p: float) -> float:
+        position = max(0, min(len(ordered) - 1, int((p * len(ordered) + 0.999999)) - 1))
+        return round(ordered[position], 4)
+
+    return {
+        "simulation": "atomic-report-performance",
+        "result": "PASS",
+        "iterations": len(samples_ms),
+        "latency_ms": {"p50": percentile(0.50), "p95": percentile(0.95), "p99": percentile(0.99)},
+        "python_allocation_peak_bytes": peak_bytes,
+        "scope": "report JSON serialization, fsync, atomic replace, and readback",
+    }
+
+
 def simulate_fail_closed() -> dict:
     cases = {
         "empty": [],
@@ -225,6 +261,7 @@ def main() -> int:
             simulate_pipeline_exit_and_report(),
             simulate_atomic_concurrent_report_writers(reports),
             simulate_unavailable_android_toolchain(),
+            simulate_report_performance(reports),
             simulate_fail_closed(),
         ]
     elapsed = round(time.monotonic() - started, 3)
