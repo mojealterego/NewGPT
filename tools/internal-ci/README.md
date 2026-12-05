@@ -1,6 +1,6 @@
 # NewGPT internal CI runner
 
-The internal pipeline is a repository-local, standard-library Python runner. It does not depend on GitHub Actions and writes its machine-readable result atomically to `.internal-ci/reports/latest.json`.
+The internal pipeline is a repository-local, standard-library Python runner. It does not depend on GitHub Actions and writes its machine-readable result atomically to `.internal-ci/reports/latest.json`. The summary is fail-closed: PASS requires at least one executed PASS, no FAIL/BLOCKED/unknown status, and skips limited to explicit `OPT_IN_REQUIRED`; a required upstream skip fails.
 
 ## Requirements
 
