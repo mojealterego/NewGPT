@@ -82,7 +82,11 @@ class CreativeStudioService @Inject constructor(private val client: HttpClient) 
         }
         check(response.status.value in 200..299) { "Canva HTTP " + response.status.value }
         val payload = readBoundedText(response.bodyAsChannel(), MAX_JSON_RESPONSE_BYTES)
-        return Json.decodeFromString<CanvaCreateResponse>(payload).design.urls.edit_url
+        val editUrl = Json.decodeFromString<CanvaCreateResponse>(payload).design.urls.edit_url
+        require(isTrustedHttpsUrl(editUrl, "canva.com")) {
+            "Canva returned an invalid design URL."
+        }
+        return editUrl
     }
 
     suspend fun generateVideo(apiKey: String, prompt: String): String {
@@ -107,8 +111,9 @@ class CreativeStudioService @Inject constructor(private val client: HttpClient) 
             val data = Json.decodeFromString<XaiVideoResult>(resultPayload)
             if (data.status == "done") {
                 val url = data.video?.url ?: error("xAI nie zwrócił URL filmu.")
-                require(url.length <= MAX_MEDIA_URL_CHARS && URI(url).scheme.equals("https", true) &&
-                    URI(url).rawUserInfo == null) { "xAI returned an unsafe media URL." }
+                require(url.length <= MAX_MEDIA_URL_CHARS && isTrustedHttpsUrl(url)) {
+                    "xAI returned an unsafe media URL."
+                }
                 return url
             }
             if (data.status == "failed" || data.status == "expired") {
@@ -117,6 +122,17 @@ class CreativeStudioService @Inject constructor(private val client: HttpClient) 
         }
         error("Przekroczono limit oczekiwania na generowanie filmu.")
     }
+    private fun isTrustedHttpsUrl(raw: String, requiredDomain: String? = null): Boolean {
+        return runCatching {
+            val uri = URI(raw)
+            val host = uri.host?.lowercase() ?: return false
+            uri.scheme.equals("https", true) && uri.rawUserInfo == null &&
+                (uri.port == -1 || uri.port == 443) &&
+                (requiredDomain == null || host == requiredDomain || host.endsWith(".$requiredDomain")) &&
+                !host.all { it.isDigit() || it == '.' }
+        }.getOrDefault(false)
+    }
+
     private fun validateSecret(value: String, label: String) {
         require(value.isNotBlank() && value.length <= MAX_SECRET_CHARS &&
             value.none { it.isISOControl() } &&
