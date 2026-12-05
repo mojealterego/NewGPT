@@ -162,11 +162,57 @@ def simulate_pipeline_exit_and_report() -> dict:
             finally:
                 sys.argv = old_argv
         report = json.loads((report_dir / "latest.json").read_text(encoding="utf-8"))
+        resolved_safe = runner.resolve_report_directory(base / "new-nested-report")
+        require(resolved_safe == base / "new-nested-report",
+                "safe missing report directory did not resolve within repository")
+        for unsafe_path, label in (
+            (ROOT / "../../outside-report", "lexical traversal"),
+            (ROOT / ("nul-report-" + chr(0)), "NUL path"),
+        ):
+            try:
+                runner.resolve_report_directory(unsafe_path)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"{label} report path was accepted")
+        with tempfile.TemporaryDirectory() as outside:
+            symlink = base / "report-outside"
+            try:
+                symlink.symlink_to(Path(outside), target_is_directory=True)
+            except (OSError, NotImplementedError):
+                symlink_supported = False
+            else:
+                symlink_supported = True
+                try:
+                    runner.resolve_report_directory(symlink)
+                except (OSError, RuntimeError, ValueError):
+                    pass
+                else:
+                    raise AssertionError("report symlink escape was accepted")
+        loop = base / "report-loop"
+        try:
+            loop.symlink_to(loop, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            loop_supported = False
+        else:
+            loop_supported = True
+            try:
+                runner.resolve_report_directory(loop)
+            except (OSError, RuntimeError, ValueError):
+                pass
+            else:
+                raise AssertionError("report symlink loop was accepted")
         require(exit_code == 1, "main() must return nonzero for a blocked mandatory action")
         require(report["summary"]["result"] == "FAIL", "persisted summary must fail closed")
         require(report["actions"][0]["status"] == "BLOCKED", "persisted action must retain BLOCKED")
         require("Report:" in stdout.getvalue(), "main() did not confirm report persistence")
-    return {"simulation": "pipeline-exit-report-integrity", "result": "PASS"}
+    return {
+        "simulation": "pipeline-exit-report-integrity",
+        "result": "PASS",
+        "report_path_containment_checked": True,
+        "symlink_escape_checked": symlink_supported,
+        "symlink_loop_checked": loop_supported,
+    }
 
 
 def simulate_atomic_concurrent_report_writers(report_dir: Path) -> dict:
