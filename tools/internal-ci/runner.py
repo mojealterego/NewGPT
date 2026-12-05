@@ -49,7 +49,7 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
     text = credential_pattern.sub(redact_credential, text)
     # Also redact bearer credentials emitted without an Authorization label.
     text = re.sub(
-        r"(?i)\\bBearer\\s+[A-Za-z0-9._~+/-]+=*",
+        r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*",
         "Bearer [REDACTED]",
         text,
     )
