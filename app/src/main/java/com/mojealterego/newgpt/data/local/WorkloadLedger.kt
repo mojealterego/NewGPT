@@ -47,6 +47,15 @@ interface WorkloadLedgerDao {
 
     @Query("DELETE FROM workload_idempotency WHERE updatedAtEpochMs < :cutoffEpochMs")
     suspend fun deleteOlderThan(cutoffEpochMs: Long): Int
+
+    @Query("SELECT COUNT(*) FROM workload_idempotency")
+    suspend fun count(): Int
+
+    @Query(
+        "DELETE FROM workload_idempotency WHERE rowid IN " +
+            "(SELECT rowid FROM workload_idempotency ORDER BY updatedAtEpochMs ASC LIMIT :limit)"
+    )
+    suspend fun deleteOldest(limit: Int): Int
 }
 
 /**
@@ -65,7 +74,7 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
     private val database: ChatDatabase
 ) : WorkloadIdempotencyLedger {
     private val mutex = Mutex()
-
+    companion object {\n        private const val RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1_000L\n        private const val MAX_ENTRIES = 10_000\n        private const val PRUNE_BATCH_SIZE = 1_000\n    }\n
     override suspend fun executeOnce(
         scopeId: String,
         epoch: Long,
@@ -75,6 +84,11 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
     ): WorkloadResult = mutex.withLock {
         database.withTransaction {
             val dao = database.workloadLedgerDao()
+            val now = System.currentTimeMillis()
+            dao.deleteOlderThan(now - RETENTION_MILLIS)
+            if (dao.count() >= MAX_ENTRIES) {
+                dao.deleteOldest(PRUNE_BATCH_SIZE)
+            }
             val existing = dao.find(scopeId, epoch, idempotencyKey)
             if (existing != null) {
                 if (existing.fingerprint != fingerprint) {
