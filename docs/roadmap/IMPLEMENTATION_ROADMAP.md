@@ -317,3 +317,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **GGUF JNI native allocation guards:** capped llama chat-template sizing before allocating native buffers and checked each sampler allocation before adding it to the chain, returning a controlled completion instead of dereferencing null on allocation failure (`0d8402c`).
 
 **Workload contract identifier CPU bounds:** workload IDs, idempotency keys and scope IDs now reject strings over 128 characters before regex matching (`b9cc7c9`).
+
+**Workload identifier boundary regression:** added explicit oversized workload ID, idempotency key and scope ID rejection tests (`8a75897`).
