@@ -31,6 +31,10 @@ class RunnerContractTests(unittest.TestCase):
         ])
         self.assertEqual(required_skip["result"], "FAIL")
         self.assertEqual(required_skip["failed"], 1)
+        opt_in_only = runner.summarize([
+            {"status": "SKIPPED", "classification": "OPT_IN_REQUIRED"},
+        ])
+        self.assertEqual(opt_in_only["result"], "FAIL")
         failed = runner.summarize([{"status": "PASS"}, {"status": "BLOCKED"}])
         self.assertEqual(failed["result"], "FAIL")
         self.assertEqual(failed["blocked"], 1)
