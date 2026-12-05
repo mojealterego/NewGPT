@@ -190,6 +190,12 @@ class RunnerContractTests(unittest.TestCase):
                 runner.load_config(config)
 
 
+    def test_redaction_handles_bearer_without_authorization_label(self):
+        token = "bare-bearer-secret_123.abc"
+        output = runner.redact("provider emitted Bearer " + token, {})
+        self.assertNotIn(token, output)
+        self.assertEqual(output, "provider emitted Bearer [REDACTED]")
+
     def test_redaction_handles_bearer_and_inline_credentials(self):
         output = runner.redact(
             "Authorization: Bearer bearer-secret-777 api_key=inline-secret-888",
