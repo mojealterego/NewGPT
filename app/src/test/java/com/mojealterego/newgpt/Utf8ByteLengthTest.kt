@@ -23,8 +23,8 @@ class Utf8ByteLengthTest {
     }
 
     @Test
-    fun handlesUnpairedSurrogateConservatively() {
-        assertEquals(3L, Utf8ByteLength.countUpTo("\uD800", 3))
-        assertNull(Utf8ByteLength.countUpTo("\uD800", 2))
+    fun rejectsUnpairedSurrogateInsteadOfMiscalculatingEncoding() {
+        assertNull(Utf8ByteLength.countUpTo("\uD800", 3))
+        assertNull(Utf8ByteLength.countUpTo("\uDC00", 4))
     }
 }
