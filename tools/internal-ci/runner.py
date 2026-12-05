@@ -62,8 +62,8 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
     # Authorization headers often contain a scheme plus a second token
     # (for example Basic base64); redact the complete unquoted header value.
     text = re.sub(
-        r"(?i)((?:[\\\"']?authorization[\\\"']?\\s*[=:]\\s*))(?![\\\"'])[^\\r\\n,;}\\]]+",
-        r"\\1[REDACTED]",
+        r"""(?i)(["']?authorization["']?\s*[=:]\s*)(?!["'])[^\r\n,;}\]]+""",
+        r"\1[REDACTED]",
         text,
     )
     credential_pattern = re.compile(
