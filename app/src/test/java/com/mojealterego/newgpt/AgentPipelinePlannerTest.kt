@@ -19,6 +19,23 @@ class AgentPipelinePlannerTest {
     }
 
     @Test
+    fun acceptsCallerOwnedStableOperationIdForRetryIdentity() {
+        val agent = AgentDefinition("agent", "Agent", "description", "prompt")
+        val plan = AgentPipelinePlanner.createPlan(
+            listOf("agent"), listOf(agent), "task", planId = "workflow-op-42"
+        )
+        assertEquals("workflow-op-42", plan.id)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvalidStableOperationId() {
+        val agent = AgentDefinition("agent", "Agent", "description", "prompt")
+        AgentPipelinePlanner.createPlan(
+            listOf("agent"), listOf(agent), "task", planId = "../unsafe"
+        )
+    }
+
+    @Test
     fun expandsDeepHandoffChainIteratively() {
         val count = 40
         val registry = (0 until count).map { index ->
