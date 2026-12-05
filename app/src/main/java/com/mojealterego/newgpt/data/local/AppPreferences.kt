@@ -42,7 +42,13 @@ class AppPreferencesStore @Inject constructor(
         val legacyEleven = safeLegacySecret(prefs.getString("eleven_key", "") ?: "")
         val legacyXai = safeLegacySecret(prefs.getString("xai_key", "") ?: "")
         if (legacyEleven.isNotEmpty() || legacyXai.isNotEmpty()) {
-            runCatching { secureSettings.updateCreativeCredentials(legacyEleven, legacyXai) }
+            val current = secureSettings.creativeCredentials.value
+            runCatching {
+                secureSettings.updateCreativeCredentials(
+                    legacyEleven.ifEmpty { current.elevenLabsKey },
+                    legacyXai.ifEmpty { current.xaiKey }
+                )
+            }
         }
         prefs.edit().remove("eleven_key").remove("xai_key").apply()
     }
