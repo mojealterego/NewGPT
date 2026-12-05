@@ -12,6 +12,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +50,54 @@ class BitemporalMemoryStoreTest {
         assertEquals(120, items.size)
         assertEquals(120, items.map { it.id }.distinct().size)
         assertTrue(stateFile.isFile)
+    }
+
+    @Test
+    fun idempotencyKeyReturnsExistingRecordAndRejectsConflictingReuse() = runBlocking {
+        val first = store.remember(
+            content = "idempotent fact",
+            kind = MemoryKind.SEMANTIC,
+            source = "agent",
+            idempotencyKey = "pipeline:node:memory"
+        )
+        val retry = store.remember(
+            content = "idempotent fact",
+            kind = MemoryKind.SEMANTIC,
+            source = "agent",
+            idempotencyKey = "pipeline:node:memory"
+        )
+        assertEquals(first.id, retry.id)
+        assertEquals(1, store.all().size)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                store.remember(
+                    content = "different payload",
+                    kind = MemoryKind.SEMANTIC,
+                    source = "agent",
+                    idempotencyKey = "pipeline:node:memory"
+                )
+            }
+        }
+        assertEquals(1, store.all().size)
+    }
+
+    @Test
+    fun concurrentRetriesWithSameMemoryOperationKeyCreateOneRecord() = runBlocking {
+        val results = coroutineScope {
+            (0 until 40).map {
+                async(Dispatchers.IO) {
+                    store.remember(
+                        content = "once per operation",
+                        kind = MemoryKind.WORKING,
+                        source = "agent",
+                        idempotencyKey = "same-operation"
+                    )
+                }
+            }.awaitAll()
+        }
+        assertEquals(1, results.map { it.id }.distinct().size)
+        assertEquals(1, store.all().size)
     }
 
     @Test
