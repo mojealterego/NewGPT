@@ -28,10 +28,13 @@ import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @Immutable
+enum class ChatUiStatus { IDLE, LOADING, SUCCESS, EMPTY, ERROR }
+
 data class ChatUiState(
     val messages: ImmutableList<Message> = persistentListOf(),
     val inputEnabled: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    val status: ChatUiStatus = ChatUiStatus.EMPTY
 )
 
 @HiltViewModel
@@ -45,6 +48,7 @@ class ChatViewModel @Inject constructor(
 
     private val sending = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val lastSendSucceeded = MutableStateFlow(false)
     private val sendMutex = Mutex()
 
     private val messages = observeMessages(CONVERSATION_ID)
@@ -53,22 +57,33 @@ class ChatViewModel @Inject constructor(
             emit(emptyList())
         }
 
-    val state: StateFlow<ChatUiState> = combine(messages, sending, errorMessage) { items, isSending, error ->
-        ChatUiState(
-            messages = items.toImmutableList(),
-            inputEnabled = !isSending,
-            error = error
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
+    val state: StateFlow<ChatUiState> =
+        combine(messages, sending, errorMessage, lastSendSucceeded) { items, isSending, error, succeeded ->
+            val status = when {
+                error != null -> ChatUiStatus.ERROR
+                isSending -> ChatUiStatus.LOADING
+                items.isEmpty() -> ChatUiStatus.EMPTY
+                succeeded -> ChatUiStatus.SUCCESS
+                else -> ChatUiStatus.IDLE
+            }
+            ChatUiState(
+                messages = items.toImmutableList(),
+                inputEnabled = status != ChatUiStatus.LOADING,
+                error = error,
+                status = status
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
     fun send(text: String) {
         if (text.isBlank() || sending.value) return
         errorMessage.value = null
+        lastSendSucceeded.value = false
         viewModelScope.launch {
             sendMutex.withLock {
                 sending.value = true
                 try {
                     sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
+                    lastSendSucceeded.value = true
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: ChatInputException) {
@@ -87,6 +102,7 @@ class ChatViewModel @Inject constructor(
     fun clear() {
         if (sending.value) return
         errorMessage.value = null
+        lastSendSucceeded.value = false
         viewModelScope.launch {
             try {
                 clearHistory(CONVERSATION_ID)
