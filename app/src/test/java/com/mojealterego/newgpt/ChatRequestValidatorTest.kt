@@ -27,6 +27,13 @@ class ChatRequestValidatorTest {
     }
 
     @Test
+    fun rejectsMalformedUtf16SystemPrompt() {
+        assertThrows(ChatInputException::class.java) {
+            ChatRequestValidator.validate("conversation", "valid", "safe\uD800tail")
+        }
+    }
+
+    @Test
     fun rejectsBlankPromptAndInvalidConversationId() {
         assertThrows(ChatInputException::class.java) {
             ChatRequestValidator.validate("conversation", "  ")
