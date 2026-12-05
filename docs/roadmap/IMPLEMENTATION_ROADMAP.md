@@ -349,3 +349,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Cognitive decision graph integrity:** bounds goal/label processing before trim, validates persisted/incoming node IDs and score ranges, and rejects oversized/duplicate/forward parent references to preserve a DAG (`0a64634`, parent ID scan guard `69eeb7a`).
 
 **Chat UI state contract:** `ChatUiState` now exposes explicit `IDLE/LOADING/SUCCESS/EMPTY/ERROR` status derived from message/error/send state, and the screen renders a progress indicator during inference (`4af9c1d`, `97fa049`).
+
+**Chat UI state regression tests:** extracted deterministic state resolution and added tests for all five statuses plus error-over-loading priority (`24ab498`, `d334232`).
