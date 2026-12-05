@@ -25,7 +25,7 @@ class GgufHeaderValidatorTest {
         assertFalse(GgufHeaderValidator.isValid(badMagic))
         val badVersion = header().also { it[4] = 9 }
         assertFalse(GgufHeaderValidator.isValid(badVersion))
-        val hugeTensorCount = header().also { it[8] = 0x7f; it[9] = 0x42 }
+        val hugeTensorCount = header().also { it[8] = 0x41; it[9] = 0x42; it[10] = 0x0f }
         assertFalse(GgufHeaderValidator.isValid(hugeTensorCount))
         assertFalse(GgufHeaderValidator.isValid(ByteArray(4)))
     }
