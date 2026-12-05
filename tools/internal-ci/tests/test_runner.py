@@ -174,6 +174,7 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(deployment["command"], [
             "python3", "tools/internal-ci/deploy_debug.py"
         ])
+        self.assertEqual(deployment["timeout_seconds"], 2700)
 
     def test_deploy_adapter_blocks_without_real_toolchain(self):
         with patch.object(deploy_debug.shutil, "which", return_value=None), \
