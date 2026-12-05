@@ -271,10 +271,10 @@ class AgentDagScheduler @Inject constructor() {
         }
         // Validate attacker-controlled identities before any map/set hashing.
         plan.nodes.forEach { node ->
-            require(node.id.isNotBlank() && node.id.length <= 128 &&
-                node.id.none { it.isISOControl() }) { "Invalid node id." }
-            require(node.agentId.isNotBlank() && node.agentId.length <= 128 &&
-                node.agentId.none { it.isISOControl() }) { "Invalid agent id." }
+            require(node.id.length <= MAX_IDENTIFIER_CHARS &&
+                node.id.matches(IDENTIFIER_PATTERN)) { "Invalid node id." }
+            require(node.agentId.length <= MAX_IDENTIFIER_CHARS &&
+                node.agentId.matches(IDENTIFIER_PATTERN)) { "Invalid agent id." }
         }
         val byId = plan.nodes.associateBy { it.id }
         require(byId.size == plan.nodes.size) { "Duplicate node id." }
@@ -329,6 +329,8 @@ class AgentDagScheduler @Inject constructor() {
         private const val MAX_TOTAL_INPUT_BYTES = 1024 * 1024
         private const val MAX_NODE_OUTPUT_BYTES = 256 * 1024
         private const val MAX_TOTAL_OUTPUT_BYTES = 8 * 1024 * 1024
+        private const val MAX_IDENTIFIER_CHARS = 128
+        private val IDENTIFIER_PATTERN = Regex("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
         private const val DEFAULT_NODE_TIMEOUT_MS = 120_000L
         private const val DEFAULT_PIPELINE_TIMEOUT_MS = 600_000L
         private const val MAX_NODE_TIMEOUT_MS = 300_000L
