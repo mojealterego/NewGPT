@@ -24,6 +24,14 @@ Run only the runner's unit tests:
 python3 -m unittest discover -s tools/internal-ci/tests -v
 ```
 
+Run deterministic local infrastructure simulations when hosted CI, Gradle, or Android SDK are unavailable:
+
+```sh
+python3 tools/internal-ci/simulate_environment.py
+```
+
+The simulator uses the actual checked-in runner and locally induces a missing executable, subprocess timeout, secret-redaction/JSON-integrity case, and fail-closed summary cases. It does not access GitHub Actions, a network service, Gradle, Android SDK, or a device. A simulation PASS validates these runner contracts only; it is not an Android build or JVM-suite PASS.
+
 To explicitly opt in to installing the verified debug APK on a connected device:
 
 ```sh
