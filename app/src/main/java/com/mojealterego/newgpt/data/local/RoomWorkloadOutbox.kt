@@ -81,7 +81,16 @@ interface WorkloadOutboxDao {
     suspend fun deadCount(): Int
 
     @Query(
-        "SELECT * FROM workload_outbox WHERE status = 'QUEUED' AND availableAtEpochMs <= :now " +
+        "UPDATE workload_outbox SET status = 'DEAD', leaseToken = NULL, " +
+            "leaseUntilEpochMs = 0, lastFailure = 'LEASE_EXPIRED_MAX_ATTEMPTS' " +
+            "WHERE status = 'QUEUED' AND attemptCount >= maxAttempts " +
+            "AND availableAtEpochMs <= :now AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now)"
+    )
+    suspend fun deadLetterExhausted(now: Long): Int
+
+    @Query(
+        "SELECT * FROM workload_outbox WHERE status = 'QUEUED' AND attemptCount < maxAttempts " +
+            "AND availableAtEpochMs <= :now " +
             "AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now) " +
             "ORDER BY availableAtEpochMs ASC, createdAtEpochMs ASC LIMIT 1"
     )
@@ -195,6 +204,7 @@ class RoomWorkloadOutbox @Inject constructor(
         mutex.withLock {
             database.withTransaction {
                 val dao = database.workloadOutboxDao()
+                dao.deadLetterExhausted(nowEpochMs)
                 val candidate = dao.findClaimable(nowEpochMs) ?: return@withTransaction null
                 val token = UUID.randomUUID().toString()
                 val until = nowEpochMs + leaseDurationMs
