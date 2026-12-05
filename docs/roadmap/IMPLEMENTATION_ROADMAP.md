@@ -215,3 +215,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Build-blocking syntax correction:** source inspection found a missing comma between `CognitiveMemoryItem.importance` and `operationKey`, which prevents Kotlin compilation. Corrected the data-class declaration on `main` (`4717665`). Full Android compile remains unavailable locally; this defect was confirmed directly in the source.
 
 **ModelRouter arithmetic and numeric admission:** `promptTokens + 512` could overflow `Int`, and long-context requests could produce context sizes above the declared 32,768-token maximum; NaN task complexity also passed through `coerceIn`. Router now rejects non-finite complexity and token counts outside 0..32,256, reserves 512 tokens with capped arithmetic, and adds boundary tests (`d9f9f12`, `e09afb0`). Test source committed; Gradle/JUnit not run.
+
+**RuntimeBudgetController numeric guard:** rejected NaN/±infinity complexity rather than allowing unstable float-to-int budget calculations; added finite-input, cap and latency-sensitive unit tests (`29e07c9`, `8828408`).
