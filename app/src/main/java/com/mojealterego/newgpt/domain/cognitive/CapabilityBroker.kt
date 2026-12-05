@@ -25,6 +25,17 @@ class CapabilityBroker @Inject constructor(
     private val guard: ToolCallGuard
 ) {
     fun authorize(request: CapabilityRequest): CapabilityResult {
+        if (request.requestId.length !in 1..MAX_REQUEST_ID_CHARS ||
+            request.requestId.any { it.isISOControl() } ||
+            request.requestId.any { Character.isSurrogate(it) &&
+                !(Character.isHighSurrogate(it) && request.requestId.indexOf(it) + 1 < request.requestId.length &&
+                    Character.isLowSurrogate(request.requestId[request.requestId.indexOf(it) + 1])) }) {
+            return CapabilityResult("invalid-request", CapabilityStatus.DENIED, "Capability request ID is invalid")
+        }
+        if (request.toolId.length !in 1..MAX_TOOL_ID_CHARS ||
+            !request.toolId.matches(TOOL_ID_PATTERN)) {
+            return CapabilityResult(request.requestId, CapabilityStatus.DENIED, "Invalid capability ID")
+        }
         val tool = AgentToolCatalogBridge.find(request.toolId)
             ?: return CapabilityResult(request.requestId, CapabilityStatus.DENIED, "Unknown capability")
 
@@ -36,6 +47,10 @@ class CapabilityBroker @Inject constructor(
         }
     }
 }
+
+private const val MAX_REQUEST_ID_CHARS = 128
+private const val MAX_TOOL_ID_CHARS = 128
+private val TOOL_ID_PATTERN = Regex("[a-z0-9][a-z0-9._:-]{0,127}")
 
 private object AgentToolCatalogBridge {
     fun find(id: String): AgentTool? =
