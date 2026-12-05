@@ -44,6 +44,16 @@ class ChatRequestValidatorTest {
     }
 
     @Test
+    fun rejectsControlAndMalformedConversationIdentifiers() {
+        assertThrows(ChatInputException::class.java) {
+            ChatRequestValidator.validate("conversation\\nother", "valid")
+        }
+        assertThrows(ChatInputException::class.java) {
+            ChatRequestValidator.validate("conversation\\uD800", "valid")
+        }
+    }
+
+    @Test
     fun rejectsOversizedAgentSystemPrompt() {
         assertThrows(ChatInputException::class.java) {
             ChatRequestValidator.validate("conversation", "hello", "x".repeat(ChatRequestValidator.MAX_SYSTEM_PROMPT_CHARS + 1))
