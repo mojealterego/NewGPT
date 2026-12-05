@@ -8,7 +8,6 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readAvailable
-import io.ktor.http.HttpHeaders
 import java.io.ByteArrayOutputStream
 import java.net.URI
 import io.ktor.http.ContentType
@@ -120,7 +119,10 @@ class CreativeStudioService @Inject constructor(private val client: HttpClient) 
     }
     private fun validateSecret(value: String, label: String) {
         require(value.isNotBlank() && value.length <= MAX_SECRET_CHARS &&
-            value.none { it.isISOControl() }) { "$label is invalid." }
+            value.none { it.isISOControl() } &&
+            com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(
+                value, MAX_SECRET_CHARS.toLong()
+            ) != null) { "$label is invalid." }
     }
 
     private fun validateText(value: String, maximumChars: Int, label: String) {
@@ -140,7 +142,10 @@ class CreativeStudioService @Inject constructor(private val client: HttpClient) 
         while (true) {
             val count = channel.readAvailable(buffer, 0, buffer.size)
             if (count < 0) break
-            if (count == 0) continue
+            if (count == 0) {
+                kotlinx.coroutines.yield()
+                continue
+            }
             total += count
             require(total <= maximumBytes) { "Provider response exceeds the safe size limit." }
             output.write(buffer, 0, count)
