@@ -269,14 +269,19 @@ class AgentDagScheduler @Inject constructor() {
         require(plan.nodes.isNotEmpty() && plan.nodes.size <= 1024) {
             "Execution plan must contain 1..1024 nodes."
         }
+        // Validate attacker-controlled identities before any map/set hashing.
+        plan.nodes.forEach { node ->
+            require(node.id.isNotBlank() && node.id.length <= 128 &&
+                node.id.none { it.isISOControl() }) { "Invalid node id." }
+            require(node.agentId.isNotBlank() && node.agentId.length <= 128 &&
+                node.agentId.none { it.isISOControl() }) { "Invalid agent id." }
+        }
         val byId = plan.nodes.associateBy { it.id }
         require(byId.size == plan.nodes.size) { "Duplicate node id." }
         var totalInputBytes = 0L
         val indegrees = linkedMapOf<String, Int>()
         val successors = mutableMapOf<String, MutableList<String>>()
         plan.nodes.forEach { node ->
-            require(node.id.isNotBlank() && node.id.length <= 128) { "Invalid node id." }
-            require(node.agentId.isNotBlank() && node.agentId.length <= 128) { "Invalid agent id." }
             val nodeInputBytes = Utf8ByteLength.countUpTo(node.input, MAX_NODE_INPUT_BYTES.toLong())
             require(nodeInputBytes != null) { "Node input exceeds the UTF-8 byte limit or is malformed." }
             totalInputBytes += nodeInputBytes
