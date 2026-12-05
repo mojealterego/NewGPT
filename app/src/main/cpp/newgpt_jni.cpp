@@ -14,6 +14,7 @@ static constexpr jsize MAX_CHAT_MESSAGES = 128;
 static constexpr jsize MAX_MESSAGE_UTF16_UNITS = 131'072;
 static constexpr jsize MAX_TOTAL_MESSAGE_UTF16_UNITS = 1'048'576;
 static constexpr jsize MAX_PROMPT_UTF16_UNITS = 1'048'576;
+static constexpr int MAX_PROMPT_TOKENS = 32'768;
 static constexpr jsize MAX_MODEL_PATH_UTF16_UNITS = 4'096;
 
 static void appendUtf8(std::string& output, uint32_t codePoint) {
@@ -255,7 +256,11 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_generateNative(
         return;
     }
 
-    std::vector<llama_token> promptTokens(static_cast<size_t>(std::min(nPrompt, 3072)));
+    if (nPrompt > MAX_PROMPT_TOKENS || nPrompt > std::max(1024, static_cast<int>(contextSize))) {
+        notifyComplete(env, callback);
+        return;
+    }
+    std::vector<llama_token> promptTokens(static_cast<size_t>(nPrompt));
     const int tokenCount = llama_tokenize(
         vocab, promptText.c_str(), promptText.size(),
         promptTokens.data(), promptTokens.size(), true, true);
