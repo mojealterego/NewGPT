@@ -18,7 +18,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - [ ] Wykonanie Gradle testów i debug build; jeśli środowisko nie ma JDK/Android SDK/Gradle, raport BLOCKED z konkretnymi wersjami i diagnostyką.
 - [ ] Potwierdzić integralność report/summary i uzyskać wynik PASS dla całego etapu.
 
-**Ostatnie zmiany:** testy credential/timeout: `bff8161`; redakcja krótkich env secrets: `72db8d3`; test access credentials: `0d32883`; inline access-key: `58b30ae`; obsługa wartości JSON/Bearer i poprawne escapowanie regexów: `c5c79d7`; regresja JSON/Bearer: `b8d2a36`; preflight kompilacji runnera bez zapisu bytecode: `524058b`, kolejność pipeline potwierdzona testem: `33b9e12`. Zmiany zapisano na `main` i potwierdzono odczytem; wykonanie pełnego suite pozostaje niepotwierdzone.
+**Ostatnie zmiany:** testy credential/timeout: `bff8161`; redakcja krótkich env secrets: `72db8d3`; test access credentials: `0d32883`; inline access-key: `58b30ae`; obsługa wartości JSON/Bearer i poprawne escapowanie regexów: `c5c79d7`; regresja JSON/Bearer: `b8d2a36`; preflight kompilacji runnera bez zapisu bytecode: `524058b`, kolejność pipeline potwierdzona testem: `33b9e12`; walidacja ścieżki raportu przed side-effectami i test regresji: `bde497d`, `44b9d72`. Zmiany zapisano na `main` i potwierdzono odczytem; wykonanie pełnego suite pozostaje niepotwierdzone.
 
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
