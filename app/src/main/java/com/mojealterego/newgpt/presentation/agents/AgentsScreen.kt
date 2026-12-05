@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mojealterego.newgpt.domain.model.Message
+import com.mojealterego.newgpt.domain.agent.AgentNodeStatus
 import com.mojealterego.newgpt.presentation.theme.*
 
 @Composable
@@ -89,7 +90,7 @@ fun AgentsScreen(
                         )
                     }
                     state.operation.report?.let { report ->
-                        Text("Wynik: ${report.results.count { it.status.name == "SUCCEEDED" }}/${report.results.size}")
+                        Text("Wynik: ${report.results.count { it.status == AgentNodeStatus.SUCCEEDED }}/${report.results.size}")
                         report.results.take(12).forEach { node ->
                             Text("${node.agentId}: ${node.status.name}", style = MaterialTheme.typography.bodySmall)
                         }
