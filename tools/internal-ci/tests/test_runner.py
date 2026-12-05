@@ -199,6 +199,43 @@ class RunnerContractTests(unittest.TestCase):
             self.assertEqual(run.call_count, 1)
             self.assertEqual(run.call_args.args[0][0], "gradle")
 
+    def test_deploy_adapter_installs_only_after_fresh_real_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            apk = Path(temp) / "app-debug.apk"
+            apk.write_bytes(b"fresh test artifact")
+            build = subprocess.CompletedProcess(
+                args=["gradle"], returncode=0, stdout="BUILD SUCCESSFUL"
+            )
+            install = subprocess.CompletedProcess(
+                args=["adb"], returncode=0, stdout="Success"
+            )
+            with patch.object(deploy_debug, "APK", apk), \
+                 patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
+                 patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
+                 patch.object(deploy_debug.time, "time_ns", return_value=0), \
+                 patch.object(deploy_debug.subprocess, "run", side_effect=[build, install]) as run:
+                self.assertEqual(deploy_debug.main(), 0)
+            self.assertEqual(run.call_count, 2)
+            install_argv = run.call_args_list[1].args[0]
+            self.assertEqual(install_argv[:2], ["adb", "install"])
+            self.assertIn("-r", install_argv)
+            self.assertEqual(install_argv[-1], str(apk))
+
+    def test_deploy_adapter_does_not_install_when_gradle_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            apk = Path(temp) / "app-debug.apk"
+            apk.write_bytes(b"stale artifact")
+            failure = subprocess.CompletedProcess(
+                args=["gradle"], returncode=1, stdout="BUILD FAILED"
+            )
+            with patch.object(deploy_debug, "APK", apk), \
+                 patch.object(deploy_debug.shutil, "which", side_effect=["gradle", "adb"]), \
+                 patch.object(deploy_debug, "sdk_location", return_value=Path(temp)), \
+                 patch.object(deploy_debug.time, "time_ns", return_value=0), \
+                 patch.object(deploy_debug.subprocess, "run", return_value=failure) as run:
+                self.assertEqual(deploy_debug.main(), 1)
+            run.assert_called_once()
+
     def test_device_deployment_requires_opt_in_and_all_checks_pass(self):
         action = {"id": "device", "opt_in_flag": "deploy-device", "requires_success": True}
         passed = [{"status": "PASS"}]
