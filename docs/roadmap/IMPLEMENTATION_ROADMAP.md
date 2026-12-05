@@ -126,7 +126,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 4 — Pamięć i synchronizacja offline-first
 
-**Local HyperRAG adapter regression suite:** added Robolectric coverage for same-key retry upsert/no-duplicate, scope+epoch namespace isolation, malformed/unknown JSON rejection and cancellation-before-write (`cafe878`). Test source committed; Gradle/Robolectric execution remains BLOCKED in this runtime (no repository checkout/Gradle/Android SDK), so no PASS claim.
+**Local HyperRAG adapter regression suite:** added Robolectric coverage for same-key retry upsert/no-duplicate, scope+epoch namespace isolation, malformed/unknown JSON rejection and cancellation-before-write (`cafe878`, suspend-assertion cleanup `8543501`, unused-import cleanup `93d0667`). Test source committed; Gradle/Robolectric execution remains BLOCKED in this runtime (no repository checkout/Gradle/Android SDK), so no PASS claim.
 
 **Local HyperRAG workload wiring:** added validated JSON index payload port, stable SHA-256 document IDs scoped by memory/epoch, atomic LocalRagStore upsert and Hilt binding; repeated index jobs update one document, not duplicate rows (`3c3bfff`, `f5148a1`, `b2c321e`).
 
