@@ -21,6 +21,7 @@ data class CognitiveMemoryItem(
     val concepts: List<String> = emptyList(),
     val provenance: List<String> = emptyList(),
     val importance: Float = 0.5f
+    val operationKey: String? = null
 )
 
 @Serializable
