@@ -356,14 +356,18 @@ class RoomWorkloadOutbox @Inject constructor(
     }
 
     private fun requestFingerprint(request: WorkloadRequest): String {
-        val canonical = listOf(
+        val fields = listOf(
             request.workloadId, request.idempotencyKey, request.kind.name,
             request.scopeId, request.epoch.toString(), request.mode.name,
             request.payloadUtf8, request.budgetMs.toString(), request.maxAttempts.toString()
-        ).joinToString("\u0000")
-        return java.security.MessageDigest.getInstance("SHA-256")
-            .digest(canonical.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        )
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        fields.forEach { field ->
+            val bytes = field.toByteArray(Charsets.UTF_8)
+            digest.update(java.nio.ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+            digest.update(bytes)
+        }
+        return digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
     companion object {
