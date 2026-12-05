@@ -12,7 +12,11 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - [ ] Uruchomić cały pipeline na środowisku z JDK/Android SDK/Gradle i utrwalić PASS/FAIL/BLOCKED (GitHub Actions run 604 zakończony failure bez dostępnego śladu kroków).
 - [x] Walidacja ścieżek konfiguracji i raportu ogranicza zapis/odczyt do katalogu repozytorium (potwierdzono w runnerze).
 - [x] Raport zawiera rewizję Git; nieznany status akcji jest teraz klasyfikowany fail-closed (zmiana i test dodane, test wykonawczy oczekuje na uruchomienie).
-**Ostatnia praca:** commit `8b63c66` wymusza FAIL dla nieznanych statusów; commit `1f1d1be` dodaje regresję tej reguły. Poprzednie commity wprowadziły atomowy zapis i test współbieżności raportu.\n\n**Aktualny dowód GitHub:** run `47447326306` dla commit `5fca1b0` zakończył się `failure`, ale API nie zwróciło kroków ani logów joba. To nie dowodzi awarii testów kodu; diagnoza runnera pozostaje nierozstrzygnięta.\n\n**Kryterium zamknięcia:** testy runnera PASS, testy JVM i build zakończone lub jawnie sklasyfikowane jako BLOCKED z konkretnym brakiem narzędzia; raport spójny i bez wycieku sekretów.
+**Ostatnia praca:** commit `8b63c66` wymusza FAIL dla nieznanych statusów; commit `1f1d1be` dodaje regresję tej reguły. Poprzednie commity wprowadziły atomowy zapis i test współbieżności raportu.
+
+**Aktualny dowód GitHub:** run `47447326306` dla commit `5fca1b0` zakończył się `failure`, ale API nie zwróciło kroków ani logów joba. To nie dowodzi awarii testów kodu; diagnoza runnera pozostaje nierozstrzygnięta.
+
+**Kryterium zamknięcia:** testy runnera PASS, testy JVM i build zakończone lub jawnie sklasyfikowane jako BLOCKED z konkretnym brakiem narzędzia; raport spójny i bez wycieku sekretów.
 
 **Najnowsza poprawka w toku:** runner nie opiera już exit code na osobnej, niepełnej agregacji statusów; po wykonaniu wszystkich akcji kod procesu wynika z `summary.result`, więc każdy status spoza kontraktu wymusza FAIL także na poziomie procesu. Dodano test `test_main_exit_code_fails_closed_for_unknown_status`. Commit: `9e11617` (runner), `bb70ab9` (test). Weryfikacja wykonawcza oczekuje na CI; nie oznaczono testu jako zaliczonego.
 
