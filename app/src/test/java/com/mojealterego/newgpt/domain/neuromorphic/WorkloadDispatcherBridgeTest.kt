@@ -98,6 +98,35 @@ class WorkloadDispatcherBridgeTest {
     }
 
     @Test
+    fun closedDispatcherPersistsOfflineRequestWhenOutboxIsConfigured() = runBlocking {
+        val dispatcher = VirtualDeadlineDispatcher(1)
+        dispatcher.close()
+        var stored: WorkloadRequest? = null
+        val outbox = object : WorkloadOutbox {
+            override suspend fun enqueue(request: WorkloadRequest, nowEpochMs: Long): WorkloadEnqueueResult {
+                stored = request
+                return WorkloadEnqueueResult.ENQUEUED
+            }
+            override suspend fun claimNext(nowEpochMs: Long, leaseDurationMs: Long): WorkloadOutboxLease? = null
+            override suspend fun complete(lease: WorkloadOutboxLease): Boolean = false
+            override suspend fun fail(lease: WorkloadOutboxLease, failure: WorkloadFailure, retryable: Boolean, retryAtEpochMs: Long): Boolean = false
+            override suspend fun release(lease: WorkloadOutboxLease, nowEpochMs: Long): Boolean = false
+            override suspend fun queuedCount(): Int = if (stored == null) 0 else 1
+            override suspend fun deadCount(): Int = 0
+        }
+        val bridge = WorkloadDispatcherBridge(
+            dispatcher,
+            WorkloadExecutor { _, _ -> WorkloadResult.Success("unused", 0L) },
+            { VirtualDeadlineDispatcher.Lane.P_CRITICAL },
+            outbox = outbox
+        )
+        val result = bridge.execute(request()) as WorkloadResult.Failure
+        assertEquals(WorkloadFailure.OFFLINE, result.reason)
+        assertTrue(result.safeMessage.contains("stored for offline replay"))
+        assertEquals(request(), stored)
+    }
+
+    @Test
     fun invalidRequestIsRejectedBeforeSchedulerPolicyRuns() = runBlocking {
         VirtualDeadlineDispatcher(1).use { dispatcher ->
             var policyInvoked = false
