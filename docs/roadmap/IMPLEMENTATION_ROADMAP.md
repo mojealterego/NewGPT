@@ -27,6 +27,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 **Dodatkowa granica redakcji:** uwzględniono sekrety w cytowanych wartościach zawierających spacje (w tym Bearer), zachowując cudzysłowy i poprawny JSON. Dodano regresję dla obu przypadków (`ec9d492`); wzorzec zweryfikowano lokalnie na przykładowych payloadach.
 
+**Fail-closed dla pominiętych wymaganych akcji:** summary nie traktuje `SKIPPED` jako sukcesu, chyba że akcja została pominięta wyłącznie z powodu jawnego opt-in (`OPT_IN_REQUIRED`). Dodano regresję dla pominięcia wynikającego z błędu upstream (`56dcfc4`, `4c5720e`).
+
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
