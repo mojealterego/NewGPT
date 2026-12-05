@@ -17,6 +17,13 @@ class WorkloadContractTest {
         maxAttempts = 3
     )
 
+    @Test fun requestStringificationDoesNotExposePayload() {
+        val secretPayload = "private-source-token-123"
+        val rendered = validRequest().copy(payloadUtf8 = secretPayload).toString()
+        assertFalse(rendered.contains(secretPayload))
+        assertTrue(rendered.contains("payloadChars="))
+    }
+
     @Test fun acceptsBoundedWellFormedRequest() {
         validRequest().validate()
     }
