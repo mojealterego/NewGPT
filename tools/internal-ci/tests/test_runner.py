@@ -157,5 +157,32 @@ class RunnerContractTests(unittest.TestCase):
                 runner.load_config(config)
 
 
+    def test_redaction_handles_bearer_and_inline_credentials(self):
+        output = runner.redact(
+            "Authorization: Bearer bearer-secret-777 api_key=inline-secret-888",
+            {"UNRELATED_VALUE": "not-a-secret"},
+        )
+        self.assertNotIn("bearer-secret-777", output)
+        self.assertNotIn("inline-secret-888", output)
+        self.assertIn("[REDACTED]", output)
+
+    def test_redaction_caps_output_without_exposing_tail_secrets(self):
+        secret = "TAIL_SECRET_991"
+        output = runner.redact("x" * (runner.MAX_LOG_CHARS + 10) + secret,
+                               {"BUILD_SECRET": secret})
+        self.assertLessEqual(len(output), runner.MAX_LOG_CHARS)
+        self.assertNotIn(secret, output)
+
+    def test_timeout_boolean_is_rejected_as_non_integer_duration(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            config = Path(temp) / "actions.json"
+            config.write_text(
+                '{"actions":[{"id":"bool-timeout","command":["python3"],"timeout_seconds":true}]}',
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                runner.load_config(config)
+
+
 if __name__ == "__main__":
     unittest.main()
