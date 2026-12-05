@@ -39,7 +39,6 @@ class ToolCallGuardUrlTest {
             "http://[2001:db8::1]/",
             "http://[3fff::1]/",
             "http://[2001:2::1]/",
-            "http://[2001:3::1]/",
             "http://[2001:10::1]/",
             "http://[::ffff:10.0.0.1]/"
         ).forEach { url ->
@@ -62,6 +61,24 @@ class ToolCallGuardUrlTest {
         assertTrue(guard.validateHttpUrl("https://192.0.0.9/").isSuccess)
         assertTrue(guard.validateHttpUrl("https://192.0.0.10/").isSuccess)
     }
+
+    @Test
+    fun acceptsGloballyReachableIanaIpv6ExceptionsAndAllocatedPrefixes() {
+        listOf(
+            "https://[2001:1::1]/",
+            "https://[2001:1::2]/",
+            "https://[2001:1::3]/",
+            "https://[2001:3::1]/",
+            "https://[2001:4:112::1]/",
+            "https://[2001:20::1]/",
+            "https://[2001:30::1]/",
+            "https://[2001:200::1]/",
+            "https://[2001:300::1]/"
+        ).forEach { url ->
+            assertTrue("Expected globally reachable: $url", guard.validateHttpUrl(url).isSuccess)
+        }
+    }
+
 
     @Test
     fun rejectsCredentialsUnsupportedSchemesAndNonstandardPorts() {
