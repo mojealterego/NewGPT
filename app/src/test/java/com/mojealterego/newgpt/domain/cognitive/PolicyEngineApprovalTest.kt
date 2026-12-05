@@ -34,6 +34,20 @@ class PolicyEngineApprovalTest {
     }
 
     @Test
+    fun deviceNotificationAndConnectedAppActionsRequireExplicitApproval() {
+        listOf(
+            AgentTool.Capability.ANDROID_UI,
+            AgentTool.Capability.NOTIFICATIONS,
+            AgentTool.Capability.CONNECTED_APPS
+        ).forEach { capability ->
+            val action = tool(capability, requiresApproval = false)
+            assertFalse("Expected approval gate for $capability", engine.evaluate(action).allowed)
+            assertTrue("Expected explicit approval for $capability",
+                engine.evaluate(action, explicitApproval = true).allowed)
+        }
+    }
+
+    @Test
     fun trustedContextCannotBypassCodeExecutionApproval() {
         val code = tool(AgentTool.Capability.CODE_EXECUTION, requiresApproval = false)
         assertFalse(engine.evaluate(code, trustedContext = true).allowed)
