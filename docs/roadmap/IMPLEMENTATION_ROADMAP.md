@@ -207,3 +207,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Audit identifier bound:** added strict tool-ID validation before audit emission, closing the remaining unbounded capability identifier path (`2dc5bcf`).
 
 **Persistent memory Unicode boundary:** code review found storage-side `.take(MAX_RECORD_CHARS)` and `.take(72)` could split UTF-16 surrogate pairs even though retrieval/read paths were Unicode-safe. Switched record and graph-label clipping to the code-point helper and added a Robolectric regression at the exact 4,000-code-point boundary with a supplementary-plane character (`38af6b1`, `7666136`, test fixture decoupling `d6137f0`). Test source committed; Gradle/JUnit not run.
+
+**Memory string-boundary sweep:** extended the Unicode-safe clipping pass to caller-provided record kinds and tokenized concept terms; all memory persistence/query truncation points now use the surrogate-safe code-point helper (`d9f20d3`).
