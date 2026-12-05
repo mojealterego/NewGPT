@@ -83,8 +83,13 @@ class ToolCallGuard @Inject constructor(
                 return isPublicAddress(InetAddress.getByAddress(bytes.takeLast(4).map { it.toByte() }.toByteArray()))
             }
             // Only globally routable unicast space (2000::/3) is accepted.
+            val in2001SpecialPurpose = bytes[0] == 0x20 && bytes[1] == 0x01 &&
+                (bytes[2] and 0xfe) == 0
+            val isDocumentation = bytes[0] == 0x20 && bytes[1] == 0x01 &&
+                bytes[2] == 0x0d && bytes[3] == 0xb8
+            val isSixToFour = bytes[0] == 0x20 && bytes[1] == 0x02
             return (bytes[0] and 0xe0) == 0x20 &&
-                !(bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8)
+                !in2001SpecialPurpose && !isDocumentation && !isSixToFour
         }
         return false
     }
