@@ -273,3 +273,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Recent-query SQL harness:** executed the exact `LIMIT CASE WHEN` clamp against local SQLite for negative, normal, maximum and `Int.MAX_VALUE` requests; all row-count assertions PASS.
 
 **Retention deletion SQL harness:** local SQLite verified the DAO's oldest-first subquery delete removes the correct first row and retains the newest 500-record window (PASS; Room/KSP not run).
+
+**Chat provider configuration boundary:** even though `SecureSettings` validates writes, `ChatRepositoryImpl` accepts a `ProviderConfig` directly from callers; now applies the pure provider validator before idempotency/persistence/request construction (`d6b94f5`).
