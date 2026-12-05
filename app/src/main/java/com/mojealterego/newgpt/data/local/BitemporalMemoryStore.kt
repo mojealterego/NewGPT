@@ -179,6 +179,31 @@ class BitemporalMemoryStore @Inject constructor(
                 output.toByteArray()
             }
             json.decodeFromString<MemoryState>(String(bytes, Charsets.UTF_8)).items
+                .asReversed()
+                .asSequence()
+                .filter { item ->
+                    item.id.isNotBlank() && item.id.length <= MAX_ID_CHARS &&
+                        item.interval.validFrom >= 0L && item.interval.recordedFrom >= 0L &&
+                        (item.interval.validTo == null || item.interval.validTo >= item.interval.validFrom) &&
+                        (item.interval.recordedTo == null || item.interval.recordedTo >= item.interval.recordedFrom)
+                }
+                .distinctBy { it.id }
+                .take(MAX_ITEMS)
+                .toList()
+                .asReversed()
+                .map { item ->
+                    val cleanContent = Utf8ByteLength.truncateToCodePoints(item.content, MAX_CONTENT_CHARS)
+                    item.copy(
+                        content = cleanContent,
+                        source = Utf8ByteLength.truncateToCodePoints(item.source, MAX_SOURCE_CHARS),
+                        confidence = item.confidence.safeUnitInterval(),
+                        concepts = extractConcepts(cleanContent),
+                        provenance = item.provenance.take(MAX_PROVENANCE_ITEMS)
+                            .map { Utf8ByteLength.truncateToCodePoints(it, MAX_PROVENANCE_CHARS) },
+                        importance = item.importance.safeUnitInterval(),
+                        operationKey = item.operationKey?.takeIf { OPERATION_KEY_PATTERN.matches(it) }
+                    )
+                }
         } catch (failure: MemoryPersistenceException) {
             throw failure
         } catch (failure: Exception) {
@@ -237,6 +262,8 @@ class BitemporalMemoryStore @Inject constructor(
         private const val MAX_PROVENANCE_CHARS = 256
         private const val MAX_CONCEPT_CHARS = 128
         private const val MAX_QUERY_CHARS = 16_384
+        private const val MAX_ID_CHARS = 256
+        private val OPERATION_KEY_PATTERN = Regex("[0-9a-f]{64}")
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
     }
 }
