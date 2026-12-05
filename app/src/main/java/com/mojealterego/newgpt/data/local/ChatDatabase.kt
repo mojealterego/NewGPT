@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [MessageEntity::class, WorkloadLedgerEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -51,6 +51,12 @@ abstract class ChatDatabase : RoomDatabase() {
                     "CREATE INDEX IF NOT EXISTS index_messages_conversationId_timestamp " +
                         "ON messages(conversationId, timestamp)"
                 )
+            }
+        }
+
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE messages ADD COLUMN requestFingerprint TEXT")
             }
         }
     }
