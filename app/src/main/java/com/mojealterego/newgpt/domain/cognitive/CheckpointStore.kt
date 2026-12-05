@@ -19,10 +19,14 @@ class CheckpointStore @Inject constructor() {
     private val checkpoints = linkedMapOf<String, ExecutionCheckpoint>()
 
     fun save(checkpoint: ExecutionCheckpoint) = synchronized(lock) {
-        require(checkpoint.executionId.isNotBlank() && checkpoint.executionId.length <= MAX_ID_CHARS) {
+        require(checkpoint.executionId.isNotBlank() && checkpoint.executionId.length <= MAX_ID_CHARS &&
+            checkpoint.executionId.none { it.isISOControl() } &&
+            Utf8ByteLength.countUpTo(checkpoint.executionId, MAX_ID_BYTES.toLong()) != null) {
             "Checkpoint execution ID is invalid."
         }
-        require(checkpoint.stage.isNotBlank() && checkpoint.stage.length <= MAX_STAGE_CHARS) {
+        require(checkpoint.stage.isNotBlank() && checkpoint.stage.length <= MAX_STAGE_CHARS &&
+            checkpoint.stage.none { it.isISOControl() } &&
+            Utf8ByteLength.countUpTo(checkpoint.stage, MAX_STAGE_BYTES.toLong()) != null) {
             "Checkpoint stage is invalid."
         }
         require(checkpoint.createdAt >= 0L) { "Checkpoint timestamp is invalid." }
@@ -39,13 +43,20 @@ class CheckpointStore @Inject constructor() {
         }
     }
 
-    fun load(executionId: String): ExecutionCheckpoint? = synchronized(lock) {
-        checkpoints[executionId]
+    fun load(executionId: String): ExecutionCheckpoint? {
+        if (!isValidId(executionId)) return null
+        return synchronized(lock) { checkpoints[executionId] }
     }
 
-    fun clear(executionId: String) = synchronized(lock) {
-        checkpoints.remove(executionId)
+    fun clear(executionId: String) {
+        if (!isValidId(executionId)) return
+        synchronized(lock) { checkpoints.remove(executionId) }
     }
+
+    private fun isValidId(value: String): Boolean =
+        value.isNotBlank() && value.length <= MAX_ID_CHARS &&
+            value.none { it.isISOControl() } &&
+            Utf8ByteLength.countUpTo(value, MAX_ID_BYTES.toLong()) != null
 
     fun size(): Int = synchronized(lock) { checkpoints.size }
 
@@ -53,6 +64,8 @@ class CheckpointStore @Inject constructor() {
         const val MAX_CHECKPOINTS = 256
         const val MAX_PAYLOAD_BYTES = 32 * 1024
         private const val MAX_ID_CHARS = 128
+        private const val MAX_ID_BYTES = 512
+        private const val MAX_STAGE_BYTES = 256
         private const val MAX_STAGE_CHARS = 64
     }
 }
