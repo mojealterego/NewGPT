@@ -15,6 +15,7 @@ import com.mojealterego.newgpt.domain.model.Message
 import com.mojealterego.newgpt.domain.model.ProviderConfig
 import com.mojealterego.newgpt.domain.model.ProviderType
 import com.mojealterego.newgpt.domain.repository.ChatRepository
+import com.mojealterego.newgpt.domain.repository.ChatRequestIdempotency
 import com.mojealterego.newgpt.domain.strategy.AiInferenceStrategy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -77,18 +78,16 @@ class ChatRepositoryImpl @Inject constructor(
         com.mojealterego.newgpt.domain.repository.ChatRequestValidator.validate(
             conversationId, prompt, systemPrompt
         )
-        val stableIds = idempotencyKey?.let { stableMessageIds(conversationId, it) }
-        val userId = stableIds?.first ?: UUID.randomUUID().toString()
-        val aiId = stableIds?.second ?: UUID.randomUUID().toString()
+        val stableIds = idempotencyKey?.let { ChatRequestIdempotency.messageIds(conversationId, it) }
+        val userId = stableIds?.userId ?: UUID.randomUUID().toString()
+        val aiId = stableIds?.assistantId ?: UUID.randomUUID().toString()
         val requestFingerprint = if (idempotencyKey == null) null else {
-            if (requestFingerprintOverride != null) {
-                require(REQUEST_FINGERPRINT_PATTERN.matches(requestFingerprintOverride)) {
-                    "Chat request fingerprint is invalid."
-                }
-                requestFingerprintOverride
-            } else {
-                sha256(prompt + "\u0000" + (systemPrompt ?: "") + "\u0000" + config.toString())
+            val fingerprint = requestFingerprintOverride
+                ?: ChatRequestIdempotency.fingerprint(prompt, systemPrompt, config)
+            require(ChatRequestIdempotency.isValidFingerprint(fingerprint)) {
+                "Chat request fingerprint is invalid."
             }
+            fingerprint
         }
         val priorUser = if (stableIds == null) null else dao.findById(userId)
         if (priorUser != null && (
@@ -102,10 +101,9 @@ class ChatRepositoryImpl @Inject constructor(
             )
         }
         val priorAssistant = if (stableIds == null) null else dao.findById(aiId)
-        if (priorAssistant != null && !priorAssistant.isUser && !priorAssistant.isPending &&
-            priorAssistant.content.isNotBlank() &&
-            priorAssistant.content != INFERENCE_FAILURE_MARKER &&
-            priorAssistant.content != CANCELLATION_MARKER) {
+        if (priorAssistant != null && ChatRequestIdempotency.isReusableAssistant(
+                priorAssistant.content, priorAssistant.isUser, priorAssistant.isPending
+            )) {
             return@withContext priorAssistant.content
         }
 
@@ -235,23 +233,7 @@ class ChatRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearHistory(conversationId: String) = lockFor(conversationId).withLock { dao.clear(conversationId) }
-    private fun stableMessageIds(conversationId: String, rawKey: String): Pair<String, String> {
-        require(rawKey.isNotBlank() && rawKey.length <= MAX_IDEMPOTENCY_KEY_CHARS &&
-            com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(rawKey, 1_024L) != null) {
-            "Chat idempotency key is invalid."
-        }
-        val digest = sha256(conversationId + "\u0000" + rawKey)
-        return "agent-user-$digest" to "agent-assistant-$digest"
-    }
-
-    private fun sha256(value: String): String =
-        java.security.MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-
     companion object {
-        private const val MAX_IDEMPOTENCY_KEY_CHARS = 256
-        private val REQUEST_FINGERPRINT_PATTERN = Regex("[0-9a-f]{64}")
         private const val INFERENCE_FAILURE_MARKER = "Nie udało się wygenerować odpowiedzi."
         private const val CANCELLATION_MARKER = "Generowanie zostało anulowane."
         private const val MAX_CONTEXT_CHARS = 24_000
