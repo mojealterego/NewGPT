@@ -1,7 +1,6 @@
 package com.mojealterego.newgpt.data.repository
 
 import com.mojealterego.newgpt.data.local.AppPreferencesStore
-import com.mojealterego.newgpt.data.local.LocalRagStore
 import com.mojealterego.newgpt.data.local.MemoryGraphStore
 import com.mojealterego.newgpt.data.local.MessageDao
 import com.mojealterego.newgpt.data.local.MessageEntity
@@ -11,6 +10,7 @@ import com.mojealterego.newgpt.data.remote.GeminiStrategy
 import com.mojealterego.newgpt.data.remote.OpenAiCompatibleStrategy
 import com.mojealterego.newgpt.data.remote.OpenAiStrategy
 import com.mojealterego.newgpt.data.remote.WebAccessService
+import com.mojealterego.newgpt.domain.cognitive.HybridRagEngine
 import com.mojealterego.newgpt.domain.model.Message
 import com.mojealterego.newgpt.domain.model.ProviderConfig
 import com.mojealterego.newgpt.domain.model.ProviderType
@@ -35,7 +35,7 @@ class ChatRepositoryImpl @Inject constructor(
     private val gemini: GeminiStrategy,
     private val compatible: OpenAiCompatibleStrategy,
     private val gguf: GgufStrategy,
-    private val rag: LocalRagStore,
+    private val hybridRag: HybridRagEngine,
     private val memory: MemoryGraphStore,
     private val web: WebAccessService,
     private val preferences: AppPreferencesStore
@@ -157,15 +157,37 @@ class ChatRepositoryImpl @Inject constructor(
                 }
             }
             if (pref.ragEnabled) {
-                rag.retrieve(prompt, pref.ragTopK).forEach { doc ->
+                hybridRag.search(
+                    prompt,
+                    topK = pref.ragTopK,
+                    includeDocuments = true,
+                    includeMemory = false
+                ).forEach { hit ->
                     if (retainedContextChars >= MAX_CONTEXT_CHARS) return@forEach
-                    appendBoundedContext("[RAG: ${Utf8ByteLength.truncateToCodePoints(doc.name, MAX_CONTEXT_LABEL_CHARS)}]", doc.text, MAX_RAG_ITEM_CHARS)
+                    appendBoundedContext(
+                        "[RAG: ${Utf8ByteLength.truncateToCodePoints(hit.source, MAX_CONTEXT_LABEL_CHARS)}]",
+                        hit.text,
+                        MAX_RAG_ITEM_CHARS
+                    )
                 }
             }
             if (pref.permanentMemoryEnabled) {
                 memory.retrieve(prompt, pref.memoryTopK).forEach { item ->
                     if (retainedContextChars >= MAX_CONTEXT_CHARS) return@forEach
                     appendBoundedContext("[MEMORY ${item.kind.name}]", item.text, MAX_MEMORY_ITEM_CHARS)
+                }
+                hybridRag.search(
+                    prompt,
+                    topK = pref.memoryTopK,
+                    includeDocuments = false,
+                    includeMemory = true
+                ).forEach { hit ->
+                    if (retainedContextChars >= MAX_CONTEXT_CHARS) return@forEach
+                    appendBoundedContext(
+                        "[BITEMPORAL MEMORY: ${Utf8ByteLength.truncateToCodePoints(hit.source, MAX_CONTEXT_LABEL_CHARS)}]",
+                        hit.text,
+                        MAX_MEMORY_ITEM_CHARS
+                    )
                 }
             }
             if (pref.webAccess) {
