@@ -157,6 +157,7 @@ class AgentDagScheduler @Inject constructor() {
                     AgentNodeStatus.CANCELLED -> return receipt.copy(
                         output = "",
                         error = "Executor cancelled node.",
+                        retryable = false,
                         attempts = attempts,
                         startedAt = receipt.startedAt ?: firstStartedAt,
                         finishedAt = receipt.finishedAt ?: System.currentTimeMillis()
