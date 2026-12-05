@@ -2,6 +2,12 @@ package com.mojealterego.newgpt.di
 
 import com.mojealterego.newgpt.data.local.LocalHyperRagIndexPort
 import com.mojealterego.newgpt.data.remote.LocalIdeAnalysisPort
+import com.mojealterego.newgpt.data.local.RoomWorkloadIdempotencyLedger
+import com.mojealterego.newgpt.domain.neuromorphic.HyperRagWorkloadAdapter
+import com.mojealterego.newgpt.domain.neuromorphic.IdeAnalysisWorkloadAdapter
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadExecutionPipeline
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadExecutor
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadExecutorRouter
 import com.mojealterego.newgpt.domain.neuromorphic.IdeAnalysisPort
 import com.mojealterego.newgpt.domain.neuromorphic.HyperRagIndexPort
 import dagger.Module
@@ -22,4 +28,31 @@ object WorkloadPortModule {
     @Singleton
     fun provideIdeAnalysisPort(implementation: LocalIdeAnalysisPort): IdeAnalysisPort =
         implementation
+
+    @Provides
+    @Singleton
+    fun provideWorkloadExecutor(
+        hyperRagPort: HyperRagIndexPort,
+        idePort: IdeAnalysisPort,
+        ledger: RoomWorkloadIdempotencyLedger
+    ): WorkloadExecutor {
+        val routes = WorkloadExecutorRouter(
+            mapOf(
+                com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind.HYPERRAG_INDEX to
+                    HyperRagWorkloadAdapter(hyperRagPort, ledger),
+                com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind.IDE_ANALYSIS to
+                    IdeAnalysisWorkloadAdapter(idePort, ledger)
+            )
+        )
+        return WorkloadExecutionPipeline.create(
+            adapter = routes,
+            totalBudgetMs = { request ->
+                val perAttempt = request.budgetMs * request.maxAttempts.toLong()
+                val retryAllowance = 10_000L
+                (perAttempt + retryAllowance).coerceAtMost(
+                    com.mojealterego.newgpt.domain.neuromorphic.WorkloadDeadlineExecutor.MAX_OPERATION_BUDGET_MS
+                ).coerceAtLeast(request.budgetMs)
+            }
+        )
+    }
 }
