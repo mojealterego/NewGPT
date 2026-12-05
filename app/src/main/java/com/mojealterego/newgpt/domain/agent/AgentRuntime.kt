@@ -56,11 +56,17 @@ class AgentRuntime @Inject constructor(
             ChatRequestValidator.MAX_PROMPT_BYTES.toLong()
         )
 
+        val requestFingerprint = operationId?.let {
+            sha256(it + "\u0000" + agentId + "\u0000" + prompt + "\u0000" +
+                agent.systemPrompt + "\u0000" + config.toString())
+        }
         val response = chat.sendAgentMessage(
             conversationId,
             enrichedPrompt,
             config,
-            agent.systemPrompt
+            agent.systemPrompt,
+            idempotencyKey = operationId,
+            requestFingerprint = requestFingerprint
         )
 
         memory.remember(
