@@ -35,6 +35,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Runtime report + UI states:** `runPipeline` zwraca pełny `ExecutionReport` zamiast odrzucać wszystkie węzły FAILED/BLOCKED z listy wynikowej. `AgentsViewModel` udostępnia `IDLE/LOADING/SUCCESS/EMPTY/ERROR/CANCELLED`, bezpieczne komunikaty i report; ekran pokazuje progress, anulowanie i status per agent (`15142f9`, `95adaf1`, `abe0fbc`, `ace5c48`). Dodano testy sanitizacji błędów executora (`0958a0c`, `bb7c3ff`).
+
 **Korekta semantyki handoff:** wcześniej `A.handoffs = [B]` tworzyło w DAG zależność `A` od `B`, czyli uruchamiało źródło dopiero po celu i odwracało przepływ Coordinator → specialist. Dodano `AgentPipelinePlanner`, który interpretuje deklarację jako krawędź `A → B` i buduje `B.dependsOn = [A]`, z iteracyjną ekspansją, limitem 1024 i kontrolą agentów wyłączonych. Testy obejmują kierunek, 40-węzłowy łańcuch i disabled target (`ff48bdaf`, `76f10d9`, `948361f`).
 
 **Walidacja izolowana planner:** skompilowano lokalnie `kotlinc 1.9.0` kopię algorytmu wraz z modelami kontraktowymi i wykonano asercje kierunku `A → B`, 40-node expansion i odrzucenia disabled target: PASS. To nie zastępuje testów JUnit/Gradle na repo.
