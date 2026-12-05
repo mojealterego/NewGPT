@@ -164,7 +164,7 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
 
     suspend fun remember(kind: String, text: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val clean = Utf8ByteLength.truncateToCodePoints(text.trim(), MAX_RECORD_CHARS)
+            val clean = Utf8ByteLength.truncateToCodePoints(text, MAX_RECORD_CHARS).trim()
             if (clean.isBlank()) return@withLock
             val (oldGraph, oldRecords) = load()
             val now = System.currentTimeMillis()
@@ -200,12 +200,12 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
     suspend fun retrieve(query: String, limit: Int = 5): List<MemoryRecord> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val (_, records) = load()
-            val terms = terms(query.take(MAX_QUERY_CHARS)).take(MAX_QUERY_TERMS).toSet()
+            val terms = terms(Utf8ByteLength.truncateToCodePoints(query, MAX_QUERY_CHARS))
+                .take(MAX_QUERY_TERMS).toSet()
             records.asSequence()
                 .map { record ->
                     val score = terms.sumOf { term ->
-                        Regex(Regex.escape(term), RegexOption.IGNORE_CASE)
-                            .findAll(record.text).count().coerceAtMost(6)
+                        countOccurrences(record.text, term, MAX_TERM_OCCURRENCES)
                     } + if (record.kind == "permanent") 1 else 0
                     record to score
                 }
@@ -251,6 +251,18 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
         mutex.withLock { atomicFile.delete() }
     }
 
+    private fun countOccurrences(text: String, term: String, maximum: Int): Int {
+        var count = 0
+        var offset = 0
+        while (count < maximum) {
+            val found = text.indexOf(term, offset, ignoreCase = true)
+            if (found < 0) break
+            count++
+            offset = found + term.length
+        }
+        return count
+    }
+
     private fun terms(text: String): List<String> =
         text.lowercase(Locale.ROOT)
             .split(Regex("""[^\p{L}\p{Nd}]+"""))
@@ -277,6 +289,7 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
         private const val MAX_TERM_CHARS = 128
         private const val MAX_QUERY_CHARS = 16_384
         private const val MAX_QUERY_TERMS = 24
+        private const val MAX_TERM_OCCURRENCES = 6
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private val STOPWORDS = setOf(
             "jest","jestem","jako","który","która","które","oraz","albo","tego","taka","takie",
