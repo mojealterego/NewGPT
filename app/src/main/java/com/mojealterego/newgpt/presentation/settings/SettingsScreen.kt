@@ -25,6 +25,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
     val config by viewModel.config.collectAsStateWithLifecycle()
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val canvaToken by viewModel.canvaAccessToken.collectAsStateWithLifecycle()
+    val saveStatus by viewModel.saveStatus.collectAsStateWithLifecycle()
     var draft by remember(config) { mutableStateOf(config) }
     var prefDraft by remember(prefs) { mutableStateOf(prefs) }
     var canvaDraft by remember(canvaToken) { mutableStateOf(canvaToken) }
@@ -171,13 +172,13 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
                 Text("Token jest przechowywany w EncryptedSharedPreferences. Produkcyjny OAuth Canva wymaga Authorization Code + PKCE.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
+            if (!saveStatus.isNullOrBlank()) {
+                Text(saveStatus.orEmpty(), color = MaterialTheme.colorScheme.primary)
+            }
             GoldButton(
                 "ZAPISZ WSZYSTKO",
                 {
-                    viewModel.update(draft)
-                    viewModel.updatePreferences(prefDraft)
-                    viewModel.updateCanvaAccessToken(canvaDraft)
-                    onBack()
+                    if (viewModel.saveAll(draft, prefDraft, canvaDraft)) onBack()
                 },
                 icon = Icons.Default.Save
             )
