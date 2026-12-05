@@ -22,6 +22,12 @@ data class WorkloadRequest(
     /** Explicit consent to persist opaque input payloads in the app-private outbox. */
     val allowOfflinePersistence: Boolean = false
 ) {
+    override fun toString(): String =
+        "WorkloadRequest(workloadId=" + workloadId + ", idempotencyKey=" + idempotencyKey +
+            ", kind=" + kind + ", scopeId=" + scopeId + ", epoch=" + epoch + ", mode=" + mode +
+            ", payloadChars=" + payloadUtf8.length + ", budgetMs=" + budgetMs +
+            ", maxAttempts=" + maxAttempts + ", allowOfflinePersistence=" + allowOfflinePersistence + ")"
+
     fun validate() {
         require(workloadId.length <= MAX_IDENTIFIER_CHARS && workloadId.matches(ID_PATTERN)) {
             "Invalid workloadId."
