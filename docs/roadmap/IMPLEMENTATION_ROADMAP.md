@@ -401,3 +401,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Hybrid retrieval integration:** `HybridRagEngine` had no production call site. Chat now uses it for document retrieval only when RAG is enabled and bitemporal memory only when permanent memory is enabled, alongside existing graph-memory retrieval; explicit include flags preserve user privacy toggles (`61b13fe`, `b1f037e`).
 
 **Preference normalization regression:** normalization initially narrowed the existing seven-language UI to Polish/English; restored the complete supported language set (pl/en/de/fr/es/it/uk) and added a German persistence assertion (`fca764a`, `ab257eb`).
+
+**Neuromorphic state/cache correctness:** `NewGptNeuroKernel` cached results by input/scope/epoch while LIF neurons mutate each frame and telemetry contributes to the score; a hit skipped state transitions and could return stale dynamics. Removed unsafe memoization from this stateful kernel and changed regression to require each frame commits (`7174d2c`, `75ed8f5`). Stateless memoization must be a separate explicit mode with independent state, not inferred from equal input.
