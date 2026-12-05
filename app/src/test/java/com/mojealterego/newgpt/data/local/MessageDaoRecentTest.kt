@@ -33,10 +33,13 @@ class MessageDaoRecentTest {
                 )
             }
 
+            dao.insert(MessageEntity("tie-first", "primary", "first", true, 200L, false))
+            dao.insert(MessageEntity("tie-second", "primary", "second", false, 200L, false))
             val recent = dao.recent("primary", 40)
             assertEquals(40, recent.size)
-            assertEquals(98L, recent.first().timestamp)
-            assertEquals(59L, recent.last().timestamp)
+            assertEquals("tie-second", recent[0].id)
+            assertEquals("tie-first", recent[1].id)
+            assertEquals(61L, recent.last().timestamp)
             assertTrue(recent.zipWithNext().all { (left, right) -> left.timestamp > right.timestamp })
             assertTrue(recent.none { it.conversationId != "primary" })
         } finally {
