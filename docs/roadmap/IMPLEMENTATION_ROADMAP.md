@@ -331,3 +331,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat ID malformed-input regressions:** added control-character and unpaired-surrogate conversation-ID cases; corrected fixture escaping so tests exercise actual runtime values (`103885c`, `b27f576`).
 
 **GGUF model selection was nonfunctional:** Android SAF picker stored `content://` URI in `localModelPath`, while llama.cpp JNI expects a real filesystem path; HF downloader also displayed the file path without selecting it. Added bounded streamed SAF importer (20 GiB hard cap, free-space reserve, GGUF magic check, sanitized filename, app-private file, temp-file cleanup) and connected both picker and HF success to encrypted provider settings + LOCAL_GGUF selection (`c7857c2`, `11d7810`, `89e3e15`). Robolectric/file-provider integration test still needs to be added and full build remains blocked.
+
+**GGUF importer test API correction:** aligned the Robolectric fixture with 4.16's instance `ShadowContentResolver.registerInputStream` API (`e5f28d7`).
