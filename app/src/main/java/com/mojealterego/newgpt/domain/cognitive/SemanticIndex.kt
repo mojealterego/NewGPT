@@ -26,7 +26,7 @@ class SemanticIndex @Inject constructor() {
         if (clean.isBlank()) return
         val bytes = Utf8ByteLength.countUpTo(clean, MAX_ENTRY_BYTES.toLong())
             ?: throw IllegalArgumentException("Semantic entry text is malformed.")
-        val extracted = terms(clean, MAX_ENTRY_TERMS)
+        val extracted = terms(clean, MAX_ENTRY_CHARS, MAX_ENTRY_TERMS)
         val previous = entries.remove(id)
         if (previous != null) retainedTextBytes -= previous.textBytes
         while (entries.isNotEmpty() &&
@@ -47,7 +47,7 @@ class SemanticIndex @Inject constructor() {
 
     @Synchronized
     fun search(query: String, topK: Int = 8): List<SemanticHit> {
-        val q = terms(query, MAX_QUERY_TERMS).toSet()
+        val q = terms(query, MAX_QUERY_CHARS, MAX_QUERY_TERMS).toSet()
         if (q.isEmpty()) return emptyList()
         val df = q.associateWith { term -> entries.values.count { term in it.terms } }
         return entries.values.mapNotNull { entry ->
@@ -67,8 +67,8 @@ class SemanticIndex @Inject constructor() {
     @Synchronized
     fun retainedTextBytes(): Long = retainedTextBytes
 
-    private fun terms(text: String, maximumTerms: Int): List<String> =
-        Utf8ByteLength.truncateToCodePoints(text, MAX_QUERY_CHARS)
+    private fun terms(text: String, maximumChars: Int, maximumTerms: Int): List<String> =
+        Utf8ByteLength.truncateToCodePoints(text, maximumChars)
             .lowercase(Locale.ROOT)
             .split(Regex("[^\\p{L}\\p{Nd}]+"))
             .asSequence()
