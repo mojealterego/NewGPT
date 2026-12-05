@@ -305,3 +305,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat repository compile/import correction:** source inspection found the newly introduced Unicode helper referenced unqualified without its import (and a remaining UTF-16 `.take()` on RAG labels). Added import and code-point-safe label clipping (`8bf57d8`).
 
 **Durable workload fingerprint canonicalization:** replaced NUL-joined outbox request fields with SHA-256 length-prefixed UTF-8 fields, preventing ambiguous serialization and preserving exact idempotency comparison (`5f9a832`).
+
+**Outbox fingerprint regression:** added an idempotency test using a literal NUL payload byte and a distinct payload under the same key; verifies byte-exact conflict behavior (`9670be3`, corrected escaped NUL fixture `c163bf8`).
