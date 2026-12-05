@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ToolExecutionGatewayTest {
@@ -14,6 +15,28 @@ class ToolExecutionGatewayTest {
             CapabilityBroker(ToolCallGuard(PolicyEngine())),
             audit
         )
+
+    @Test
+    fun adapterRegistryRejectsUnknownAndReplacementCapabilities() {
+        val gateway = gateway()
+        val first = object : ToolAdapter {
+            override val toolId = "rag"
+            override suspend fun execute(arguments: Map<String, String>): String = "first"
+        }
+        gateway.register(first)
+        assertThrows(IllegalArgumentException::class.java) {
+            gateway.register(object : ToolAdapter {
+                override val toolId = "rag"
+                override suspend fun execute(arguments: Map<String, String>): String = "replacement"
+            })
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            gateway.register(object : ToolAdapter {
+                override val toolId = "unlisted-capability"
+                override suspend fun execute(arguments: Map<String, String>): String = "unknown"
+            })
+        }
+    }
 
     @Test
     fun adapterCancellationPropagatesInsteadOfBecomingToolFailure() = runBlocking {
