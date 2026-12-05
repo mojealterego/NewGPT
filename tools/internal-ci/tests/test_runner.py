@@ -160,6 +160,15 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(result["classification"], "TIMEOUT")
         self.assertEqual(result["exit_code"], 124)
 
+    def test_subprocess_output_is_bounded_to_log_tail(self):
+        result = runner.execute(self.action([
+            "python3", "-c",
+            "import sys; sys.stdout.write('A' * 2000000); sys.stdout.flush()"
+        ]))
+        self.assertEqual(result["status"], "PASS")
+        self.assertLessEqual(len(result["output"]), runner.MAX_LOG_CHARS)
+        self.assertEqual(result["output"], "A" * runner.MAX_LOG_CHARS)
+
     def test_sensitive_environment_values_are_redacted(self):
         secret = "CI_SECRET_VALUE_93"
         output = runner.redact("credential=" + secret, {"MY_SECRET": secret})
