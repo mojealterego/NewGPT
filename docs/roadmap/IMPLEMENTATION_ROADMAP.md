@@ -393,3 +393,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat completion empty-result handling:** an inference flow that completes without emitting any non-whitespace content is now routed through the fixed inference-error marker/exception path instead of persisting an empty assistant success (`f0a3d5a`).
 
 **Chat rapid-submit race:** send admission previously checked `sending` before launching a coroutine, allowing multiple taps to enqueue and serialize duplicate requests before the flag flipped. It now atomically acquires the StateFlow gate synchronously (`b070845`).
+
+**Chat send gate cancellation cleanup:** moved release of the synchronous submit gate to the outer coroutine `finally`, so cancellation while waiting for the per-conversation mutex cannot leave UI permanently LOADING; cleaned up the nested structure (`a93622f`, `3cd6e49`).
