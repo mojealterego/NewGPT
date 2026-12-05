@@ -153,7 +153,7 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
     suspend fun retrieve(query: String, limit: Int = 5): List<MemoryRecord> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val (_, records) = load()
-            val terms = terms(query).toSet()
+            val terms = terms(query.take(MAX_QUERY_CHARS)).take(MAX_QUERY_TERMS).toSet()
             records.asSequence()
                 .map { record ->
                     val score = terms.sumOf { term ->
@@ -225,6 +225,8 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
         private const val MAX_RECORD_CHARS = 4_000
         private const val MAX_KIND_CHARS = 64
         private const val MAX_TERM_CHARS = 128
+        private const val MAX_QUERY_CHARS = 16_384
+        private const val MAX_QUERY_TERMS = 24
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private val STOPWORDS = setOf(
             "jest","jestem","jako","który","która","które","oraz","albo","tego","taka","takie",
