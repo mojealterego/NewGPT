@@ -62,7 +62,7 @@ object AgentGraphValidator {
                 if (remaining == 0) ready.addLast(dependent)
             }
         }
-        if (visitedCount != all.size) addError(errors, "Handoff graph contains a cycle.")
+        if (visitedCount != all.size) addError(errors, "Graf handoffów zawiera cykl.")
         return Result(errors.isEmpty(), errors)
     }
 
