@@ -29,7 +29,19 @@ data class InferencePlan(
 
 @Singleton
 class ModelRouter @Inject constructor() {
+    companion object {
+        const val MAX_CONTEXT_TOKENS = 32_768
+        const val CONTEXT_RESERVE_TOKENS = 512
+        const val MAX_PROMPT_TOKENS = MAX_CONTEXT_TOKENS - CONTEXT_RESERVE_TOKENS
+    }
+
     fun route(request: InferenceRequest): InferencePlan {
+        require(request.promptTokens in 0..MAX_PROMPT_TOKENS) {
+            "promptTokens must be 0..$MAX_PROMPT_TOKENS."
+        }
+        require(request.taskComplexity.isFinite()) {
+            "taskComplexity must be finite."
+        }
         val complexity = request.taskComplexity.coerceIn(0f, 1f)
         val tier = when {
             request.offline && complexity < 0.55f -> ModelTier.LOCAL_FAST
@@ -45,7 +57,8 @@ class ModelRouter @Inject constructor() {
                 request.requiresLongContext -> 32768
                 complexity > 0.75f -> 16384
                 else -> 8192
-            }.coerceAtLeast(request.promptTokens + 512),
+            }.coerceAtLeast(request.promptTokens + CONTEXT_RESERVE_TOKENS)
+                .coerceAtMost(MAX_CONTEXT_TOKENS),
             speculativeDecoding = tier == ModelTier.LOCAL_FAST || tier == ModelTier.CLOUD_FAST,
             verification = request.requiresTools || complexity > 0.65f
         )
