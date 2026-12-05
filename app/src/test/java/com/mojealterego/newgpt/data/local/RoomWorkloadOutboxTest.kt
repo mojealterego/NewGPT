@@ -75,6 +75,21 @@ class RoomWorkloadOutboxTest {
     }
 
     @Test
+    fun queuedRequestAndFingerprintSurviveDatabaseRestart() = runBlocking {
+        val firstDatabase = openDatabase()
+        val firstOutbox = RoomWorkloadOutbox(firstDatabase)
+        assertEquals(WorkloadEnqueueResult.ENQUEUED, firstOutbox.enqueue(request(), 4_000))
+        firstDatabase.close()
+        database = null
+
+        val reopened = RoomWorkloadOutbox(openDatabase())
+        assertEquals(WorkloadEnqueueResult.ALREADY_EXISTS, reopened.enqueue(request(), 4_001))
+        val lease = reopened.claimNext(4_001, 5_000)
+        assertNotNull(lease)
+        assertEquals("payload", lease!!.request.payloadUtf8)
+    }
+
+    @Test
     fun leasesPreventConcurrentClaimsAndExpiredLeaseCanBeRecovered() = runBlocking {
         val outbox = RoomWorkloadOutbox(openDatabase())
         outbox.enqueue(request(), 10_000)
