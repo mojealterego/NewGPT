@@ -102,6 +102,9 @@ fun ChatScreen(
                 }
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding)) {
+                    if (state.status == ChatUiStatus.LOADING) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                     if (state.messages.isEmpty()) {
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
