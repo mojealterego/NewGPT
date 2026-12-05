@@ -43,12 +43,12 @@ class GgufModelFileImporter @Inject constructor(
         }
         val key = sha256(uri.normalizeScheme().toString()).take(32)
         val target = File(directory, "$key-$safeName")
-        if (target.isFile && target.length() in GGUF_HEADER_BYTES.toLong()..MAX_MODEL_BYTES &&
+        if (target.isFile && target.length() in GgufHeaderValidator.HEADER_BYTES.toLong()..MAX_MODEL_BYTES &&
             hasGgufHeader(target)) return@withContext target
 
         val available = StatFs(directory.absolutePath).availableBytes
         val usableBytes = (available - RESERVED_DISK_BYTES).coerceAtLeast(0L)
-        require(usableBytes >= GGUF_HEADER_BYTES && usableBytes > 0L) {
+        require(usableBytes >= GgufHeaderValidator.HEADER_BYTES && usableBytes > 0L) {
             "Not enough free storage to import a local model."
         }
         val temporary = File(directory, ".$key-" + System.nanoTime() + ".part")
