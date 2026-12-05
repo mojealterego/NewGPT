@@ -112,7 +112,7 @@ class RoomWorkloadOutboxTest {
         val first = outbox.claimNext(1_000, 1_000)
         assertNotNull(first)
         assertNull(outbox.claimNext(first!!.leaseUntilEpochMs - 1, 1_000))
-        assertNull(outbox.claimNext(first.leaseUntilEpochMs - 1, 1_000))
+        assertNull(outbox.claimNext(first.leaseUntilEpochMs, 1_000))
         assertEquals(0, outbox.queuedCount())
         assertEquals(1, outbox.deadCount())
     }
