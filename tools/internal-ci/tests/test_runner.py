@@ -38,7 +38,13 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(result["result"], "PASS")
         self.assertFalse(result["github_actions_used"])
         self.assertFalse(result["external_services_used"])
-        self.assertGreaterEqual(len(result["simulations"]), 5)
+        self.assertGreaterEqual(len(result["simulations"]), 6)
+        gradle_sim = next(
+            item for item in result["simulations"]
+            if item.get("simulation") == "unavailable-gradle-android-sdk-adapter"
+        )
+        self.assertFalse(gradle_sim["actual_android_compile_performed"])
+        self.assertEqual(gradle_sim["tasks_contract_checked"], ["testDebugUnitTest", "assembleDebug"])
 
     def test_summary_has_machine_readable_overall_result(self):
         passed = runner.summarize([
