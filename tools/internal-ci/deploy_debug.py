@@ -40,11 +40,14 @@ def is_fresh_valid_apk(path: Path, build_started_ns: int) -> bool:
             total_uncompressed = sum(item.file_size for item in entries)
             if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
                 return False
+            if sum(item.filename == "AndroidManifest.xml" for item in entries) != 1:
+                return False
             manifest = archive.getinfo("AndroidManifest.xml")
             if manifest.file_size <= 0 or manifest.file_size > MAX_MANIFEST_BYTES:
                 return False
             with archive.open(manifest) as stream:
-                return bool(stream.read(MAX_MANIFEST_BYTES + 1)) and stream.read(1) == b""
+                content = stream.read(MAX_MANIFEST_BYTES + 1)
+                return 0 < len(content) <= MAX_MANIFEST_BYTES and stream.read(1) == b""
     except (OSError, EOFError, KeyError, RuntimeError,
             zipfile.BadZipFile, zipfile.LargeZipFile):
         return False
