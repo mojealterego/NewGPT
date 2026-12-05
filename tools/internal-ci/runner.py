@@ -200,7 +200,6 @@ def main() -> int:
         print(f"[{result['status']}] {result['id']} ({result['duration_seconds']}s)")
         if result["output"]:
             print(result["output"])
-        failed |= result["status"] in ("FAIL", "BLOCKED")
 
     report = {
         "schema_version": 1,
@@ -215,6 +214,7 @@ def main() -> int:
     if report_dir == ROOT or ROOT not in report_dir.parents:
         print("CI report directory escapes repository", file=sys.stderr)
         return 2
+    failed = report["summary"]["result"] != "PASS"
     try:
         target = persist_report(report_dir, report)
         print(f"Report: {target.relative_to(ROOT)}")
