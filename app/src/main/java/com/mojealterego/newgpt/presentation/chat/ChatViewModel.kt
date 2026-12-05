@@ -92,17 +92,18 @@ class ChatViewModel @Inject constructor(
             try {
                 sendMutex.withLock {
                     try {
-                    sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
-                    lastSendSucceeded.value = true
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (failure: ChatInputException) {
-                    errorMessage.value = failure.message ?: "Nieprawidłowa wiadomość."
-                } catch (failure: ChatInferenceException) {
-                    errorMessage.value = failure.message ?: "Nie udało się wykonać inferencji."
-                } catch (_: Exception) {
-                    errorMessage.value = "Nie udało się wysłać wiadomości. Sprawdź konfigurację i spróbuj ponownie."
+                        sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
+                        lastSendSucceeded.value = true
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: ChatInputException) {
+                        errorMessage.value = failure.message ?: "Nieprawidłowa wiadomość."
+                    } catch (failure: ChatInferenceException) {
+                        errorMessage.value = failure.message ?: "Nie udało się wykonać inferencji."
+                    } catch (_: Exception) {
+                        errorMessage.value = "Nie udało się wysłać wiadomości. Sprawdź konfigurację i spróbuj ponownie."
                     }
+                }
             } finally {
                 sending.value = false
             }
