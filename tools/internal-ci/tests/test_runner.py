@@ -38,7 +38,7 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(result["result"], "PASS")
         self.assertFalse(result["github_actions_used"])
         self.assertFalse(result["external_services_used"])
-        self.assertGreaterEqual(len(result["simulations"]), 7)
+        self.assertEqual(len(result["simulations"]), 8, "all deterministic fault scenarios must execute")
         gradle_sim = next(
             item for item in result["simulations"]
             if item.get("simulation") == "unavailable-gradle-android-sdk-adapter"
