@@ -37,6 +37,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Chat współbieżność:** send/sendAgentMessage dla jednego conversationId są serializowane przez 32 bounded lock stripes; zapobiega to równoległym snapshotom historii i przeplataniu tokenów w jednym assistant row, bez nieograniczonej mapy Mutex (`027e73b`).
+
 **Chat inference failure contract:** provider exceptions nie są już zwracane jako zwykły tekst, który Agent Supervisor mógł uznać za sukces. Repo zapisuje stały, bezpieczny marker i rzuca `ChatInferenceException`; ChatViewModel zachowuje CancellationException, ustawia Error, a ekran pokazuje komunikat. Naprawiono również maskowanie błędu obserwacji historii jako pustego stanu i obsłużono failure clearHistory (`c271fb5`, `54c2f06`, `3eda386`, `f71477d`, `06be610`).
 
 **Testy prezentacji:** wydzielono deterministyczne mapowanie `ExecutionReport` na `SUCCESS/ERROR/EMPTY` i dodano unit tests dla pełnego raportu, częściowej awarii z BLOCKED oraz pustego pipeline (`8f289f2`, `6e5f4e8`).
