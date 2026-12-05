@@ -2,6 +2,8 @@
 
 The internal pipeline is a repository-local, standard-library Python runner. It does not depend on GitHub Actions and writes its machine-readable result atomically to `.internal-ci/reports/latest.json`. The summary is fail-closed: PASS requires at least one executed PASS, no FAIL/BLOCKED/unknown status, and skips limited to explicit `OPT_IN_REQUIRED`; a required upstream skip fails.
 
+Configuration is bounded to 1 MiB and 64 actions; action names, argv count/per-argument/aggregate size, and working-directory inputs are validated before execution. Environment-secret values are redacted before console output or report persistence.
+
 ## Requirements
 
 - Python 3.10 or newer
