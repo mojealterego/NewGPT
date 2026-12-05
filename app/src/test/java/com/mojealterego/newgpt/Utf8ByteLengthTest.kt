@@ -23,6 +23,13 @@ class Utf8ByteLengthTest {
     }
 
     @Test
+    fun truncatesByUtf8BudgetWithoutSplittingCodePoints() {
+        assertEquals("é", Utf8ByteLength.truncateToBytes("é界", 2))
+        assertEquals("😀", Utf8ByteLength.truncateToBytes("😀a", 4))
+        assertEquals("", Utf8ByteLength.truncateToBytes("\uD800a", 4))
+    }
+
+    @Test
     fun truncatesByCodePointWithoutSplittingSupplementaryCharacters() {
         assertEquals("a😀", Utf8ByteLength.truncateToCodePoints("a😀b", 2))
         assertEquals("a", Utf8ByteLength.truncateToCodePoints("a\uD800b", 3))
