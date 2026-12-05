@@ -37,14 +37,18 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
         re.IGNORECASE,
     )
     values_set: set[str] = set()
+    oversized_secret = False
     for key, value in (env if env is not None else os.environ).items():
         if sensitive_key.search(key) and isinstance(value, str) and value:
+            if len(value) > MAX_ENV_SECRET_CHARS:
+                oversized_secret = True
+                continue
             values_set.add(value)
             # JSON's ASCII-safe encoding escapes quotes, backslashes, controls,
             # and non-ASCII characters without introducing surrogate output.
             values_set.add(json.dumps(value, ensure_ascii=True)[1:-1])
     values = sorted(values_set, key=len, reverse=True)
-    if any(len(value) > MAX_ENV_SECRET_CHARS for value in values):
+    if oversized_secret or any(len(value) > MAX_ENV_SECRET_CHARS for value in values):
         return "[REDACTED: output suppressed because an oversized secret is configured]"
     for value in values:
         text = text.replace(value, "[REDACTED]")
