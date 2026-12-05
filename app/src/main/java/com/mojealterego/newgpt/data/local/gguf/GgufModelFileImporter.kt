@@ -57,14 +57,14 @@ class GgufModelFileImporter @Inject constructor(
                 ?: throw IllegalStateException("The selected document stream is unavailable.")
             input.buffered().use { source ->
                 FileOutputStream(temporary).use { output ->
-                    val header = ByteArray(GGUF_HEADER_BYTES)
+                    val header = ByteArray(GgufHeaderValidator.HEADER_BYTES)
                     var headerOffset = 0
                     while (headerOffset < header.size) {
                         val count = source.read(header, headerOffset, header.size - headerOffset)
                         if (count < 0) throw IllegalArgumentException("Selected file is too short to be GGUF.")
                         headerOffset += count
                     }
-                    require(header.contentEquals(GGUF_MAGIC)) { "Selected file does not have a GGUF header." }
+                    require(GgufHeaderValidator.isValid(header)) { "Selected file does not have a valid bounded GGUF header." }
                     output.write(header)
                     var total = header.size.toLong()
                     val buffer = ByteArray(COPY_BUFFER_BYTES)
@@ -107,14 +107,14 @@ class GgufModelFileImporter @Inject constructor(
     private fun hasGgufHeader(file: File): Boolean =
         runCatching {
             file.inputStream().use { input ->
-                val header = ByteArray(GGUF_HEADER_BYTES)
+                val header = ByteArray(GgufHeaderValidator.HEADER_BYTES)
                 var offset = 0
                 while (offset < header.size) {
                     val count = input.read(header, offset, header.size - offset)
                     if (count < 0) return false
                     offset += count
                 }
-                header.contentEquals(GGUF_MAGIC)
+                GgufHeaderValidator.isValid(header)
             }
         }.getOrDefault(false)
 
@@ -126,11 +126,9 @@ class GgufModelFileImporter @Inject constructor(
     companion object {
         const val MAX_MODEL_BYTES = 20L * 1024L * 1024L * 1024L
         private const val RESERVED_DISK_BYTES = 128L * 1024L * 1024L
-        private const val GGUF_HEADER_BYTES = 4
         private const val COPY_BUFFER_BYTES = 64 * 1024
         private const val MAX_SOURCE_FILENAME_CHARS = 512
         private const val MAX_FILENAME_CHARS = 120
-        private val GGUF_MAGIC = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte())
         private val UNSAFE_FILENAME_PATTERN = Regex("[^A-Za-z0-9._-]")
     }
 }
