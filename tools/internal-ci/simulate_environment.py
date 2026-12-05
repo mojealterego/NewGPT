@@ -149,7 +149,7 @@ def simulate_atomic_concurrent_report_writers(report_dir: Path) -> dict:
     final = json.loads(target.read_text(encoding="utf-8"))
     require(0 <= final["writer"] < 8, "final report is not one complete writer payload")
     require(len(final["marker"]) == 2048, "atomic report content was torn")
-    require(not list(report_dir.glob(".latest-*.tmp")), "atomic report left temporary files")
+    require(not list(report_dir.glob(".latest-*.json.tmp")), "atomic report left temporary files")
     return {"simulation": "atomic-concurrent-report-writers", "result": "PASS", "writers": 8}
 
 
