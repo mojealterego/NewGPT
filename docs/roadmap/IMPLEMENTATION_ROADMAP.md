@@ -345,3 +345,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Evidence ledger normalization bound:** clips source/statement to their code-point limits before trimming, avoiding an unbounded scan of oversized whitespace inputs (`5808a63`).
 
 **Checkpoint ID/stage boundary:** write validation now rejects controls and malformed UTF-16 for run/stage IDs; load/clear short-circuit invalid or overlong lookup keys before map hashing (`906eab7`).
+
+**Cognitive decision graph integrity:** bounds goal/label processing before trim, validates persisted/incoming node IDs and score ranges, and rejects oversized/duplicate/forward parent references to preserve a DAG (`0a64634`, parent ID scan guard `69eeb7a`).
