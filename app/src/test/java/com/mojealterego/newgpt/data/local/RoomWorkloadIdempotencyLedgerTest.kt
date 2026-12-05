@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import org.robolectric.RobolectricTestRunner
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadFailure
@@ -159,6 +160,63 @@ class RoomWorkloadIdempotencyLedgerTest {
         }
 
         assertEquals(first, replay)
+    }
+
+    @Test
+    fun expiredIdempotencyRecordIsReexecutedAndReplaced() = runBlocking {
+        val db = openDatabase()
+        val dao = db.workloadLedgerDao()
+        dao.insert(
+            WorkloadLedgerEntity(
+                scopeId = "ttl-scope",
+                epoch = 1,
+                idempotencyKey = "expired-key",
+                fingerprint = "fp",
+                resultType = "success",
+                resultPayload = "stale",
+                elapsedMs = 1,
+                updatedAtEpochMs = System.currentTimeMillis() - 31L * 24L * 60L * 60L * 1_000L
+            )
+        )
+        val calls = AtomicInteger()
+        val replay = RoomWorkloadIdempotencyLedger(db).executeOnce(
+            "ttl-scope", 1, "expired-key", "fp"
+        ) {
+            calls.incrementAndGet()
+            WorkloadResult.Success("fresh", 2)
+        }
+        assertEquals(WorkloadResult.Success("fresh", 2), replay)
+        assertEquals(1, calls.get())
+    }
+
+    @Test
+    fun ledgerPrunesOldestRowsWhenCapacityIsReached() = runBlocking {
+        val db = openDatabase()
+        val dao = db.workloadLedgerDao()
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            repeat(10_000) { index ->
+                dao.insert(
+                    WorkloadLedgerEntity(
+                        scopeId = "capacity-scope",
+                        epoch = 1,
+                        idempotencyKey = "key-$index",
+                        fingerprint = "fp",
+                        resultType = "success",
+                        resultPayload = "cached",
+                        elapsedMs = 1,
+                        updatedAtEpochMs = now + index
+                    )
+                )
+            }
+        }
+        RoomWorkloadIdempotencyLedger(db).executeOnce(
+            "capacity-scope", 1, "new-key", "fp"
+        ) { WorkloadResult.Success("new", 1) }
+
+        assertEquals(9_001, dao.count())
+        assertEquals(null, dao.find("capacity-scope", 1, "key-0"))
+        assertTrue(dao.find("capacity-scope", 1, "key-9999") != null)
     }
 
     @Test
