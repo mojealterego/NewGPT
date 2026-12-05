@@ -1,6 +1,7 @@
 package com.mojealterego.newgpt.data.remote
 
 import android.content.Context
+import com.mojealterego.newgpt.data.local.gguf.GgufHeaderValidator
 import android.os.StatFs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
@@ -94,7 +95,7 @@ class HuggingFaceModelService @Inject constructor(
                             onProgress(written, total)
                         }
                     }
-                    require(written >= GGUF_HEADER_BYTES && (total == null || written == total)) {
+                    require(written >= GgufHeaderValidator.HEADER_BYTES && (total == null || written == total)) {
                         "Model download ended before a complete GGUF file was received."
                     }
                     require(hasGgufHeader(temporary)) {
@@ -198,14 +199,14 @@ class HuggingFaceModelService @Inject constructor(
 
     private fun hasGgufHeader(file: File): Boolean =
         file.inputStream().use { input ->
-            val header = ByteArray(GGUF_HEADER_BYTES)
+            val header = ByteArray(GgufHeaderValidator.HEADER_BYTES)
             var offset = 0
             while (offset < header.size) {
                 val count = input.read(header, offset, header.size - offset)
                 if (count < 0) return false
                 offset += count
             }
-            header.contentEquals(GGUF_MAGIC)
+            GgufHeaderValidator.isValid(header)
         }
 
     private fun sha256(value: String): String =
@@ -223,8 +224,6 @@ class HuggingFaceModelService @Inject constructor(
                 !host.startsWith("[") && !host.all { it.isDigit() || it == '.' }
         }
 
-        private const val GGUF_HEADER_BYTES = 4
-        private val GGUF_MAGIC = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte())
         const val MAX_REDIRECTS = 5
         private val REDIRECT_STATUSES = setOf(301, 302, 303, 307, 308)
         const val MAX_MODEL_BYTES = 20L * 1024L * 1024L * 1024L
