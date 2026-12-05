@@ -603,6 +603,14 @@ class RunnerContractTests(unittest.TestCase):
         self.assertIn("[REDACTED]", output)
 
 
+    def test_environment_secret_redaction_handles_json_escaped_values(self):
+        secret = 'quote" slash\\ newline' + chr(10) + " snowman ☃"
+        raw = json.dumps({"unlabelled_value": secret}, ensure_ascii=True)
+        cleaned = runner.redact(raw, {"SERVICE_TOKEN": secret})
+        self.assertNotIn(secret, cleaned)
+        self.assertNotIn(json.dumps(secret, ensure_ascii=True)[1:-1], cleaned)
+        self.assertEqual(json.loads(cleaned), {"unlabelled_value": "[REDACTED]"})
+
     def test_redaction_handles_quoted_json_credentials_and_bearer_tokens(self):
         output = runner.redact(
             '{"authorization":"Bearer json-bearer-secret",'
