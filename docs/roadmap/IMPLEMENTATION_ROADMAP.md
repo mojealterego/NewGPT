@@ -34,6 +34,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Kryterium zamknięcia:** uruchomione testy runnera PASS, testy JVM i build zakończone albo precyzyjnie sklasyfikowane BLOCKED (nie PASS), raport bez wycieku sekretów i z kodem procesu zgodnym z podsumowaniem.
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
+
+**Audyt kontraktu agent DAG (praca rozpoczęta w punkcie 2):** zastąpiono rekurencyjne wykrywanie cykli algorytmem Kahn O(V+E), dodano jawne limity registry/ID/handoff/tools/skills oraz kontrolę duplikatów/self-handoff. Regresje obejmują 3000-węzłowy cykl bez rekurencji i registry ponad limit (`739dfd1`, `1d21d93`). Testy nie zostały uruchomione w pełnym repozytorium; nie oznaczono tego jako PASS.
 - Zmapować moduły, publiczne API, zależności i aktualne testy.
 - Ustalić stan kompilacji, testów i błędów bazowych.
 - Uzupełnić brakujące testy krytycznych kontraktów; bez refaktoryzacji poza zakresem punktu.
