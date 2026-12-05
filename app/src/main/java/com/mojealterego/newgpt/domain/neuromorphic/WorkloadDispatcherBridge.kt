@@ -111,6 +111,8 @@ class WorkloadDispatcherBridge(
         if (result !is WorkloadResult.Failure || !result.retryable) return result
         val queued = try {
             durableOutbox.enqueue(request, System.currentTimeMillis())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             return WorkloadResult.Failure(
                 WorkloadFailure.OFFLINE,
