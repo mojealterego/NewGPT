@@ -151,23 +151,36 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
 
         reader = threading.Thread(target=drain_output, daemon=True)
         reader.start()
+        timeout_seconds = action.get("timeout_seconds", 900)
+        deadline = time.monotonic() + timeout_seconds
+        timed_out = False
         try:
-            proc.wait(timeout=action.get("timeout_seconds", 900))
+            proc.wait(timeout=max(0.0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:
+            timed_out = True
+
+        # The direct child may exit while a descendant keeps the inherited pipe
+        # open. Bound the drain join too, and kill the process group in that case.
+        reader.join(timeout=max(0.0, deadline - time.monotonic()))
+        if reader.is_alive():
+            timed_out = True
+        if timed_out:
             if os.name == "posix":
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
             else:
-                proc.kill()
-            proc.wait()
+                if proc.poll() is None:
+                    proc.kill()
+            if proc.poll() is None:
+                proc.wait()
+            reader.join(timeout=2.0)
             code, status, classification = 124, "FAIL", "TIMEOUT"
         else:
             code = proc.returncode
             status = "PASS" if code == 0 else "FAIL"
             classification = None if code == 0 else "COMMAND_FAILURE"
-        reader.join()
         if proc.stdout is not None:
             proc.stdout.close()
         stdout = "".join(captured)
