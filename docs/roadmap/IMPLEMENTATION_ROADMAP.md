@@ -427,3 +427,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Hilt duplicate binding found during DI graph review:** `AppModule` already binds `WorkloadOutbox` to `RoomWorkloadOutbox`; removed the second identical provider from `WorkloadPortModule` before it could break Hilt compilation (`15e4abc`, unused import cleanup `8055d67`).
 
 **Dispatcher budget/retry alignment:** Java P/E dispatcher admission ceiling raised to the already-bounded 600 s operation contract; Hilt now derives virtual deadline and execution budget from the request's maximum attempts plus bounded retry allowance, instead of prematurely cancelling a multi-attempt pipeline at its single-attempt timeout (`6996edd`, `17c76c6`).
+
+**Isolated Kotlin fingerprint harness:** compiled copied canonical digest/helper with available `kotlinc 1.9.0`; delimiter-collision, malformed-surrogate rejection and per-field byte-cap assertions PASS. This does not substitute for repository Gradle/JUnit execution.
