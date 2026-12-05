@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
@@ -63,7 +64,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
     private fun save(items: List<RagDocument>) {
         file.parentFile?.mkdirs()
         var retained = items.takeLast(MAX_DOCUMENTS).map { doc ->
-            doc.copy(name = doc.name.take(MAX_NAME_CHARS), text = doc.text.take(MAX_DOCUMENT_CHARS))
+            doc.copy(\n                name = Utf8ByteLength.truncateToCodePoints(doc.name, MAX_NAME_CHARS),\n                text = Utf8ByteLength.truncateToCodePoints(doc.text, MAX_DOCUMENT_CHARS)\n            )
         }
         var encoded = json.encodeToString(retained)
         while (encoded.toByteArray(Charsets.UTF_8).size > MAX_FILE_BYTES && retained.size > 1) {
@@ -100,7 +101,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
                 result.append(buffer, 0, count)
             }
             result.toString()
-        }.trim()
+        }.trim().let { Utf8ByteLength.truncateToCodePoints(it, MAX_DOCUMENT_CHARS) }
         require(text.isNotBlank()) { "Imported document is empty." }
         mutex.withLock {
             val existing = load()
