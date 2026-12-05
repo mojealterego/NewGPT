@@ -35,6 +35,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Prompt budget runtime:** agregat rezultatów zależności i finalny prompt przekazywany do ChatRepository są limitowane do 32k/64k znaków, niezależnie od limitów DAG na UTF-8 bytes, aby nie rozbudowywać niekontrolowanie kontekstu wieloagentowego (`f9b2d9d`).
+
 **Retry semantyka:** `AgentNodeResult` rozróżnia błędy retryable/permanent. Scheduler respektuje `retryable=false`, nie ponawia deterministycznego odrzucenia Supervisor i nie kopiuje treści błędu executora do raportu. Dodano regresję sprawdzającą pojedyncze wywołanie i brak wycieku (`27ee51d`, `ab0347e`, `44b0a20`, `d4b5e87`).
 
 **Runtime report + UI states:** `runPipeline` zwraca pełny `ExecutionReport` zamiast odrzucać wszystkie węzły FAILED/BLOCKED z listy wynikowej. `AgentsViewModel` udostępnia `IDLE/LOADING/SUCCESS/EMPTY/ERROR/CANCELLED`, bezpieczne komunikaty i report; ekran pokazuje progress, anulowanie i status per agent (`15142f9`, `95adaf1`, `abe0fbc`, `ace5c48`). Dodano testy sanitizacji błędów executora (`0958a0c`, `bb7c3ff`).
