@@ -4,7 +4,7 @@
 Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem następnego. Wszystkie zmiany wyłącznie na `main`. Zakaz tworzenia gałęzi i usuwania istniejących plików. Statusy oznaczają dowody w repozytorium, nie deklaracje.
 
 ## Punkt 1 — Powtarzalna, bezpieczna walidacja repozytorium
-**Status: w toku.** Repo zawiera lokalny runner CI (Python stdlib), konfigurację pipeline, regresje i atomowy raport JSON. GitHub Actions nie jest używany jako jedyna bramka: run #616 (commit `cb81ea4`) zakończył się failure po 4 s, job ma `runner_id=0`, `runner_name` pusty i `steps=[]`. To wskazuje na brak przydzielonego runnera, nie na rezultat testów; diagnostyka testów na tym jobie nie wystartowała.
+**Status: w toku.** Repo zawiera lokalny runner CI (Python stdlib), konfigurację pipeline, regresje i atomowy raport JSON. Kontraktowe testy samego runnera zostały dodatkowo wpięte do głównego Android workflow przed konfiguracją Android SDK (`d3bbb3a`). Najnowszy commit przed tą zmianą (`31ea55d`) miał run #1599; cztery ponowienia joba zakończyły się natychmiastowym failure z `runner_id=0`, pustym `runner_name` i `steps=[]`. To awaria przydziału infrastruktury GitHub Actions, a nie wynik testów; testy nie rozpoczęły się. Commit workflow `d3bbb3a` nie otrzymał automatycznie nowego runu w dostępnej integracji.
 
 - [x] Runner niezależny od GitHub Actions.
 - [x] Kontrakt stanów PASS/FAIL/BLOCKED/SKIPPED oraz fail-closed dla statusów nieznanych i pustego pipeline.
@@ -13,6 +13,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 - [x] Redakcja sekretów z environment i pól credential/token/password/secret/API/access/private key; limity logów.
 - [x] Raport atomic replace, cleanup po błędzie, test współbieżnych writerów.
 - [x] Testy runnera obejmują kontrakt, fail-closed, timeout, nieobecne narzędzie, błędne argv, ścieżki, duplikaty, redakcję i raport.
+- [x] Testy kontraktowe runnera są wykonywane jako pierwszy krok głównego workflow Android CI, aby nie pozostały wyłącznie ręczną procedurą.
 - [x] Gradle JVM/domain tests oraz debug build zapisane jako działania pipeline; deploy urządzenia wymaga jawnego opt-in.
 - [ ] Wykonanie runner testów w dostępnej lokalnej/odizolowanej maszynie i zapis rzeczywistego wyniku.
 - [ ] Wykonanie Gradle testów i debug build. Zweryfikowany bieżący lokalny runner: OpenJDK `21.0.12.1`, `kotlinc 1.9.0`, brak executable `gradle`, brak `ANDROID_HOME` i typowych Android SDK ścieżek, brak Gradle cache; pełny Gradle/Android suite jest **BLOCKED** (nie PASS), dopóki dostępny nie będzie repo checkout + Gradle/SDK.
