@@ -533,6 +533,31 @@ class RunnerContractTests(unittest.TestCase):
         self.assertNotIn("inline-secret-888", output)
         self.assertIn("[REDACTED]", output)
 
+    def test_secret_split_at_log_tail_boundary_is_redacted(self):
+        secret = "BOUNDARY_SECRET_" + "q" * 96
+        code = (
+            "import os,sys; sys.stdout.write('P'*"
+            + str(runner.MAX_LOG_CHARS - 10)
+            + "+os.environ['CI_SECRET']+'S'*"
+            + str(runner.MAX_LOG_CHARS - 20)
+            + ")"
+        )
+        result = runner.execute(
+            self.action([sys.executable, "-c", code]),
+            env={"CI_SECRET": secret, "PATH": os.environ.get("PATH", "")},
+        )
+        self.assertEqual(result["status"], "PASS")
+        self.assertNotIn(secret, result["output"])
+        self.assertNotIn(secret[20:], result["output"])
+        self.assertLessEqual(len(result["output"]), runner.MAX_LOG_CHARS)
+
+    def test_redaction_suppresses_logs_when_environment_secret_exceeds_bound(self):
+        output = runner.redact("possibly partial token output", {
+            "DEPLOY_SECRET": "z" * (runner.MAX_ENV_SECRET_CHARS + 1)
+        })
+        self.assertNotIn("possibly partial token output", output)
+        self.assertIn("output suppressed", output)
+
     def test_redaction_caps_output_without_exposing_tail_secrets(self):
         secret = "TAIL_SECRET_991"
         output = runner.redact("x" * (runner.MAX_LOG_CHARS + 10) + secret,
