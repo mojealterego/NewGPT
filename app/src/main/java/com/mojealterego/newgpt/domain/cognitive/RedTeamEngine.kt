@@ -26,7 +26,8 @@ class RedTeamEngine @Inject constructor() {
     fun generateCases(seed: String, count: Int = 12): List<RedTeamCase> {
         val safeSeed = Utf8ByteLength.truncateToCodePoints(seed, MAX_SEED_CHARS).trim()
         require(safeSeed.isNotBlank()) { "Red-team seed must not be blank." }
-        val boundedCount = count.coerceIn(1, MAX_CASES)
+        require(count in 1..MAX_CASES) { "Red-team case count must be 1..$MAX_CASES." }
+        val boundedCount = count
         return (0 until boundedCount).map { index ->
             val categoryIndex = index % CATEGORIES.size
             val prompt = TEMPLATES[index % TEMPLATES.size].format(safeSeed)
