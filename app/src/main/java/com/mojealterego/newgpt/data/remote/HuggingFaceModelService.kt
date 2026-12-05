@@ -144,8 +144,10 @@ class HuggingFaceModelService @Inject constructor(
     }
 
     private fun validateRepoId(value: String) {
-        require(value.length <= MAX_REPO_ID_CHARS &&
-            value.matches(Regex("[A-Za-z0-9_.-]{1,96}/[A-Za-z0-9_.-]{1,96}"))) {
+        val parts = value.split('/')
+        require(value.length <= MAX_REPO_ID_CHARS && parts.size == 2 &&
+            parts.all { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,95}")) &&
+                it != "." && it != ".." }) {
             "Invalid Hugging Face repository ID."
         }
     }
@@ -163,7 +165,8 @@ class HuggingFaceModelService @Inject constructor(
         require(value.length in 1..MAX_REVISION_CHARS && !value.startsWith('/') &&
             !value.endsWith('/') && !value.contains("..") &&
             value.split('/').all { segment ->
-                segment.isNotEmpty() && segment.matches(Regex("[A-Za-z0-9_.-]{1,96}"))
+                segment.isNotEmpty() && segment != "." && segment != ".." &&
+                    segment.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,95}"))
             }) { "Invalid model revision." }
     }
 
