@@ -73,7 +73,7 @@ class AgentDagScheduler @Inject constructor() {
                         val remainingBudget = MAX_DEPENDENCY_OUTPUT_BYTES - dependencyBytes
                         val bytes = Utf8ByteLength.countUpTo(dependencyResult.output, remainingBudget)
                         if (bytes == null) {
-                            dependencyBytes = MAX_DEPENDENCY_OUTPUT_BYTES + 1
+                            dependencyBytes = MAX_DEPENDENCY_OUTPUT_BYTES.toLong() + 1L
                             break
                         }
                         dependencyBytes += bytes
