@@ -7,6 +7,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,9 +21,17 @@ class AgentDagScheduler @Inject constructor() {
     suspend fun execute(
         plan: AgentExecutionPlan,
         maxParallel: Int = 4,
+        maxNodeDurationMillis: Long = DEFAULT_NODE_TIMEOUT_MS,
+        maxPipelineDurationMillis: Long = DEFAULT_PIPELINE_TIMEOUT_MS,
         executor: suspend (AgentExecutionNode, Map<String, AgentNodeResult>) -> AgentNodeResult
     ): ExecutionReport = coroutineScope {
         require(maxParallel in 1..16) { "maxParallel must be 1..16." }
+        require(maxNodeDurationMillis in 1_000L..MAX_NODE_TIMEOUT_MS) {
+            "maxNodeDurationMillis must be 1s..5min."
+        }
+        require(maxPipelineDurationMillis in 1_000L..MAX_PIPELINE_TIMEOUT_MS) {
+            "maxPipelineDurationMillis must be 1s..15min."
+        }
         val deadlines = calculateDeadlines(plan)
         val originalOrder = plan.nodes.withIndex().associate { it.value.id to it.index }
         val results = linkedMapOf<String, AgentNodeResult>()
@@ -30,6 +39,9 @@ class AgentDagScheduler @Inject constructor() {
         val pending = plan.nodes.associateByTo(linkedMapOf()) { it.id }
         val running = linkedMapOf<String, Deferred<AgentNodeResult>>()
         val startedNanos = System.nanoTime()
+        val pipelineDeadlineNanos = startedNanos +
+            maxPipelineDurationMillis.coerceAtMost(Long.MAX_VALUE / 1_000_000L) * 1_000_000L
+        var pipelineTimedOut = false
 
         while (pending.isNotEmpty() || running.isNotEmpty()) {
             // Fail-closed transitive propagation. A->B->C with failed A must not stall at C.
@@ -86,7 +98,7 @@ class AgentDagScheduler @Inject constructor() {
                             error = "Direct dependency outputs exceeded the node input budget."
                         )
                     } else {
-                        running[node.id] = async { runWithRetry(node, completed, executor) }
+                        running[node.id] = async { runWithRetry(node, completed, maxNodeDurationMillis, executor) }
                     }
                 }
             }
@@ -96,9 +108,22 @@ class AgentDagScheduler @Inject constructor() {
                 break
             }
             // Start the next ready node as soon as any slot opens (no batch head-of-line blocking).
-            val (completedId, result) = select<Pair<String, AgentNodeResult>> {
-                running.forEach { (id, task) -> task.onAwait { id to it } }
+            val remainingNanos = pipelineDeadlineNanos - System.nanoTime()
+            if (remainingNanos <= 0L) {
+                pipelineTimedOut = true
+                break
             }
+            val remainingMillis = (remainingNanos / 1_000_000L).coerceAtLeast(1L)
+            val completion = withTimeoutOrNull(remainingMillis) {
+                select<Pair<String, AgentNodeResult>> {
+                    running.forEach { (id, task) -> task.onAwait { id to it } }
+                }
+            }
+            if (completion == null) {
+                pipelineTimedOut = true
+                break
+            }
+            val (completedId, result) = completion
             running.remove(completedId)
             val boundedResult = if (result.status == AgentNodeStatus.SUCCEEDED) {
                 val outputBytes = Utf8ByteLength.countUpTo(
@@ -118,6 +143,30 @@ class AgentDagScheduler @Inject constructor() {
             } else result
             results[completedId] = boundedResult
         }
+        if (pipelineTimedOut) {
+            running.forEach { (id, task) ->
+                task.cancel()
+                val node = pending[id] ?: plan.nodes.first { it.id == id }
+                results[id] = AgentNodeResult(
+                    nodeId = node.id,
+                    agentId = node.agentId,
+                    status = AgentNodeStatus.CANCELLED,
+                    error = "Pipeline execution deadline exceeded.",
+                    retryable = false
+                )
+            }
+            running.clear()
+            pending.values.forEach { node ->
+                results[node.id] = AgentNodeResult(
+                    nodeId = node.id,
+                    agentId = node.agentId,
+                    status = AgentNodeStatus.CANCELLED,
+                    error = "Pipeline execution deadline exceeded.",
+                    retryable = false
+                )
+            }
+            pending.clear()
+        }
         val ordered = plan.nodes.map { results.getValue(it.id) }
         ExecutionReport(
             plan = plan,
@@ -130,6 +179,7 @@ class AgentDagScheduler @Inject constructor() {
     private suspend fun runWithRetry(
         node: AgentExecutionNode,
         completed: Map<String, AgentNodeResult>,
+        nodeTimeoutMillis: Long,
         executor: suspend (AgentExecutionNode, Map<String, AgentNodeResult>) -> AgentNodeResult
     ): AgentNodeResult {
         var attempts = 0
@@ -139,7 +189,13 @@ class AgentDagScheduler @Inject constructor() {
             attempts++
             if (firstStartedAt == null) firstStartedAt = System.currentTimeMillis()
             try {
-                val receipt = executor(node, completed)
+                val receipt = withTimeoutOrNull(nodeTimeoutMillis) {
+                    executor(node, completed)
+                }
+                if (receipt == null) {
+                    lastFailure = "Node execution exceeded its deadline."
+                    continue
+                }
                 // A faulty or hostile adapter cannot forge another DAG node's identity.
                 if (receipt.nodeId != node.id || receipt.agentId != node.agentId) {
                     return AgentNodeResult(
@@ -268,6 +324,10 @@ class AgentDagScheduler @Inject constructor() {
         private const val MAX_TOTAL_INPUT_BYTES = 1024 * 1024
         private const val MAX_NODE_OUTPUT_BYTES = 256 * 1024
         private const val MAX_TOTAL_OUTPUT_BYTES = 8 * 1024 * 1024
+        private const val DEFAULT_NODE_TIMEOUT_MS = 120_000L
+        private const val DEFAULT_PIPELINE_TIMEOUT_MS = 600_000L
+        private const val MAX_NODE_TIMEOUT_MS = 300_000L
+        private const val MAX_PIPELINE_TIMEOUT_MS = 900_000L
     }
 
 }
