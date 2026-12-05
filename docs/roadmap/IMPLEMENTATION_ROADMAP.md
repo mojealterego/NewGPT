@@ -477,3 +477,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **JNI native context allocation:** model load now uses `new (std::nothrow)` for the context wrapper and frees the successfully loaded llama model if wrapper allocation fails, avoiding `std::bad_alloc` crossing JNI (`aa5bff9`). NDK/llama build remains unavailable, so C++ compilation/device verification is still blocked.
 
 **Agent registry hash-order hardening:** `validateGraph` now completes all ID/field grammar checks and returns on invalid input before constructing its ID map, preventing oversized/malformed persisted IDs from being hashed/retained despite already-failed validation (`631c201`).
+
+**Agent registry pre-hash regression:** added a 1,000,000-character persisted agent ID fixture, confirming fail-closed validation of oversized identity before map construction (`9dc8cfb`).
