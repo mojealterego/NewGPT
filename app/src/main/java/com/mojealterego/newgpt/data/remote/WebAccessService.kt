@@ -4,8 +4,11 @@ import com.mojealterego.newgpt.domain.cognitive.ToolCallGuard
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.core.readBytes
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -14,7 +17,7 @@ class WebAccessService @Inject constructor(
     private val client: HttpClient,
     private val guard: ToolCallGuard
 ) {
-    private val urlPattern = Regex("""https?://[^\s<>]+""", RegexOption.IGNORE_CASE)
+    private val urlPattern = Regex("""https?://[^\\s<>]+""", RegexOption.IGNORE_CASE)
 
     suspend fun fetchUrlFromPrompt(prompt: String): String? {
         val url = urlPattern.find(prompt)?.value?.trimEnd('.', ',', ')', ']', '}', ';') ?: return null
@@ -23,19 +26,32 @@ class WebAccessService @Inject constructor(
 
     suspend fun fetch(url: String): String {
         val safeUrl = guard.validateHttpUrl(url).getOrThrow()
-        val html = client.get(safeUrl) {
-            header(HttpHeaders.UserAgent, "NewGPT-MojeAlterego/2.0")
-        }.bodyAsText()
+        val response = client.get(safeUrl) {
+            header(HttpHeaders.UserAgent, "NewGPT-Mojealterego/2.0")
+        }
+        require(response.status.isSuccess()) { "Web fetch returned a non-success status." }
+        val declaredLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
+        require(declaredLength == null || declaredLength <= MAX_HTML_BYTES) {
+            "Web response exceeds the content limit."
+        }
+        val packet = response.bodyAsChannel().readRemaining(MAX_HTML_BYTES + 1L)
+        val bytes = packet.readBytes()
+        require(bytes.size <= MAX_HTML_BYTES) { "Web response exceeds the content limit." }
+        val html = String(bytes, Charsets.UTF_8)
 
         return html
-            .take(2_000_000)
             .replace(Regex("(?is)<script.*?</script>"), " ")
             .replace(Regex("(?is)<style.*?</style>"), " ")
             .replace(Regex("(?is)<[^>]+>"), " ")
             .replace(Regex("&nbsp;"), " ")
             .replace(Regex("&amp;"), "&")
-            .replace(Regex("""\s+"""), " ")
+            .replace(Regex("""\\s+"""), " ")
             .trim()
-            .take(20_000)
+            .take(MAX_EXTRACTED_CHARS)
+    }
+
+    companion object {
+        private const val MAX_HTML_BYTES = 512 * 1024
+        private const val MAX_EXTRACTED_CHARS = 20_000
     }
 }
