@@ -149,7 +149,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
 
     private fun sourceKey(uri: Uri): String {
         val digest = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(uri.normalize().toString().toByteArray(Charsets.UTF_8))
+            .digest(uri.normalizeScheme().toString().toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
