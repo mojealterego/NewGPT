@@ -32,7 +32,7 @@ class PolicyEngine @Inject constructor() {
         if (tool.capability == AgentTool.Capability.CONNECTED_APPS && !explicitApproval) {
             return PolicyDecision(false, true, "connected_app_action_requires_approval")
         }
-        if (tool.capability == AgentTool.Capability.NETWORK && tool.requiresApproval) {
+        if (tool.capability == AgentTool.Capability.NETWORK) {
             if (!trustedContext && !explicitApproval) {
                 return PolicyDecision(false, true, "network_capability_requires_trust_or_approval")
             }
