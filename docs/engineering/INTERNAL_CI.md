@@ -19,7 +19,7 @@ The pipeline executes:
 1. Internal runner contract tests (offline, no third-party Python packages).
 2. Android JVM/domain/contract tests via Gradle.
 3. Debug APK build via Gradle.
-4. Optional, explicit device deployment through `deploy_debug.py`; skipped by default, and only runs after every validation action passes. The deployment adapter independently requires real Gradle + Android SDK, rebuilds with offline `assembleDebug`, verifies a fresh APK, and only then calls `adb install -r` (never trusting simulated Android adapter PASS).
+4. Optional, explicit device deployment through `deploy_debug.py`; skipped by default, and only runs after every validation action passes. The deployment adapter independently requires real Gradle + Android SDK, rebuilds with offline `assembleDebug`, verifies a fresh, structurally valid APK ZIP containing `AndroidManifest.xml`, and only then calls `adb install -r` (never trusting simulated Android adapter PASS).
 
 A JSON report is atomically written to `.internal-ci/reports/latest.json`; its `summary.result` field is `PASS` only when no action failed or was blocked.
 Generated reports are ignored by Git. Each action has a bounded timeout, argv-only
