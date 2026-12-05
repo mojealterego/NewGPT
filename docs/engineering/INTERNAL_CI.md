@@ -26,7 +26,7 @@ The pipeline executes:
 A JSON report is atomically written to `.internal-ci/reports/latest.json` using a same-directory temporary file, file fsync, atomic replace, and POSIX parent-directory fsync; its `summary.result` field is `PASS` only when at least one action actually passed, no action failed/blocked/has an unknown status, and every skipped action is solely an explicit `OPT_IN_REQUIRED`; a required upstream skip is a failure.
 Generated reports are ignored by Git. Each action has a bounded timeout, argv-only
 execution (no shell), repository-contained working directory, and safe output
-redaction. Action names are validated (≤160 chars, no control characters) and environment-secret values are redacted before console output or report persistence. Missing tools are reported as `BLOCKED/TOOL_UNAVAILABLE`, not silently
+redaction, including env-secret raw/JSON escapes, PEM private-key blocks, full Basic authorization values, and cookie/session/CSRF fields. Action names are validated (≤160 chars, no control characters) and environment-secret values are redacted before console output or report persistence. Missing tools are reported as `BLOCKED/TOOL_UNAVAILABLE`, not silently
 passed. The runner continues to later actions so one unavailable SDK does not hide
 other test results.
 
