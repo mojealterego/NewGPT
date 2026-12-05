@@ -18,18 +18,35 @@ from android_validation import sdk_location
 APK = runner.ROOT / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 GRADLE_TASK = ["--no-daemon", "--offline", "--stacktrace", "assembleDebug"]
 TIMEOUT_SECONDS = 2400
+MAX_APK_BYTES = 512 * 1024 * 1024
+MAX_APK_ENTRIES = 100_000
+MAX_UNCOMPRESSED_BYTES = 1536 * 1024 * 1024
+MAX_MANIFEST_BYTES = 2 * 1024 * 1024
 
 
 def is_fresh_valid_apk(path: Path, build_started_ns: int) -> bool:
     try:
-        if not path.is_file() or path.stat().st_mtime_ns < build_started_ns:
+        if (
+            not path.is_file()
+            or path.stat().st_mtime_ns < build_started_ns
+            or path.stat().st_size <= 0
+            or path.stat().st_size > MAX_APK_BYTES
+        ):
             return False
         with zipfile.ZipFile(path) as archive:
-            return (
-                "AndroidManifest.xml" in archive.namelist()
-                and archive.testzip() is None
-            )
-    except (OSError, zipfile.BadZipFile, zipfile.LargeZipFile):
+            entries = archive.infolist()
+            if len(entries) > MAX_APK_ENTRIES:
+                return False
+            total_uncompressed = sum(item.file_size for item in entries)
+            if total_uncompressed > MAX_UNCOMPRESSED_BYTES:
+                return False
+            manifest = archive.getinfo("AndroidManifest.xml")
+            if manifest.file_size <= 0 or manifest.file_size > MAX_MANIFEST_BYTES:
+                return False
+            with archive.open(manifest) as stream:
+                return bool(stream.read(MAX_MANIFEST_BYTES + 1)) and stream.read(1) == b""
+    except (OSError, EOFError, KeyError, RuntimeError,
+            zipfile.BadZipFile, zipfile.LargeZipFile):
         return False
 
 
