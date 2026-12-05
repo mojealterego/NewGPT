@@ -209,11 +209,13 @@ class RoomWorkloadOutbox @Inject constructor(
                 if (inserted != -1L) WorkloadEnqueueResult.ENQUEUED
                 else {
                     val raced = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
-                    when {
-                        raced?.fingerprint != fingerprint -> WorkloadEnqueueResult.KEY_CONFLICT
-                        raced.status == STATUS_DEAD -> WorkloadEnqueueResult.ALREADY_DEAD
-                        else -> WorkloadEnqueueResult.ALREADY_QUEUED
-                    }
+                    raced?.let {
+                        when {
+                            it.fingerprint != fingerprint -> WorkloadEnqueueResult.KEY_CONFLICT
+                            it.status == STATUS_DEAD -> WorkloadEnqueueResult.ALREADY_DEAD
+                            else -> WorkloadEnqueueResult.ALREADY_QUEUED
+                        }
+                    } ?: WorkloadEnqueueResult.KEY_CONFLICT
                 }
             }
         }
