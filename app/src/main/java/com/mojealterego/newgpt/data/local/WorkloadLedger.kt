@@ -138,6 +138,18 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         else -> throw IllegalStateException("Unknown persisted workload result type.")
     }
 
+    private fun redactPersistedMessage(value: String): String {
+        val credentialPattern = Regex(
+            """(?i)\b(client[_-]?secret|refresh[_-]?token|id[_-]?token|api[_-]?key|access[_-]?token|password|credential|authorization|secret|token)\b(\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)"""
+        )
+        val withFieldsRedacted = credentialPattern.replace(value) { match ->
+            match.groupValues[1] + match.groupValues[2] + "[REDACTED]"
+        }
+        return Regex("""(?i)\bBearer\s+[^\s,;]+""")
+            .replace(withFieldsRedacted, "Bearer [REDACTED]")
+            .take(256)
+    }
+
     private fun WorkloadResult.toEntity(
         scopeId: String,
         epoch: Long,
@@ -150,7 +162,7 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         )
         is WorkloadResult.Failure -> WorkloadLedgerEntity(
             scopeId, epoch, key, fingerprint, "failure", reason.name,
-            safeMessage, elapsedMs, System.currentTimeMillis()
+            redactPersistedMessage(safeMessage), elapsedMs, System.currentTimeMillis()
         )
     }
 }
