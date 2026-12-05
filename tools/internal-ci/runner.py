@@ -41,7 +41,7 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
     )
     text = re.sub(
         r"""(?i)((?:["']?(?:api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(?:\"[^\"]*\"|'[^']*'|[^\s,;]+)""",
-        r"\1[REDACTED]",
+        r'\1"[REDACTED]"',
         text,
     )
     return text[-MAX_LOG_CHARS:]
