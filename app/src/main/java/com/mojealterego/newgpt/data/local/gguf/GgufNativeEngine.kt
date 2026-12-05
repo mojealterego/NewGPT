@@ -123,7 +123,14 @@ class GgufNativeEngine @Inject constructor() {
         val context = contextPtr
         check(context != 0L) { "Model GGUF nie został załadowany." }
         val callback = object : TokenCallback {
-            override fun onToken(token: String) { trySend(token) }
+            override fun onToken(token: String) {
+                if (!trySend(token).isSuccess) {
+                    // Native callbacks cannot suspend. Fail closed rather than
+                    // silently dropping tokens or buffering unbounded output.
+                    stopGenerationNative(context)
+                    close(IllegalStateException("GGUF token stream exceeded its bounded consumer buffer."))
+                }
+            }
             override fun onComplete() { close() }
         }
         val generation: Job = launch(Dispatchers.IO) {
