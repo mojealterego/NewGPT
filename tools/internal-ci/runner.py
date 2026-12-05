@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -102,25 +103,42 @@ def execute(action: dict[str, Any], env: dict[str, str] | None = None) -> dict[s
     if command[0] in ("python", "python3"):
         command[0] = sys.executable
     try:
-        proc = subprocess.run(
+        process_options: dict[str, Any] = {}
+        if os.name == "posix":
+            # Kill the complete child process group on timeout, not only the
+            # direct command (which may leave grandchildren holding output pipes).
+            process_options["start_new_session"] = True
+        elif os.name == "nt":
+            process_options["creationflags"] = getattr(
+                subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+            )
+        proc = subprocess.Popen(
             command, cwd=action["_resolved_cwd"], env=base,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace",
-            timeout=action.get("timeout_seconds", 900), check=False, shell=False,
+            text=True, encoding="utf-8", errors="replace", shell=False,
+            **process_options,
         )
-        code = proc.returncode
-        status = "PASS" if code == 0 else "FAIL"
-        classification = None if code == 0 else "COMMAND_FAILURE"
-        output = redact(proc.stdout, base)
+        try:
+            stdout, _ = proc.communicate(timeout=action.get("timeout_seconds", 900))
+        except subprocess.TimeoutExpired:
+            if os.name == "posix":
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            else:
+                proc.kill()
+            stdout, _ = proc.communicate()
+            code, status, classification = 124, "FAIL", "TIMEOUT"
+            output = redact(stdout + "\nAction exceeded its timeout.", base)
+        else:
+            code = proc.returncode
+            status = "PASS" if code == 0 else "FAIL"
+            classification = None if code == 0 else "COMMAND_FAILURE"
+            output = redact(stdout, base)
     except FileNotFoundError as exc:
         code, status, classification = 127, "BLOCKED", "TOOL_UNAVAILABLE"
         output = redact(f"Executable unavailable: {Path(str(exc.filename)).name}", base)
-    except subprocess.TimeoutExpired as exc:
-        code, status, classification = 124, "FAIL", "TIMEOUT"
-        raw = exc.stdout or b""
-        if isinstance(raw, bytes):
-            raw = raw.decode("utf-8", errors="replace")
-        output = redact(str(raw) + "\nAction exceeded its timeout.", base)
     except (OSError, ValueError) as exc:
         code, status, classification = 126, "FAIL", "EXECUTION_ERROR"
         output = redact(f"Execution error: {type(exc).__name__}", base)
