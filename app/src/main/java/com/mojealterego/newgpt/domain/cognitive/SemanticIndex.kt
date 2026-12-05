@@ -25,7 +25,7 @@ class SemanticIndex @Inject constructor() {
             "Semantic entry ID is invalid."
         }
         val clean = Utf8ByteLength.truncateToCodePoints(
-            Utf8ByteLength.truncateToBytes(text.trim(), MAX_ENTRY_BYTES.toLong()),
+            Utf8ByteLength.truncateToBytes(text, MAX_ENTRY_BYTES.toLong()).trim(),
             MAX_ENTRY_CHARS
         )
         if (clean.isBlank()) return
