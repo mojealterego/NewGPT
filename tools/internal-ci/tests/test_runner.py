@@ -619,9 +619,11 @@ class RunnerContractTests(unittest.TestCase):
             + str(runner.MAX_LOG_CHARS - 20)
             + ")"
         )
+        boundary_env = os.environ.copy()
+        boundary_env["CI_SECRET"] = secret
         result = runner.execute(
             self.action([sys.executable, "-c", code]),
-            env={"CI_SECRET": secret, "PATH": os.environ.get("PATH", "")},
+            env=boundary_env,
         )
         self.assertEqual(result["status"], "PASS")
         self.assertNotIn(secret, result["output"])
@@ -637,9 +639,7 @@ class RunnerContractTests(unittest.TestCase):
             + str(runner.MAX_LOG_CHARS - 20)
             + ")"
         )
-        result = runner.execute(self.action([sys.executable, "-c", code]), env={
-            "PATH": os.environ.get("PATH", ""),
-        })
+        result = runner.execute(self.action([sys.executable, "-c", code]), env=os.environ.copy())
         self.assertEqual(result["status"], "PASS")
         self.assertNotIn(token, result["output"])
         self.assertNotIn(token[60:], result["output"])
