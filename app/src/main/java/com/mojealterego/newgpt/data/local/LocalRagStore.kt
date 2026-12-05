@@ -53,7 +53,21 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
                 }
                 output.toByteArray()
             }
-            json.decodeFromString<List<RagDocument>>(String(bytes, Charsets.UTF_8)).toMutableList()
+            json.decodeFromString<List<RagDocument>>(String(bytes, Charsets.UTF_8))
+                .asReversed()
+                .asSequence()
+                .filter { it.id.isNotBlank() && it.id.length <= MAX_ID_CHARS }
+                .take(MAX_DOCUMENTS)
+                .toList()
+                .asReversed()
+                .map { document ->
+                    document.copy(
+                        name = Utf8ByteLength.truncateToCodePoints(document.name, MAX_NAME_CHARS),
+                        text = Utf8ByteLength.truncateToCodePoints(document.text, MAX_DOCUMENT_CHARS),
+                        addedAt = document.addedAt.coerceAtLeast(0L)
+                    )
+                }
+                .toMutableList()
         } catch (failure: MemoryPersistenceException) {
             throw failure
         } catch (failure: Exception) {
@@ -188,6 +202,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
         private const val MAX_DOCUMENT_CHARS = 256 * 1024
         private const val MAX_FILE_BYTES = 16 * 1024 * 1024
         private const val MAX_NAME_CHARS = 256
+        private const val MAX_ID_CHARS = 256
         private const val MAX_TERM_CHARS = 64
         private const val MAX_QUERY_CHARS = 16_384
         private const val MAX_QUERY_TERMS = 8
