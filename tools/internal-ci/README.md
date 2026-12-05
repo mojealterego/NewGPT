@@ -53,4 +53,4 @@ The pipeline fails closed for an empty action list, unknown statuses, blocked re
 
 Commands are argv arrays and execute with `shell=False`, closed stdin, captured output, and a per-action timeout. Configuration and report paths are constrained to the repository. Reports use a same-directory temporary file and atomic replacement, with temporary-file cleanup on failure.
 
-The runner does not claim that a test passed unless the action actually ran and returned exit code zero. If JDK/Android SDK/Gradle are missing, the corresponding action is recorded as `BLOCKED`; it is not silently treated as success.
+The runner does not claim that a real test/build passed unless it actually ran and returned exit code zero. If Gradle/Android SDK are missing, `android_validation.py` records the real execution as `BLOCKED`; its pipeline action can return `PASS` only for the separately labeled fake-tool contract simulation. No simulation is represented as Kotlin test execution or APK generation.
