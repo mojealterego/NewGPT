@@ -3,12 +3,13 @@ package com.mojealterego.newgpt.data.local
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
+import androidx.room.Index
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-@Entity(tableName = "messages")
+@Entity(tableName = "messages", indices = [Index(value = ["conversationId", "timestamp"])])
 data class MessageEntity(
     @PrimaryKey val id: String,
     val conversationId: String,
