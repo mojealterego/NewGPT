@@ -551,6 +551,22 @@ class RunnerContractTests(unittest.TestCase):
         self.assertNotIn(secret[20:], result["output"])
         self.assertLessEqual(len(result["output"]), runner.MAX_LOG_CHARS)
 
+    def test_bearer_prefix_survives_log_tail_boundary(self):
+        token = "b" * 140 + ".signature"
+        code = (
+            "import sys; sys.stdout.write('P'*"
+            + str(runner.MAX_LOG_CHARS - 10)
+            + "+'Bearer " + token + "'+'S'*"
+            + str(runner.MAX_LOG_CHARS - 20)
+            + ")"
+        )
+        result = runner.execute(self.action([sys.executable, "-c", code]), env={
+            "PATH": os.environ.get("PATH", ""),
+        })
+        self.assertEqual(result["status"], "PASS")
+        self.assertNotIn(token, result["output"])
+        self.assertNotIn(token[60:], result["output"])
+
     def test_redaction_suppresses_logs_when_environment_secret_exceeds_bound(self):
         output = runner.redact("possibly partial token output", {
             "DEPLOY_SECRET": "z" * (runner.MAX_ENV_SECRET_CHARS + 1)
