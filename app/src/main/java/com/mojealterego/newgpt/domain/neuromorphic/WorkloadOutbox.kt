@@ -8,7 +8,7 @@ data class WorkloadOutboxLease(
     val leaseUntilEpochMs: Long
 )
 
-enum class WorkloadEnqueueResult { ENQUEUED, ALREADY_QUEUED, ALREADY_DEAD, KEY_CONFLICT, CAPACITY_REACHED }
+enum class WorkloadEnqueueResult { ENQUEUED, ALREADY_QUEUED, ALREADY_DEAD, KEY_CONFLICT, CAPACITY_REACHED, CONSENT_REQUIRED }
 
 interface WorkloadOutbox {
     suspend fun enqueue(request: WorkloadRequest, nowEpochMs: Long): WorkloadEnqueueResult
