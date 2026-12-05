@@ -130,13 +130,24 @@ class ChatRepositoryImpl @Inject constructor(
                 }
             }.ifBlank { null }
 
+            var responseBytes = 0L
+            var charactersSincePersist = 0
             strategy.generateStream(
                 previousMessages + Message(userId, conversationId, prompt, true, now),
                 config,
                 enrichedSystemPrompt
             ).collect { token ->
+                val tokenBytes = com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(
+                    token,
+                    com.mojealterego.newgpt.domain.repository.ChatRequestValidator.MAX_RESPONSE_BYTES.toLong() - responseBytes
+                ) ?: throw IllegalArgumentException("Generated response exceeded UTF-8 output budget.")
+                responseBytes += tokenBytes
                 response.append(token)
-                dao.update(aiId, response.toString(), true)
+                charactersSincePersist += token.length
+                if (charactersSincePersist >= 256) {
+                    dao.update(aiId, response.toString(), true)
+                    charactersSincePersist = 0
+                }
             }
             val completed = response.toString()
             dao.update(aiId, completed, false)
