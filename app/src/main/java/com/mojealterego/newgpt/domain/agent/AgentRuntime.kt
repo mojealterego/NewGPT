@@ -60,8 +60,10 @@ class AgentRuntime @Inject constructor(
         )
 
         val requestFingerprint = operationId?.let {
-            sha256(it + "\u0000" + agentId + "\u0000" + prompt + "\u0000" +
-                agent.systemPrompt + "\u0000" + config.toString())
+            val baseFingerprint = com.mojealterego.newgpt.domain.repository.ChatRequestIdempotency
+                .fingerprint(prompt, agent.systemPrompt, config)
+            com.mojealterego.newgpt.domain.repository.ChatRequestIdempotency
+                .fingerprintFields(it, agentId, baseFingerprint)
         }
         val response = chat.sendAgentMessage(
             conversationId,
