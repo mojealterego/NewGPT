@@ -6,8 +6,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [MessageEntity::class, WorkloadLedgerEntity::class],
-    version = 5,
+    entities = [MessageEntity::class, WorkloadLedgerEntity::class, WorkloadOutboxEntity::class],
+    version = 6,
     exportSchema = false
 )
 abstract class ChatDatabase : RoomDatabase() {
@@ -50,6 +50,31 @@ abstract class ChatDatabase : RoomDatabase() {
                 database.execSQL(
                     "CREATE INDEX IF NOT EXISTS index_messages_conversationId_timestamp " +
                         "ON messages(conversationId, timestamp)"
+                )
+            }
+        }
+
+        val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS workload_outbox (" +
+                        "scopeId TEXT NOT NULL, epoch INTEGER NOT NULL, " +
+                        "idempotencyKey TEXT NOT NULL, workloadId TEXT NOT NULL, " +
+                        "kind TEXT NOT NULL, mode TEXT NOT NULL, payloadUtf8 TEXT NOT NULL, " +
+                        "budgetMs INTEGER NOT NULL, maxAttempts INTEGER NOT NULL, " +
+                        "fingerprint TEXT NOT NULL, attemptCount INTEGER NOT NULL, " +
+                        "status TEXT NOT NULL, availableAtEpochMs INTEGER NOT NULL, " +
+                        "leaseToken TEXT, leaseUntilEpochMs INTEGER NOT NULL, " +
+                        "createdAtEpochMs INTEGER NOT NULL, lastFailure TEXT, " +
+                        "PRIMARY KEY(scopeId, epoch, idempotencyKey))"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_workload_outbox_status_availableAtEpochMs " +
+                        "ON workload_outbox(status, availableAtEpochMs)"
+                )
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_workload_outbox_createdAtEpochMs " +
+                        "ON workload_outbox(createdAtEpochMs)"
                 )
             }
         }
