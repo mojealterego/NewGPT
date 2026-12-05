@@ -56,6 +56,25 @@ class AgentGraphValidatorTest {
         assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
     }
 
+    @Test fun rejectsUnsafeAgentIdentifierAndOversizedDeclarations() {
+        val invalidId = AgentDefinition("bad id", "Agent", "Description", "prompt")
+        assertFalse(AgentGraphValidator.validateGraph(listOf(invalidId)).valid)
+
+        val invalidTool = AgentDefinition(
+            "agent-safe",
+            "Agent",
+            "Description",
+            "prompt",
+            tools = listOf("t".repeat(129))
+        )
+        assertFalse(AgentGraphValidator.validateGraph(listOf(invalidTool)).valid)
+    }
+
+    @Test fun rejectsUtf8OversizedSystemPrompt() {
+        val malformed = AgentDefinition("agent-safe", "Agent", "Description", "🚀".repeat(32_001))
+        assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
+    }
+
     @Test fun rejectsRegistryAboveExplicitBound() {
         val agents = (0..4096).map { index ->
             AgentDefinition("agent-$index", "Agent $index", "description", "prompt")
