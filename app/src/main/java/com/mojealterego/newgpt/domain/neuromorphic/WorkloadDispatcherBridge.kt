@@ -122,7 +122,7 @@ class WorkloadDispatcherBridge(
             )
         }
         return when (queued) {
-            WorkloadEnqueueResult.ENQUEUED, WorkloadEnqueueResult.ALREADY_EXISTS ->
+            WorkloadEnqueueResult.ENQUEUED, WorkloadEnqueueResult.ALREADY_QUEUED ->
                 result.copy(safeMessage = "Retryable workload failure; request was stored for offline replay.")
             WorkloadEnqueueResult.KEY_CONFLICT ->
                 WorkloadResult.Failure(
