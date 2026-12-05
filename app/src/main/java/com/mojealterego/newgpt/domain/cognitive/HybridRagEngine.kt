@@ -48,8 +48,8 @@ class HybridRagEngine @Inject constructor(
             atRecordedTime = temporalAt,
             limit = topK
         ).take(topK).map { item ->
-            val confidence = item.confidence.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
-            val importance = item.importance.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
+            val confidence = if (item.confidence.isFinite()) item.confidence.coerceIn(0f, 1f) else 0f
+            val importance = if (item.importance.isFinite()) item.importance.coerceIn(0f, 1f) else 0f
             RagHit(
                 text = Utf8ByteLength.truncateToCodePoints(item.content, MAX_HIT_CHARS),
                 source = Utf8ByteLength.truncateToCodePoints(item.source, MAX_SOURCE_CHARS),
