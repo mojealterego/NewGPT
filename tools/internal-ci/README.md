@@ -8,7 +8,7 @@ Configuration is bounded to 1 MiB and 64 actions; action names, argv count/per-a
 
 - Python 3.10 or newer
 - JDK 17
-- Android SDK with platform 36 and build-tools 36.0.0, discoverable through `ANDROID_HOME` or `ANDROID_SDK_ROOT` (the adapter validates both and exports the selected existing path to Gradle)
+- Android SDK platform 36, build-tools 36.0.0, NDK `29.0.13113456`, and CMake `3.31.6`; the SDK root is discoverable through `ANDROID_HOME` or `ANDROID_SDK_ROOT` (the adapter validates both and exports the selected existing path to Gradle)
 - Gradle 8.13 available on `PATH`
 - `adb` and a connected device/emulator only for the opt-in deployment action
 
