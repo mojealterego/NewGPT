@@ -27,14 +27,17 @@ class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
     )
 
     private val state = MutableStateFlow(load())
-    private val canvaState = MutableStateFlow(
-        (prefs.getString("canva_access_token", "") ?: "").let { token ->
-            runCatching { com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validateCanvaToken(token) }
-                .getOrElse { token = "" }
-        }
-    )
+    private val canvaState = MutableStateFlow(loadCanvaToken())
     val config: StateFlow<ProviderConfig> = state.asStateFlow()
     val canvaAccessToken: StateFlow<String> = canvaState.asStateFlow()
+
+    private fun loadCanvaToken(): String {
+        val token = prefs.getString("canva_access_token", "") ?: ""
+        return runCatching {
+            com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validateCanvaToken(token)
+            token
+        }.getOrDefault("")
+    }
 
     private fun load(): ProviderConfig {
         val loaded = ProviderConfig(
