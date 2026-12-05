@@ -133,7 +133,10 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
             .takeLast(MAX_EDGES)
         val boundedGraph = MemoryGraph(nodes, edges)
         val boundedRecords = records.takeLast(MAX_RECORDS).map {
-            it.copy(kind = it.kind.take(MAX_KIND_CHARS), text = it.text.take(MAX_RECORD_CHARS))
+            it.copy(
+                kind = Utf8ByteLength.truncateToCodePoints(it.kind, MAX_KIND_CHARS),
+                text = Utf8ByteLength.truncateToCodePoints(it.text, MAX_RECORD_CHARS)
+            )
         }
         val encoded = json.encodeToString(MemoryPayload(boundedGraph, boundedRecords))
         val bytes = encoded.toByteArray(Charsets.UTF_8)
@@ -159,7 +162,7 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
 
     suspend fun remember(kind: String, text: String) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val clean = text.trim().take(MAX_RECORD_CHARS)
+            val clean = Utf8ByteLength.truncateToCodePoints(text.trim(), MAX_RECORD_CHARS)
             if (clean.isBlank()) return@withLock
             val (oldGraph, oldRecords) = load()
             val now = System.currentTimeMillis()
@@ -168,7 +171,7 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
             val nodes = oldGraph.nodes.toMutableList()
             val edges = oldGraph.edges.toMutableList()
             val memoryId = "memory:" + record.id
-            nodes += MemoryNode(memoryId, clean.take(72), record.kind, if (record.kind == "permanent") 2f else 1f, now)
+            nodes += MemoryNode(memoryId, Utf8ByteLength.truncateToCodePoints(clean, 72), record.kind, if (record.kind == "permanent") 2f else 1f, now)
             val termIds = terms.map { term ->
                 val id = "concept:" + term
                 if (nodes.none { node -> node.id == id }) {
