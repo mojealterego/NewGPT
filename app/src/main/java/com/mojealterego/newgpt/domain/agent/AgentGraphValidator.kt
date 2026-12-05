@@ -7,6 +7,7 @@ object AgentGraphValidator {
 
     fun validate(agent: AgentDefinition, all: List<AgentDefinition>): Result {
         val errors = mutableListOf<String>()
+        if (all.size > MAX_AGENTS) return Result(false, listOf("Registry exceeds the safe agent count."))
         validateDefinition(agent, errors)
         if (all.count { it.id == agent.id } > 1) addError(errors, "Agent ID must be unique.")
         val ids = all.map { it.id }.toSet() + agent.id
@@ -77,27 +78,39 @@ object AgentGraphValidator {
             Utf8ByteLength.countUpTo(agent.systemPrompt, MAX_PROMPT_BYTES.toLong()) == null) {
             addError(errors, "Agent system prompt is invalid or oversized.")
         }
-        if (agent.tools.size > MAX_DECLARATIONS || agent.skills.size > MAX_DECLARATIONS) {
-            addError(errors, "Agent tool/skill declarations exceed their limit.")
+        if (agent.tools.size > MAX_DECLARATIONS) {
+            addError(errors, "Agent tool declarations exceed their limit.")
+        } else {
+            if (agent.tools.any { it.length > MAX_DECLARATION_LENGTH || !it.matches(DECLARATION_PATTERN) }) {
+                addError(errors, "Agent tool declaration is invalid.")
+            }
+            if (agent.tools.distinct().size != agent.tools.size) {
+                addError(errors, "Agent tool declarations contain duplicates.")
+            }
+            agent.tools.filter { AgentToolCatalog.find(it) == null }
+                .forEach { addError(errors, "Agent declares an unknown tool.") }
         }
-        if (agent.tools.any { it.length > MAX_DECLARATION_LENGTH || !it.matches(DECLARATION_PATTERN) } ||
-            agent.skills.any { it.length > MAX_DECLARATION_LENGTH || !it.matches(DECLARATION_PATTERN) }) {
-            addError(errors, "Agent tool/skill declaration is invalid.")
+        if (agent.skills.size > MAX_DECLARATIONS) {
+            addError(errors, "Agent skill declarations exceed their limit.")
+        } else {
+            if (agent.skills.any { it.length > MAX_DECLARATION_LENGTH || !it.matches(DECLARATION_PATTERN) }) {
+                addError(errors, "Agent skill declaration is invalid.")
+            }
+            if (agent.skills.distinct().size != agent.skills.size) {
+                addError(errors, "Agent skill declarations contain duplicates.")
+            }
         }
-        if (agent.tools.distinct().size != agent.tools.size ||
-            agent.skills.distinct().size != agent.skills.size) {
-            addError(errors, "Agent tool/skill declarations contain duplicates.")
+        if (agent.handoffs.size > MAX_HANDOFFS) {
+            addError(errors, "Agent handoff list exceeds its limit.")
+        } else {
+            if (agent.handoffs.any { !isValidAgentId(it) }) {
+                addError(errors, "Agent handoff declaration is invalid.")
+            }
+            if (agent.handoffs.distinct().size != agent.handoffs.size) {
+                addError(errors, "Agent handoff list contains duplicates.")
+            }
+            if (agent.id in agent.handoffs) addError(errors, "Agent cannot hand off to itself.")
         }
-        agent.tools.filter { AgentToolCatalog.find(it) == null }
-            .forEach { addError(errors, "Agent declares an unknown tool.") }
-        if (agent.handoffs.size > MAX_HANDOFFS ||
-            agent.handoffs.any { !isValidAgentId(it) }) {
-            addError(errors, "Agent handoff declaration is invalid.")
-        }
-        if (agent.handoffs.distinct().size != agent.handoffs.size) {
-            addError(errors, "Agent handoff list contains duplicates.")
-        }
-        if (agent.id in agent.handoffs) addError(errors, "Agent cannot hand off to itself.")
     }
 
     private fun isValidAgentId(value: String): Boolean =
