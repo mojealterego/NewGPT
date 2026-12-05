@@ -3,7 +3,6 @@ package com.mojealterego.newgpt.di
 import com.mojealterego.newgpt.data.local.LocalHyperRagIndexPort
 import com.mojealterego.newgpt.data.remote.LocalIdeAnalysisPort
 import com.mojealterego.newgpt.data.local.RoomWorkloadIdempotencyLedger
-import com.mojealterego.newgpt.data.local.RoomWorkloadOutbox
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutbox
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadDispatcherBridge
 import com.mojealterego.newgpt.domain.neuromorphic.VirtualDeadlineDispatcher
