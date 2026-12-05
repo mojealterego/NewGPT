@@ -409,3 +409,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Settings validation error UI:** the save button previously invoked three validators/writers sequentially and navigated away even if an oversized credential threw. Added aggregate prevalidation, fixed safe save status and navigation only on success; users retain the form on failure (`9b40e1f`, `3329802`). Cross-store disk failure is not a true atomic transaction and is documented as a remaining consistency risk.
 
 **Partial legacy credential migration regression:** corrected migration so a legacy file containing only one API key cannot overwrite the other already-encrypted credential with an empty value; added test (`a54ed81`, `c297ae8`).
+
+**SAF importer metadata bound:** reject oversized/control-containing provider display names before regex sanitization, bounding CPU and filesystem metadata (`a226338`).
