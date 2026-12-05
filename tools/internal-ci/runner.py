@@ -52,6 +52,13 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
         return "[REDACTED: output suppressed because an oversized secret is configured]"
     for value in values:
         text = text.replace(value, "[REDACTED]")
+    # Redact PEM private-key blocks even when the log omits a credential label.
+    text = re.sub(
+        r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----",
+        "[REDACTED PRIVATE KEY]",
+        text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
     credential_pattern = re.compile(
         r"""(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(?:(["'])(?:(Bearer\s+))?(.*?)\2|((?:Bearer\s+)?)([^\s,;}\]]+))"""
     )
