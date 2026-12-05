@@ -52,7 +52,7 @@ class ChatRequestIdempotencyTest {
     fun fingerprintRejectsOversizedPromptAndInvalidProviderConfig() {
         assertFalse(runCatching {
             ChatRequestIdempotency.fingerprint(
-                "p".repeat(ChatRequestIdempotency.MAX_PROMPT_BYTES + 1), null, ProviderConfig()
+                "p".repeat(ChatRequestIdempotency.MAX_PROMPT_BYTES.toInt() + 1), null, ProviderConfig()
             )
         }.isSuccess)
         assertFalse(runCatching {
