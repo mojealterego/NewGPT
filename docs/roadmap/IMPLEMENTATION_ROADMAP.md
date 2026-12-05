@@ -341,3 +341,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Evolution mutation regression coverage:** added malformed genotype key, overlength genotype value and blank oversized hypothesis tests; exposed the documented value cap for tests (`f1d1a16`, `77728f2`).
 
 **Digital genotype regex CPU bounds:** validates agent ID/trait key lengths and exact parent-hash length before regex matching (`450d1f8`).
+
+**Evidence ledger normalization bound:** clips source/statement to their code-point limits before trimming, avoiding an unbounded scan of oversized whitespace inputs (`5808a63`).
