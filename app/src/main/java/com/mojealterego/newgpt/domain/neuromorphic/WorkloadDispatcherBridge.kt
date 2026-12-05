@@ -108,8 +108,7 @@ class WorkloadDispatcherBridge(
             }
         }
         val durableOutbox = outbox ?: return result
-        if (result !is WorkloadResult.Failure ||
-            result.reason != WorkloadFailure.OFFLINE || !result.retryable) return result
+        if (result !is WorkloadResult.Failure || !result.retryable) return result
         val queued = try {
             durableOutbox.enqueue(request, System.currentTimeMillis())
         } catch (_: Exception) {
@@ -122,7 +121,7 @@ class WorkloadDispatcherBridge(
         }
         return when (queued) {
             WorkloadEnqueueResult.ENQUEUED, WorkloadEnqueueResult.ALREADY_EXISTS ->
-                result.copy(safeMessage = "Dispatcher unavailable; workload was stored for offline replay.")
+                result.copy(safeMessage = "Retryable workload failure; request was stored for offline replay.")
             WorkloadEnqueueResult.KEY_CONFLICT ->
                 WorkloadResult.Failure(
                     WorkloadFailure.CONFLICT,
