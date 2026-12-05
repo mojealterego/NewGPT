@@ -269,3 +269,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Chat transcript retention/offline storage ceiling:** Room previously retained every message indefinitely and `observeMessages` materialized an unbounded conversation; history queries could fetch 80 full assistant outputs before the 128 KiB provider-history selector. Added transactional prune contract: 500 messages and 16 MiB UTF-8 content per conversation, oldest-first deletion, and a hard 40-row recent-query cap. Repository prunes after insert/update outcomes; tests exercise count and aggregate-byte eviction (`aa1b425`, `4176469`, `2bbc6da`). This is bounded local retention; users may lose oldest transcript rows after the configured cap.
 
 **Room DAO compatibility refinement:** moved the recent-query clamp into SQL `LIMIT CASE` rather than a Kotlin default interface method, keeping the bound in the generated DAO query path (`f509b92`).
+
+**Recent-query SQL harness:** executed the exact `LIMIT CASE WHEN` clamp against local SQLite for negative, normal, maximum and `Int.MAX_VALUE` requests; all row-count assertions PASS.
