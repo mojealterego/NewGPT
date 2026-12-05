@@ -3,6 +3,7 @@ package com.mojealterego.newgpt.data.local
 import com.mojealterego.newgpt.domain.neuromorphic.HyperRagIndexPort
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadCancellation
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.security.MessageDigest
