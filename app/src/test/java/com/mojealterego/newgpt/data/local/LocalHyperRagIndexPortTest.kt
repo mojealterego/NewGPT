@@ -6,7 +6,8 @@ import com.mojealterego.newgpt.domain.neuromorphic.WorkloadCancellation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,33 +58,38 @@ class LocalHyperRagIndexPortTest {
     @Test
     fun rejectsMalformedOrUnexpectedPayloadBeforePersistence() = runBlocking {
         val cancellation = WorkloadCancellation { false }
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { index.index("scope-a", 7L, "{invalid", cancellation) }
+        try {
+            index.index("scope-a", 7L, "{invalid", cancellation)
+            fail("Malformed JSON must be rejected.")
+        } catch (_: IllegalArgumentException) {
+            // Expected: malformed JSON is a permanent input error.
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                index.index(
-                    "scope-a",
-                    7L,
-                    """{"documentId":"doc","name":"name","text":"text","unexpected":true}""",
-                    cancellation
-                )
-            }
+        try {
+            index.index(
+                "scope-a",
+                7L,
+                """{"documentId":"doc","name":"name","text":"text","unexpected":true}""",
+                cancellation
+            )
+            fail("Unknown JSON fields must be rejected.")
+        } catch (_: IllegalArgumentException) {
+            // Expected: strict payload schema rejects unknown fields.
         }
         assertEquals(0, store.count())
     }
 
     @Test
     fun cancellationBeforeIndexingLeavesStoreUnchanged() = runBlocking {
-        assertThrows(CancellationException::class.java) {
-            runBlocking {
-                index.index(
-                    "scope-a",
-                    7L,
-                    """{"documentId":"doc","name":"name","text":"text"}""",
-                    WorkloadCancellation { true }
-                )
-            }
+        try {
+            index.index(
+                "scope-a",
+                7L,
+                """{"documentId":"doc","name":"name","text":"text"}""",
+                WorkloadCancellation { true }
+            )
+            fail("Pre-cancelled work must not be persisted.")
+        } catch (_: CancellationException) {
+            // Expected cooperative cancellation.
         }
         assertEquals(0, store.count())
     }
