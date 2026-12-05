@@ -21,7 +21,9 @@ class SemanticIndex @Inject constructor() {
 
     @Synchronized
     fun upsert(id: String, text: String) {
-        require(id.matches(ID_PATTERN)) { "Semantic entry ID is invalid." }
+        require(id.length <= MAX_ID_CHARS && id.matches(ID_PATTERN)) {
+            "Semantic entry ID is invalid."
+        }
         val clean = Utf8ByteLength.truncateToCodePoints(
             Utf8ByteLength.truncateToBytes(text.trim(), MAX_ENTRY_BYTES.toLong()),
             MAX_ENTRY_CHARS
@@ -83,6 +85,7 @@ class SemanticIndex @Inject constructor() {
 
     companion object {
         const val MAX_ENTRIES = 2_048
+        const val MAX_ID_CHARS = 256
         const val MAX_ENTRY_CHARS = 16_000
         const val MAX_ENTRY_BYTES = 32 * 1024
         const val MAX_TOTAL_TEXT_BYTES = 32L * 1024L * 1024L
