@@ -22,7 +22,9 @@ class WorkloadOutboxReplayer(
         var deferred = 0
         var dead = 0
 
-        for (index in 0 until maxItems) {
+        var remaining = maxItems
+        while (remaining > 0) {
+            remaining--
             val now = clock()
             require(now >= 0L) { "Replay clock returned a negative timestamp." }
             val lease = outbox.claimNext(now, leaseDurationMs) ?: break
