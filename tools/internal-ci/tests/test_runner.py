@@ -570,6 +570,15 @@ class RunnerContractTests(unittest.TestCase):
         self.assertNotIn(token, output)
         self.assertEqual(output, "provider emitted Bearer [REDACTED]")
 
+    def test_redaction_covers_basic_authorization_and_session_cookies(self):
+        basic = "Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="
+        cookie = "Cookie: sid=SESSION_VALUE_994; session=SECOND_SESSION_995"
+        output = runner.redact(basic + chr(10) + cookie, {})
+        self.assertNotIn("QWxhZGRpbjpvcGVuIHNlc2FtZQ==", output)
+        self.assertNotIn("SESSION_VALUE_994", output)
+        self.assertNotIn("SECOND_SESSION_995", output)
+        self.assertIn("Authorization: [REDACTED]", output)
+
     def test_redaction_handles_bearer_and_inline_credentials(self):
         output = runner.redact(
             "Authorization: Bearer bearer-secret-777 api_key=inline-secret-888",
