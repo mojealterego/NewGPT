@@ -9,6 +9,7 @@ import com.mojealterego.newgpt.domain.cognitive.MemoryKind
 import com.mojealterego.newgpt.domain.cognitive.Supervisor
 import com.mojealterego.newgpt.domain.model.ProviderConfig
 import com.mojealterego.newgpt.domain.repository.ChatRepository
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 
@@ -44,7 +45,7 @@ class AgentRuntime @Inject constructor(
         val relevant = memory.query(prompt, limit = 6)
         val grounding = relevant.joinToString("\n") {
             "[" + it.kind + "] " + it.content
-        }.take(12000)
+        }.let { Utf8ByteLength.truncateToCodePoints(it, 12_000) }
 
         val enrichedPrompt = if (grounding.isBlank()) {
             prompt
@@ -92,12 +93,12 @@ class AgentRuntime @Inject constructor(
         val report = scheduler.execute(plan, maxParallel = 4) { node, previous ->
             val dependencyOutput = node.dependsOn.mapNotNull { previous[it]?.output }
                 .joinToString("\n\n--- DEPENDENCY RESULT ---\n")
-                .take(MAX_DEPENDENCY_CONTEXT_CHARS)
+                .let { Utf8ByteLength.truncateToCodePoints(it, MAX_DEPENDENCY_CONTEXT_CHARS) }
             val instruction = (if (dependencyOutput.isBlank()) {
                 node.input
             } else {
                 node.input + "\n\nVerified upstream results:\n" + dependencyOutput
-            }).take(MAX_AGENT_INPUT_CHARS)
+            }).let { Utf8ByteLength.truncateToCodePoints(it, MAX_AGENT_INPUT_CHARS) }
             val result = run(node.agentId, conversationId, instruction, config)
             val verification = supervisor.verify(instruction, result.response)
             checkpoints.save(
