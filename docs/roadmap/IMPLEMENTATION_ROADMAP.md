@@ -247,3 +247,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Final audit regex harness:** exact current Kotlin raw-string pattern now passes keyed unquoted, quoted-with-whitespace, `Authorization: Bearer`, and standalone Bearer cases with no token remnants (`kotlinc` isolated PASS).
 
 **Cognitive decision graph bounds:** `CognitiveRuntime` accepted non-finite confidence/cost/risk, arbitrary parent references and unlimited cycle growth; labels used UTF-16 truncation. Added code-point-safe labels, finite/clamped scores, validated parent IDs/count, 1,024-node/4,096-candidate ceilings and invalid-candidate filtering in selection, with tests (`b30a014`, `6e397ac`, assertion cleanup `83846eb`, `5b863cb`).
+
+**Digital genotype memory/CPU boundary:** fingerprinting built an unbounded canonical string and mutation could overflow version or grow traits indefinitely; delimiter concatenation also permitted ambiguous encodings. Added validated 128-trait/64 KiB aggregate limits, malformed UTF-16 rejection, version cap, nonempty mutation and length-prefixed deterministic canonical hashing, with regressions (`30dd69a`, `949cf5c`, `a37fead`).
