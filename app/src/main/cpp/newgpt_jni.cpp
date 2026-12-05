@@ -137,8 +137,6 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_generateNative(
     auto* native = reinterpret_cast<NativeContext*>(contextPtr);
     if (!native->model) return;
 
-    native->stopRequested.store(false, std::memory_order_release);
-
     const char* promptChars = env->GetStringUTFChars(prompt, nullptr);
     if (!promptChars) return;
     std::string promptText(promptChars);
@@ -212,6 +210,14 @@ Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_generateNative(
 
     llama_sampler_free(sampler);
     notifyComplete(env, callback);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_mojealterego_newgpt_data_local_gguf_GgufNativeEngine_resetGenerationNative(
+        JNIEnv*, jobject, jlong contextPtr) {
+    if (!contextPtr) return;
+    auto* native = reinterpret_cast<NativeContext*>(contextPtr);
+    native->stopRequested.store(false, std::memory_order_release);
 }
 
 extern "C" JNIEXPORT void JNICALL
