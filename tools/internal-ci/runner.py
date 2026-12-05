@@ -22,9 +22,16 @@ VALID_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "SKIPPED"})
 
 
 def redact(text: str, env: dict[str, str] | None = None) -> str:
-    values = sorted((v for k, v in (env or os.environ).items()
-                     if any(s in k.upper() for s in ("TOKEN", "PASSWORD", "SECRET", "API_KEY", "PRIVATE_KEY"))
-                     and v and len(v) >= 4), key=len, reverse=True)
+    sensitive_key = re.compile(
+        r"(?:TOKEN|PASSWORD|SECRET|CREDENTIAL|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|AUTH)",
+        re.IGNORECASE,
+    )
+    values = sorted(
+        (v for k, v in (env if env is not None else os.environ).items()
+         if sensitive_key.search(k) and isinstance(v, str) and v),
+        key=len,
+        reverse=True,
+    )
     for value in values:
         text = text.replace(value, "[REDACTED]")
     text = re.sub(r"(?i)(authorization\s*[:=]\s*bearer\s+)\S+", r"\1[REDACTED]", text)
