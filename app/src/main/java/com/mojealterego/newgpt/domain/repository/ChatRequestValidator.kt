@@ -6,6 +6,7 @@ class ChatInputException(message: String) : IllegalArgumentException(message)
 
 object ChatRequestValidator {
     const val MAX_PROMPT_BYTES = 128 * 1024
+    const val MAX_RESPONSE_BYTES = 256 * 1024
     const val MAX_CONVERSATION_ID_CHARS = 160 // Allows the "agent:" prefix plus a 128-char agent ID.
     const val MAX_SYSTEM_PROMPT_CHARS = 32_000
 
