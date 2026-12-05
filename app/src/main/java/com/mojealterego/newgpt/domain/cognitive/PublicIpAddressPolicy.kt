@@ -36,6 +36,9 @@ object PublicIpAddressPolicy {
                 (bytes[2] and 0xfe) == 0
             val isDocumentation = bytes[0] == 0x20 && bytes[1] == 0x01 &&
                 bytes[2] == 0x0d && bytes[3] == 0xb8
+            // Deprecated ORCHID prefix (RFC 4843); not globally routable.
+            val isOrchid = bytes[0] == 0x20 && bytes[1] == 0x01 &&
+                (bytes[2] and 0xf0) == 0x10
             val isBenchmarking = bytes[0] == 0x20 && bytes[1] == 0x01 &&
                 bytes[2] == 0x02
             val isAmtSpecialPurpose = bytes[0] == 0x20 && bytes[1] == 0x01 &&
@@ -44,7 +47,7 @@ object PublicIpAddressPolicy {
             val isFutureDocumentation = bytes[0] == 0x3f && bytes[1] == 0xff &&
                 (bytes[2] and 0xf0) == 0
             return (bytes[0] and 0xe0) == 0x20 &&
-                !in2001SpecialPurpose && !isDocumentation && !isBenchmarking &&
+                !in2001SpecialPurpose && !isOrchid && !isDocumentation && !isBenchmarking &&
                 !isAmtSpecialPurpose && !isSixToFour &&
                 !isFutureDocumentation
         }
