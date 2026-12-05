@@ -429,3 +429,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Dispatcher budget/retry alignment:** Java P/E dispatcher admission ceiling raised to the already-bounded 600 s operation contract; Hilt now derives virtual deadline and execution budget from the request's maximum attempts plus bounded retry allowance, instead of prematurely cancelling a multi-attempt pipeline at its single-attempt timeout (`6996edd`, `17c76c6`).
 
 **Isolated Kotlin fingerprint harness:** compiled copied canonical digest/helper with available `kotlinc 1.9.0`; delimiter-collision, malformed-surrogate rejection and per-field byte-cap assertions PASS. This does not substitute for repository Gradle/JUnit execution.
+
+**Isolated Kotlin router harness:** compiled copied router contract with `kotlinc` + local coroutines runtime; exact enum route and absent OCAF PERMISSION_DENIED/non-retryable behavior PASS. Full Hilt graph and repository tests remain uncompiled in the current environment.
