@@ -135,7 +135,7 @@ class RoomWorkloadIdempotencyLedger @Inject constructor(
         "success" -> WorkloadResult.Success(resultPayload, elapsedMs)
         "failure" -> WorkloadResult.Failure(
             WorkloadFailure.valueOf(resultPayload),
-            safeMessage,
+            redactPersistedMessage(safeMessage),
             false,
             elapsedMs
         )
