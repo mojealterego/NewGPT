@@ -88,7 +88,10 @@ def load_config(path: Path) -> list[dict[str, Any]]:
         cwd = action.get("cwd", ".")
         if not isinstance(cwd, str):
             raise ValueError(f"{action_id}: cwd must be a string")
-        resolved = (ROOT / cwd).resolve()
+        try:
+            resolved = (ROOT / cwd).resolve()
+        except (OSError, RuntimeError, ValueError):
+            raise ValueError(f"{action_id}: cwd could not be resolved safely") from None
         if resolved != ROOT and ROOT not in resolved.parents:
             raise ValueError(f"{action_id}: cwd escapes repository")
         action["_resolved_cwd"] = resolved
@@ -285,16 +288,24 @@ def main() -> int:
     parser.add_argument("--report-dir", default=".internal-ci/reports")
     parser.add_argument("--deploy-device", action="store_true", help="opt in to installing the verified debug APK on a connected Android device")
     args = parser.parse_args()
-    config_path = (ROOT / args.config).resolve()
+    try:
+        config_path = (ROOT / args.config).resolve()
+    except (OSError, RuntimeError, ValueError):
+        print("CI configuration path could not be resolved safely", file=sys.stderr)
+        return 2
     if ROOT not in config_path.parents:
         parser.error("--config must remain inside repository")
     try:
         actions = load_config(config_path)
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as exc:
         print(f"CI configuration error: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
-    report_dir = (ROOT / args.report_dir).resolve()
+    try:
+        report_dir = (ROOT / args.report_dir).resolve()
+    except (OSError, RuntimeError, ValueError):
+        print("CI report directory could not be resolved safely", file=sys.stderr)
+        return 2
     if report_dir == ROOT or ROOT not in report_dir.parents:
         print("CI report directory escapes repository", file=sys.stderr)
         return 2
