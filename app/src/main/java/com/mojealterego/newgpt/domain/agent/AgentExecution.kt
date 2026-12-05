@@ -26,7 +26,19 @@ data class AgentNodeResult(
     val startedAt: Long? = null,
     val finishedAt: Long? = null,
     val retryable: Boolean = true
-)
+) {
+    init {
+        require(status != AgentNodeStatus.CANCELLED || !retryable) {
+            "Cancelled agent results must not be retryable."
+        }
+        require(attempts >= 0) { "attempts must be non-negative." }
+        require(error == null || error.length <= MAX_ERROR_CHARS) { "Agent error exceeds the safe text limit." }
+    }
+
+    companion object {
+        const val MAX_ERROR_CHARS = 2_048
+    }
+}
 
 @Serializable
 data class AgentExecutionPlan(
