@@ -1,0 +1,279 @@
+package com.mojealterego.newgpt.data.local
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.withTransaction
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadEnqueueResult
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadExecutionMode
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadFailure
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutbox
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxLease
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Entity(
+    tableName = "workload_outbox",
+    primaryKeys = ["scopeId", "epoch", "idempotencyKey"],
+    indices = [
+        Index(value = ["status", "availableAtEpochMs"]),
+        Index(value = ["createdAtEpochMs"])
+    ]
+)
+data class WorkloadOutboxEntity(
+    val scopeId: String,
+    val epoch: Long,
+    val idempotencyKey: String,
+    val workloadId: String,
+    val kind: String,
+    val mode: String,
+    val payloadUtf8: String,
+    val budgetMs: Long,
+    val maxAttempts: Int,
+    val fingerprint: String,
+    val attemptCount: Int,
+    val status: String,
+    val availableAtEpochMs: Long,
+    val leaseToken: String?,
+    val leaseUntilEpochMs: Long,
+    val createdAtEpochMs: Long,
+    val lastFailure: String?
+)
+
+@Dao
+interface WorkloadOutboxDao {
+    @Query(
+        "SELECT * FROM workload_outbox " +
+            "WHERE scopeId = :scopeId AND epoch = :epoch AND idempotencyKey = :key LIMIT 1"
+    )
+    suspend fun find(scopeId: String, epoch: Long, key: String): WorkloadOutboxEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(entry: WorkloadOutboxEntity): Long
+
+    @Query("DELETE FROM workload_outbox WHERE createdAtEpochMs < :cutoffEpochMs")
+    suspend fun deleteExpired(cutoffEpochMs: Long): Int
+
+    @Query("SELECT COUNT(*) FROM workload_outbox WHERE status = 'QUEUED'")
+    suspend fun queuedCount(): Int
+
+    @Query("SELECT COUNT(*) FROM workload_outbox WHERE status = 'DEAD'")
+    suspend fun deadCount(): Int
+
+    @Query(
+        "SELECT * FROM workload_outbox WHERE status = 'QUEUED' AND availableAtEpochMs <= :now " +
+            "AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now) " +
+            "ORDER BY availableAtEpochMs ASC, createdAtEpochMs ASC LIMIT 1"
+    )
+    suspend fun findClaimable(now: Long): WorkloadOutboxEntity?
+
+    @Query(
+        "UPDATE workload_outbox SET leaseToken = :token, leaseUntilEpochMs = :until, " +
+            "attemptCount = attemptCount + 1 WHERE scopeId = :scope AND epoch = :epoch " +
+            "AND idempotencyKey = :key AND status = 'QUEUED' AND availableAtEpochMs <= :now " +
+            "AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now)"
+    )
+    suspend fun claim(scope: String, epoch: Long, key: String, token: String, now: Long, until: Long): Int
+
+    @Query(
+        "DELETE FROM workload_outbox WHERE scopeId = :scope AND epoch = :epoch " +
+            "AND idempotencyKey = :key AND leaseToken = :token"
+    )
+    suspend fun complete(scope: String, epoch: Long, key: String, token: String): Int
+
+    @Query(
+        "UPDATE workload_outbox SET status = :status, availableAtEpochMs = :retryAt, " +
+            "leaseToken = NULL, leaseUntilEpochMs = 0, lastFailure = :failure " +
+            "WHERE scopeId = :scope AND epoch = :epoch AND idempotencyKey = :key " +
+            "AND leaseToken = :token"
+    )
+    suspend fun settleFailure(
+        scope: String, epoch: Long, key: String, token: String,
+        status: String, retryAt: Long, failure: String
+    ): Int
+
+    @Query(
+        "UPDATE workload_outbox SET leaseToken = NULL, leaseUntilEpochMs = 0, " +
+            "availableAtEpochMs = :now WHERE scopeId = :scope AND epoch = :epoch " +
+            "AND idempotencyKey = :key AND leaseToken = :token"
+    )
+    suspend fun release(scope: String, epoch: Long, key: String, token: String, now: Long): Int
+}
+
+@Singleton
+class RoomWorkloadOutbox @Inject constructor(
+    private val database: ChatDatabase
+) : WorkloadOutbox {
+    private val mutex = Mutex()
+
+    override suspend fun enqueue(
+        request: WorkloadRequest,
+        nowEpochMs: Long
+    ): WorkloadEnqueueResult = withContext(Dispatchers.IO) {
+        request.validate()
+        require(nowEpochMs >= 0L) { "Outbox timestamp must be non-negative." }
+        mutex.withLock {
+            database.withTransaction {
+                val dao = database.workloadOutboxDao()
+                dao.deleteExpired(nowEpochMs - RETENTION_MILLIS)
+                val fingerprint = fingerprint(request)
+                val existing = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
+                if (existing != null) {
+                    return@withTransaction if (existing.fingerprint == fingerprint) {
+                        WorkloadEnqueueResult.ALREADY_QUEUED
+                    } else WorkloadEnqueueResult.KEY_CONFLICT
+                }
+                if (dao.queuedCount() >= MAX_QUEUED_ITEMS) {
+                    return@withTransaction WorkloadEnqueueResult.CAPACITY_REACHED
+                }
+                val inserted = dao.insertIgnore(
+                    WorkloadOutboxEntity(
+                        scopeId = request.scopeId,
+                        epoch = request.epoch,
+                        idempotencyKey = request.idempotencyKey,
+                        workloadId = request.workloadId,
+                        kind = request.kind.name,
+                        mode = request.mode.name,
+                        payloadUtf8 = request.payloadUtf8,
+                        budgetMs = request.budgetMs,
+                        maxAttempts = request.maxAttempts,
+                        fingerprint = fingerprint,
+                        attemptCount = 0,
+                        status = STATUS_QUEUED,
+                        availableAtEpochMs = nowEpochMs,
+                        leaseToken = null,
+                        leaseUntilEpochMs = 0L,
+                        createdAtEpochMs = nowEpochMs,
+                        lastFailure = null
+                    )
+                )
+                if (inserted != -1L) WorkloadEnqueueResult.ENQUEUED
+                else {
+                    val raced = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
+                    if (raced?.fingerprint == fingerprint) WorkloadEnqueueResult.ALREADY_QUEUED
+                    else WorkloadEnqueueResult.KEY_CONFLICT
+                }
+            }
+        }
+    }
+
+    override suspend fun claimNext(
+        nowEpochMs: Long,
+        leaseDurationMs: Long
+    ): WorkloadOutboxLease? = withContext(Dispatchers.IO) {
+        require(nowEpochMs >= 0L) { "Outbox timestamp must be non-negative." }
+        require(leaseDurationMs in MIN_LEASE_MILLIS..MAX_LEASE_MILLIS) {
+            "Outbox lease duration is invalid."
+        }
+        mutex.withLock {
+            database.withTransaction {
+                val dao = database.workloadOutboxDao()
+                val candidate = dao.findClaimable(nowEpochMs) ?: return@withTransaction null
+                val token = UUID.randomUUID().toString()
+                val until = nowEpochMs + leaseDurationMs
+                if (dao.claim(
+                        candidate.scopeId, candidate.epoch, candidate.idempotencyKey,
+                        token, nowEpochMs, until
+                    ) != 1) return@withTransaction null
+                val claimed = dao.find(candidate.scopeId, candidate.epoch, candidate.idempotencyKey)
+                    ?: return@withTransaction null
+                WorkloadOutboxLease(claimed.toRequest(), token, claimed.attemptCount, claimed.leaseUntilEpochMs)
+            }
+        }
+    }
+
+    override suspend fun complete(lease: WorkloadOutboxLease): Boolean = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            database.withTransaction {
+                database.workloadOutboxDao().complete(
+                    lease.request.scopeId, lease.request.epoch,
+                    lease.request.idempotencyKey, lease.leaseToken
+                ) == 1
+            }
+        }
+    }
+
+    override suspend fun fail(
+        lease: WorkloadOutboxLease,
+        failure: WorkloadFailure,
+        retryable: Boolean,
+        retryAtEpochMs: Long
+    ): Boolean = withContext(Dispatchers.IO) {
+        require(retryAtEpochMs >= 0L) { "Retry timestamp must be non-negative." }
+        mutex.withLock {
+            database.withTransaction {
+                val terminal = !retryable || lease.attempt >= lease.request.maxAttempts
+                database.workloadOutboxDao().settleFailure(
+                    lease.request.scopeId, lease.request.epoch, lease.request.idempotencyKey,
+                    lease.leaseToken,
+                    if (terminal) STATUS_DEAD else STATUS_QUEUED,
+                    retryAtEpochMs,
+                    failure.name
+                ) == 1
+            }
+        }
+    }
+
+    override suspend fun release(lease: WorkloadOutboxLease, nowEpochMs: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            require(nowEpochMs >= 0L) { "Outbox timestamp must be non-negative." }
+            mutex.withLock {
+                database.withTransaction {
+                    database.workloadOutboxDao().release(
+                        lease.request.scopeId, lease.request.epoch,
+                        lease.request.idempotencyKey, lease.leaseToken, nowEpochMs
+                    ) == 1
+                }
+            }
+        }
+
+    override suspend fun queuedCount(): Int = withContext(Dispatchers.IO) {
+        database.workloadOutboxDao().queuedCount()
+    }
+
+    override suspend fun deadCount(): Int = withContext(Dispatchers.IO) {
+        database.workloadOutboxDao().deadCount()
+    }
+
+    private fun WorkloadOutboxEntity.toRequest(): WorkloadRequest = WorkloadRequest(
+        workloadId = workloadId,
+        idempotencyKey = idempotencyKey,
+        kind = WorkloadKind.valueOf(kind),
+        scopeId = scopeId,
+        epoch = epoch,
+        mode = WorkloadExecutionMode.valueOf(mode),
+        payloadUtf8 = payloadUtf8,
+        budgetMs = budgetMs,
+        maxAttempts = maxAttempts
+    ).also { it.validate() }
+
+    private fun fingerprint(request: WorkloadRequest): String {
+        val canonical = listOf(
+            request.workloadId, request.idempotencyKey, request.kind.name,
+            request.scopeId, request.epoch.toString(), request.mode.name,
+            request.payloadUtf8, request.budgetMs.toString(), request.maxAttempts.toString()
+        ).joinToString("\u0000")
+        return java.security.MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    }
+
+    companion object {
+        const val MAX_QUEUED_ITEMS = 5_000
+        private const val RETENTION_MILLIS = 30L * 24L * 60L * 60L * 1_000L
+        private const val MIN_LEASE_MILLIS = 1_000L
+        private const val MAX_LEASE_MILLIS = 300_000L
+        private const val STATUS_QUEUED = "QUEUED"
+        private const val STATUS_DEAD = "DEAD"
+    }
+}
