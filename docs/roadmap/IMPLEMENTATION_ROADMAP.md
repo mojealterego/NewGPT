@@ -37,7 +37,7 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
-**Retrieval query CPU bounds:** MemoryGraphStore i LocalRagStore ograniczają parsing query do 16 KiB; memory scoring max24 terms, RAG max8 terms/64 chars. Eliminuje adversarial prompt z tysiącami regex scans i dużymi token lists (`d434102`, `fc66cd5`).
+**Retrieval query CPU bounds:** MemoryGraphStore i LocalRagStore ograniczają parsing query do 16 KiB; memory scoring max24 terms, RAG max8 terms/64 chars. Eliminuje adversarial prompt z tysiącami regex scans i dużymi token lists (`d434102`, `fc66cd5`); regression test for oversized adversarial distinct-term memory queries (`7cedc28`).
 
 **Local RAG safety/performance:** `LocalRagStore` teraz ma serializowany Mutex dla import/clear/read, import stream z limitem 256 KiB chars, limit 100 docs/16 MiB state, AtomicFile rollback, zachowanie i jawny błąd na uszkodzonym JSON, ograniczony query term/occurrence i snippet 6k; testy concurrent import, clip, corruption preservation i backup cleanup (`2a0b4b4`, `b9735d7`, `LocalRagStoreTest`); retrieval skanuje newest 32 dokumentów i lazy materializuje scoring, aby koszt lookup nie zależał od całego 100-document corpus.
 
