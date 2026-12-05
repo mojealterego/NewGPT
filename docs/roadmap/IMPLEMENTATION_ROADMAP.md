@@ -371,3 +371,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Capability broker regression tests:** malformed UTF-16 request IDs and unknown capability IDs are denied directly at the broker boundary (`43248d4`).
 
 **Offline IDE workspace control regression fixture:** corrected escape so the test passes an actual newline/control character rather than a literal backslash sequence (`2092f18`).
+
+**Decision graph validation hardening:** reordered ID validation ahead of uniqueness/hash operations and parent-ID deduplication, avoiding attacker-controlled oversized strings reaching hashing; added regressions for oversized parent IDs and duplicate graph IDs (`79a29c9`, `6091386`).
