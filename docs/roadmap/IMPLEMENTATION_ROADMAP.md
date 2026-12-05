@@ -469,3 +469,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Agent DAG identifier hash bound:** `calculateDeadlines` previously built an `associateBy` map over unvalidated node/agent IDs before applying the 128-char cap. It now validates identity lengths/control characters in a first pass before hashing/map construction (`5657ea6`).
 
 **DAG identifier grammar:** pre-hash validation now applies the bounded ASCII identifier grammar to both node and agent IDs (not just character count/control rejection); regression includes an unpaired-surrogate ID (`2cacdc3`, `fc153ba`).
+
+**DAG dependency identity CPU bound:** parent dependency IDs were deduplicated/hashed before length validation; now each dependency's bounded ASCII grammar is checked before `distinct()` or map lookup. Added oversized dependency regression (`cf074cd`, `64355bb`).
