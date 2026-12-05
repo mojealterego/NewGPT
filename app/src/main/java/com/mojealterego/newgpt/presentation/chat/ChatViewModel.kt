@@ -23,8 +23,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @Immutable
@@ -60,7 +58,7 @@ class ChatViewModel @Inject constructor(
     private val sending = MutableStateFlow(false)
     private val errorMessage = MutableStateFlow<String?>(null)
     private val lastSendSucceeded = MutableStateFlow(false)
-    private val sendMutex = Mutex()
+    private val admissionLock = Any()
 
     private val messages = observeMessages(CONVERSATION_ID)
         .catch {
@@ -85,35 +83,39 @@ class ChatViewModel @Inject constructor(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 
     fun send(text: String) {
-        if (text.isBlank() || !sending.compareAndSet(false, true)) return
-        errorMessage.value = null
-        lastSendSucceeded.value = false
+        if (text.isBlank()) return
+        synchronized(admissionLock) {
+            if (!sending.compareAndSet(false, true)) return
+            errorMessage.value = null
+            lastSendSucceeded.value = false
+        }
         viewModelScope.launch {
             try {
-                sendMutex.withLock {
-                    try {
-                        sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
-                        lastSendSucceeded.value = true
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (failure: ChatInputException) {
-                        errorMessage.value = failure.message ?: "Nieprawidłowa wiadomość."
-                    } catch (failure: ChatInferenceException) {
-                        errorMessage.value = failure.message ?: "Nie udało się wykonać inferencji."
-                    } catch (_: Exception) {
-                        errorMessage.value = "Nie udało się wysłać wiadomości. Sprawdź konfigurację i spróbuj ponownie."
-                    }
+                try {
+                    sendMessage(CONVERSATION_ID, text.trim(), settings.config.value)
+                    lastSendSucceeded.value = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: ChatInputException) {
+                    errorMessage.value = failure.message ?: "Nieprawidłowa wiadomość."
+                } catch (failure: ChatInferenceException) {
+                    errorMessage.value = failure.message ?: "Nie udało się wykonać inferencji."
+                } catch (_: Exception) {
+                    errorMessage.value = "Nie udało się wysłać wiadomości. Sprawdź konfigurację i spróbuj ponownie."
                 }
             } finally {
-                sending.value = false
+                synchronized(admissionLock) { sending.value = false }
             }
         }
     }
 
     fun clear() {
-        if (sending.value) return
-        errorMessage.value = null
-        lastSendSucceeded.value = false
+        synchronized(admissionLock) {
+            if (sending.value) return
+            sending.value = true
+            errorMessage.value = null
+            lastSendSucceeded.value = false
+        }
         viewModelScope.launch {
             try {
                 clearHistory(CONVERSATION_ID)
@@ -121,6 +123,8 @@ class ChatViewModel @Inject constructor(
                 throw cancelled
             } catch (_: Exception) {
                 errorMessage.value = "Nie udało się wyczyścić historii rozmowy."
+            } finally {
+                synchronized(admissionLock) { sending.value = false }
             }
         }
     }
