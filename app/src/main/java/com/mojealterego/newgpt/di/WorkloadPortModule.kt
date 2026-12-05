@@ -73,6 +73,14 @@ object WorkloadPortModule {
 
     @Provides
     @Singleton
+    fun provideWorkloadOutboxReplayer(
+        outbox: WorkloadOutbox,
+        executor: WorkloadExecutor
+    ): com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer =
+        com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer(outbox, executor)
+
+    @Provides
+    @Singleton
     fun provideWorkloadExecutor(
         hyperRagPort: HyperRagIndexPort,
         idePort: IdeAnalysisPort,
