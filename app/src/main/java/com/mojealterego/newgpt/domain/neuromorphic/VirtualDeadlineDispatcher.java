@@ -92,7 +92,7 @@ public final class VirtualDeadlineDispatcher implements AutoCloseable {
         Objects.requireNonNull(lane, "lane");
         Objects.requireNonNull(task, "task");
         if (virtualDeadlineUs < 0 || !Double.isFinite(budgetMs) ||
-                budgetMs < 0.05 || budgetMs > 120_000.0)
+                budgetMs < 0.05 || budgetMs > 600_000.0)
             throw new IllegalArgumentException("Invalid virtual deadline or budget");
         while (true) {
             int current = pending.get();
