@@ -75,6 +75,11 @@ class AgentGraphValidatorTest {
         assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
     }
 
+    @Test fun rejectsOversizedRegistryIdentityBeforeMapConstruction() {
+        val malformed = AgentDefinition("x".repeat(1_000_000), "Agent", "Description", "prompt")
+        assertFalse(AgentGraphValidator.validateGraph(listOf(malformed)).valid)
+    }
+
     @Test fun rejectsRegistryAboveExplicitBound() {
         val agents = (0..4096).map { index ->
             AgentDefinition("agent-$index", "Agent $index", "description", "prompt")
