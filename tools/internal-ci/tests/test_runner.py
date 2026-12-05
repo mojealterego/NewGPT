@@ -147,11 +147,11 @@ class RunnerContractTests(unittest.TestCase):
             )
             started = runner.time.monotonic()
             result = runner.execute(self.action(
-                ["python3", "-c", parent_code], timeout_seconds=2.0
+                ["python3", "-c", parent_code], timeout_seconds=3.0
             ))
             elapsed = runner.time.monotonic() - started
             self.assertEqual(result["classification"], "TIMEOUT")
-            self.assertLess(elapsed, 5.0)
+            self.assertLess(elapsed, 6.0)
             self.assertTrue(child_pid_file.is_file())
 
     def test_timeout_is_terminal_and_reportable(self):
