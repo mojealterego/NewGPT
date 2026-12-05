@@ -25,6 +25,7 @@ class AgentDagScheduler @Inject constructor() {
         val deadlines = calculateDeadlines(plan)
         val originalOrder = plan.nodes.withIndex().associate { it.value.id to it.index }
         val results = linkedMapOf<String, AgentNodeResult>()
+        var retainedOutputBytes = 0L
         val pending = plan.nodes.associateByTo(linkedMapOf()) { it.id }
         val running = linkedMapOf<String, Deferred<AgentNodeResult>>()
         val started = System.currentTimeMillis()
@@ -76,7 +77,21 @@ class AgentDagScheduler @Inject constructor() {
                 running.forEach { (id, task) -> task.onAwait { id to it } }
             }
             running.remove(completedId)
-            results[completedId] = result
+            val boundedResult = if (result.status == AgentNodeStatus.SUCCEEDED) {
+                val outputBytes = result.output.toByteArray(Charsets.UTF_8).size.toLong()
+                if (outputBytes > MAX_NODE_OUTPUT_BYTES ||
+                    retainedOutputBytes + outputBytes > MAX_TOTAL_OUTPUT_BYTES) {
+                    result.copy(
+                        status = AgentNodeStatus.FAILED,
+                        output = "",
+                        error = "Agent output exceeded the retained DAG result budget."
+                    )
+                } else {
+                    retainedOutputBytes += outputBytes
+                    result
+                }
+            } else result
+            results[completedId] = boundedResult
         }
         val ordered = plan.nodes.map { results.getValue(it.id) }
         ExecutionReport(
@@ -109,6 +124,15 @@ class AgentDagScheduler @Inject constructor() {
                         finishedAt = System.currentTimeMillis()
                     )
                 }
+                if (receipt.output.toByteArray(Charsets.UTF_8).size > MAX_NODE_OUTPUT_BYTES) {
+                    return AgentNodeResult(
+                        nodeId = node.id, agentId = node.agentId,
+                        status = AgentNodeStatus.FAILED,
+                        error = "Executor output exceeded the node UTF-8 byte limit.",
+                        attempts = attempts, startedAt = firstStartedAt,
+                        finishedAt = System.currentTimeMillis()
+                    )
+                }
                 when (receipt.status) {
                     AgentNodeStatus.SUCCEEDED, AgentNodeStatus.CANCELLED -> return receipt.copy(
                         attempts = attempts,
@@ -130,7 +154,7 @@ class AgentDagScheduler @Inject constructor() {
                 throw cancelled
             } catch (failure: Exception) {
                 // Do not swallow VM errors or structured coroutine cancellation.
-                lastFailure = failure.message ?: failure.javaClass.simpleName
+                lastFailure = "Execution error (${failure.javaClass.simpleName})."
             }
         }
         return AgentNodeResult(
@@ -147,11 +171,16 @@ class AgentDagScheduler @Inject constructor() {
         }
         val byId = plan.nodes.associateBy { it.id }
         require(byId.size == plan.nodes.size) { "Duplicate node id." }
+        require(plan.nodes.sumOf { it.input.toByteArray(Charsets.UTF_8).size.toLong() } <=
+            MAX_TOTAL_INPUT_BYTES) { "Execution plan inputs exceed the total UTF-8 byte limit." }
         val indegrees = linkedMapOf<String, Int>()
         val successors = mutableMapOf<String, MutableList<String>>()
         plan.nodes.forEach { node ->
             require(node.id.isNotBlank() && node.id.length <= 128) { "Invalid node id." }
-            require(node.agentId.isNotBlank()) { "Agent id is blank." }
+            require(node.agentId.isNotBlank() && node.agentId.length <= 128) { "Invalid agent id." }
+            require(node.input.toByteArray(Charsets.UTF_8).size <= MAX_NODE_INPUT_BYTES) {
+                "Node input exceeds the UTF-8 byte limit."
+            }
             require(node.maxRetries in 0..5) { "maxRetries must be 0..5." }
             require(node.dependsOn.size <= 64 && node.dependsOn.distinct().size == node.dependsOn.size) {
                 "Too many or duplicate dependencies."
@@ -188,4 +217,11 @@ class AgentDagScheduler @Inject constructor() {
             )
         }
     }
+    companion object {
+        private const val MAX_NODE_INPUT_BYTES = 64 * 1024
+        private const val MAX_TOTAL_INPUT_BYTES = 1024 * 1024
+        private const val MAX_NODE_OUTPUT_BYTES = 256 * 1024
+        private const val MAX_TOTAL_OUTPUT_BYTES = 8 * 1024 * 1024
+    }
+
 }
