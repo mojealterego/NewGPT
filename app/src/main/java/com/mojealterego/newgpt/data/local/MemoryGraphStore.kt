@@ -3,6 +3,7 @@ package com.mojealterego.newgpt.data.local
 import android.content.Context
 import android.util.AtomicFile
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.mojealterego.newgpt.domain.util.Utf8ByteLength
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -74,7 +75,39 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
                 output.toByteArray()
             }
             val payload = json.decodeFromString<MemoryPayload>(String(bytes, Charsets.UTF_8))
-            payload.graph to payload.records
+            val nodes = payload.graph.nodes
+                .filter { it.id.isNotBlank() && it.id.length <= MAX_ID_CHARS }
+                .distinctBy { it.id }
+                .takeLast(MAX_NODES)
+                .map { node ->
+                    node.copy(
+                        label = Utf8ByteLength.truncateToCodePoints(node.label, MAX_NODE_LABEL_CHARS),
+                        type = Utf8ByteLength.truncateToCodePoints(node.type, MAX_KIND_CHARS),
+                        weight = if (node.weight.isFinite()) node.weight.coerceIn(0f, 10f) else 1f
+                    )
+                }
+            val nodeIds = nodes.mapTo(HashSet()) { it.id }
+            val edges = payload.graph.edges
+                .filter { it.from in nodeIds && it.to in nodeIds && it.relation.isNotBlank() }
+                .distinctBy { it.from + "|" + it.to + "|" + it.relation }
+                .takeLast(MAX_EDGES)
+                .map { edge ->
+                    edge.copy(
+                        relation = Utf8ByteLength.truncateToCodePoints(edge.relation, MAX_RELATION_CHARS),
+                        weight = if (edge.weight.isFinite()) edge.weight.coerceIn(0f, 10f) else 1f
+                    )
+                }
+            val records = payload.records
+                .filter { it.id.isNotBlank() && it.id.length <= MAX_ID_CHARS }
+                .takeLast(MAX_RECORDS)
+                .map { record ->
+                    record.copy(
+                        kind = Utf8ByteLength.truncateToCodePoints(record.kind, MAX_KIND_CHARS),
+                        text = Utf8ByteLength.truncateToCodePoints(record.text, MAX_RECORD_CHARS),
+                        createdAt = record.createdAt.coerceAtLeast(0L)
+                    )
+                }
+            MemoryGraph(nodes, edges) to records
         } catch (failure: MemoryPersistenceException) {
             throw failure
         } catch (failure: Exception) {
@@ -223,6 +256,9 @@ class MemoryGraphStore @Inject constructor(@ApplicationContext context: Context)
         private const val MAX_EDGES = 2_500
         private const val MAX_RECORDS = 500
         private const val MAX_RECORD_CHARS = 4_000
+        private const val MAX_ID_CHARS = 256
+        private const val MAX_NODE_LABEL_CHARS = 256
+        private const val MAX_RELATION_CHARS = 128
         private const val MAX_KIND_CHARS = 64
         private const val MAX_TERM_CHARS = 128
         private const val MAX_QUERY_CHARS = 16_384
