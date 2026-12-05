@@ -149,6 +149,7 @@ class RoomWorkloadOutbox @Inject constructor(
             database.withTransaction {
                 val dao = database.workloadOutboxDao()
                 dao.deleteExpired(nowEpochMs - RETENTION_MILLIS)
+                dao.deadLetterExhausted(nowEpochMs)
                 val fingerprint = fingerprint(request)
                 val existing = dao.find(request.scopeId, request.epoch, request.idempotencyKey)
                 if (existing != null) {
