@@ -211,3 +211,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Memory string-boundary sweep:** extended the Unicode-safe clipping pass to caller-provided record kinds and tokenized concept terms; all memory persistence/query truncation points now use the surrogate-safe code-point helper (`d9f20d3`).
 
 **Bitemporal memory Unicode audit:** bounded concept extraction still used UTF-16 `.take()` after code-point-safe admission, potentially splitting a supplementary-plane character in persisted concepts. Query clipping and concept truncation now use `Utf8ByteLength.truncateToCodePoints`; added a 8,192-code-point supplementary-character regression (`76c90ce`, `805d697`). Test source committed; Gradle/JUnit pending.
+
+**Build-blocking syntax correction:** source inspection found a missing comma between `CognitiveMemoryItem.importance` and `operationKey`, which prevents Kotlin compilation. Corrected the data-class declaration on `main` (`4717665`). Full Android compile remains unavailable locally; this defect was confirmed directly in the source.
