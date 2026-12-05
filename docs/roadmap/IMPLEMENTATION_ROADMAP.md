@@ -347,3 +347,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Checkpoint ID/stage boundary:** write validation now rejects controls and malformed UTF-16 for run/stage IDs; load/clear short-circuit invalid or overlong lookup keys before map hashing (`906eab7`).
 
 **Cognitive decision graph integrity:** bounds goal/label processing before trim, validates persisted/incoming node IDs and score ranges, and rejects oversized/duplicate/forward parent references to preserve a DAG (`0a64634`, parent ID scan guard `69eeb7a`).
+
+**Chat UI state contract:** `ChatUiState` now exposes explicit `IDLE/LOADING/SUCCESS/EMPTY/ERROR` status derived from message/error/send state, and the screen renders a progress indicator during inference (`4af9c1d`, `97fa049`).
