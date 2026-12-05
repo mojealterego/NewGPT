@@ -131,6 +131,13 @@ class WorkloadDispatcherBridge(
                     false,
                     result.elapsedMs
                 )
+            WorkloadEnqueueResult.ALREADY_DEAD ->
+                WorkloadResult.Failure(
+                    WorkloadFailure.CONFLICT,
+                    "Offline request already reached its terminal retry limit.",
+                    false,
+                    result.elapsedMs
+                )
             WorkloadEnqueueResult.CAPACITY_REACHED ->
                 WorkloadResult.Failure(
                     WorkloadFailure.OFFLINE,
