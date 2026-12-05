@@ -20,6 +20,23 @@ class EvolutionEngineTest {
         assertEquals(MutationStatus.REJECTED, engine.evaluate(candidate, true, false).status)
     }
 
+    @Test fun mutationProposalRejectsOversizedAndMalformedGenotype() {
+        val engine = EvolutionEngine()
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.proposeMutation("agent", mapOf("bad key" to "value"), "hypothesis")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.proposeMutation(
+                "agent",
+                mapOf("prompt" to "x".repeat(EvolutionEngine.MAX_VALUE_CHARS + 1)),
+                "hypothesis"
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.proposeMutation("agent", emptyMap(), " ".repeat(20_000))
+        }
+    }
+
     @Test fun genotypeFingerprintChangesAcrossMutation() {
         val engine = DigitalGenotypeEngine()
         val first = AgentGenotype("coder", 1, mapOf("mode" to "safe"))
