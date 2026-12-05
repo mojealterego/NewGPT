@@ -33,7 +33,7 @@ VALID_STATUSES = frozenset({"PASS", "FAIL", "BLOCKED", "SKIPPED"})
 
 def redact(text: str, env: dict[str, str] | None = None) -> str:
     sensitive_key = re.compile(
-        r"(?:TOKEN|PASSWORD|SECRET|CREDENTIAL|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|AUTH)",
+        r"(?:TOKEN|PASSWORD|SECRET|CREDENTIAL|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|AUTH|COOKIE|SESSION|CSRF)",
         re.IGNORECASE,
     )
     values_set: set[str] = set()
@@ -59,8 +59,15 @@ def redact(text: str, env: dict[str, str] | None = None) -> str:
         text,
         flags=re.IGNORECASE | re.DOTALL,
     )
+    # Authorization headers often contain a scheme plus a second token
+    # (for example Basic base64); redact the complete unquoted header value.
+    text = re.sub(
+        r"(?i)((?:[\\\"']?authorization[\\\"']?\\s*[=:]\\s*))(?![\\\"'])[^\\r\\n,;}\\]]+",
+        r"\\1[REDACTED]",
+        text,
+    )
     credential_pattern = re.compile(
-        r"""(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth)["']?\s*[=:]\s*))(?:(["'])(?:(Bearer\s+))?(.*?)\2|((?:Bearer\s+)?)([^\s,;}\]]+))"""
+        r"""(?i)((?:["']?(?:[a-z0-9]+[_-])*(?:authorization|api[_-]?key|access[_-]?key|private[_-]?key|credential|token|password|secret|auth|cookie|session|csrf)["']?\s*[=:]\s*))(?:(["'])(?:(Bearer\s+))?(.*?)\2|((?:Bearer\s+)?)([^\s,;}\]]+))"""
     )
 
     def redact_credential(match: re.Match[str]) -> str:
