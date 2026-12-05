@@ -6,6 +6,8 @@ import com.mojealterego.newgpt.data.local.AgentStore
 import com.mojealterego.newgpt.data.local.ChatDatabase
 import com.mojealterego.newgpt.data.local.MessageDao
 import com.mojealterego.newgpt.data.local.RoomWorkloadIdempotencyLedger
+import com.mojealterego.newgpt.data.local.RoomWorkloadOutbox
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutbox
 import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.data.repository.ChatRepositoryImpl
 import com.mojealterego.newgpt.data.remote.SystemPublicAddressResolver
@@ -64,6 +66,10 @@ object AppModule {
     fun provideWorkloadIdempotencyLedger(
         implementation: RoomWorkloadIdempotencyLedger
     ): WorkloadIdempotencyLedger = implementation
+
+    @Provides @Singleton
+    fun provideWorkloadOutbox(implementation: RoomWorkloadOutbox): WorkloadOutbox =
+        implementation
 
     @Provides @Singleton
     fun provideRepository(impl: ChatRepositoryImpl): ChatRepository = impl
