@@ -230,5 +230,23 @@ class RunnerContractTests(unittest.TestCase):
             self.assertEqual(runner.main(), 1)
 
 
+    def test_redaction_handles_prefixed_oauth_and_client_credentials(self):
+        raw = (
+            '{"client_secret":"client-secret-value",'
+            '"refresh_token":"refresh-token-value",'
+            '"id_token":"identity-token-value"}'
+        )
+        output = runner.redact(raw, {})
+        self.assertNotIn("client-secret-value", output)
+        self.assertNotIn("refresh-token-value", output)
+        self.assertNotIn("identity-token-value", output)
+        self.assertEqual(json.loads(output), {
+            "client_secret": "[REDACTED]",
+            "refresh_token": "[REDACTED]",
+            "id_token": "[REDACTED]",
+        })
+
+
+
 if __name__ == "__main__":
     unittest.main()
