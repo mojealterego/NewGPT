@@ -16,10 +16,11 @@ class EvidenceLedger @Inject constructor() {
         source: String? = null,
         confidence: Float = 0.5f
     ): EvidenceItem {
-        val safeStatement = Utf8ByteLength.truncateToCodePoints(statement.trim(), MAX_STATEMENT_CHARS)
+        val safeStatement = Utf8ByteLength.truncateToCodePoints(statement, MAX_STATEMENT_CHARS).trim()
         require(safeStatement.isNotBlank()) { "Evidence statement must not be blank." }
         val safeSource = source?.let {
-            Utf8ByteLength.truncateToCodePoints(it.trim(), MAX_SOURCE_CHARS).takeIf(String::isNotBlank)
+            Utf8ByteLength.truncateToCodePoints(it, MAX_SOURCE_CHARS).trim()
+                .takeIf(String::isNotBlank)
         }
         val safeConfidence = if (confidence.isFinite()) confidence.coerceIn(0f, 1f) else 0.5f
         val item = EvidenceItem(
