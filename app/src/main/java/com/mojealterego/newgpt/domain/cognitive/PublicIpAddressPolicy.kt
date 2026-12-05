@@ -32,23 +32,30 @@ object PublicIpAddressPolicy {
                     InetAddress.getByAddress(bytes.takeLast(4).map { it.toByte() }.toByteArray())
                 )
             }
+            val secondHextet = (bytes[2] shl 8) or bytes[3]
             val in2001SpecialPurpose = bytes[0] == 0x20 && bytes[1] == 0x01 &&
                 (bytes[2] and 0xfe) == 0
+            // IANA lists globally reachable more-specific assignments inside
+            // 2001::/23; keep the exception check prefix-accurate.
+            val globallyReachable2001Exception = when (secondHextet) {
+                0x0001 -> bytes.slice(4..14).all { it == 0 } && bytes[15] in 1..3
+                0x0003 -> true // AMT: 2001:3::/32
+                0x0004 -> bytes[4] == 0x01 && bytes[5] == 0x12 // AS112-v6: /48
+                in 0x0020..0x002f -> true // ORCHIDv2: 2001:20::/28
+                in 0x0030..0x003f -> true // Drone Remote ID: 2001:30::/28
+                else -> false
+            }
             val isDocumentation = bytes[0] == 0x20 && bytes[1] == 0x01 &&
                 bytes[2] == 0x0d && bytes[3] == 0xb8
             // Deprecated ORCHID prefix (RFC 4843); not globally routable.
             val isOrchid = bytes[0] == 0x20 && bytes[1] == 0x01 &&
                 (bytes[2] and 0xf0) == 0x10
-            val isBenchmarking = bytes[0] == 0x20 && bytes[1] == 0x01 &&
-                bytes[2] == 0x02
-            val isAmtSpecialPurpose = bytes[0] == 0x20 && bytes[1] == 0x01 &&
-                bytes[2] == 0x03
             val isSixToFour = bytes[0] == 0x20 && bytes[1] == 0x02
             val isFutureDocumentation = bytes[0] == 0x3f && bytes[1] == 0xff &&
                 (bytes[2] and 0xf0) == 0
             return (bytes[0] and 0xe0) == 0x20 &&
-                !in2001SpecialPurpose && !isOrchid && !isDocumentation && !isBenchmarking &&
-                !isAmtSpecialPurpose && !isSixToFour &&
+                (!in2001SpecialPurpose || globallyReachable2001Exception) &&
+                !isOrchid && !isDocumentation && !isSixToFour &&
                 !isFutureDocumentation
         }
         return false
