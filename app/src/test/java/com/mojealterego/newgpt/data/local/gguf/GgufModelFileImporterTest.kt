@@ -34,14 +34,16 @@ class GgufModelFileImporterTest {
         File(context.filesDir, "models").deleteRecursively()
 
         val importer = GgufModelFileImporter(context)
-        val first = importer.import(uri)
+        val importedPath = importer.importModel(uri.toString())
+        val first = File(importedPath)
         assertTrue(first.isFile)
-        assertFalse(first.absolutePath.startsWith("content://"))
+        assertFalse(importedPath.startsWith("content://"))
+        assertTrue(first.isAbsolute)
         assertEquals(bytes.size.toLong(), first.length())
         assertTrue(first.readBytes().take(4).toByteArray().contentEquals(bytes.take(4).toByteArray()))
 
         val second = importer.import(uri)
-        assertEquals(first.absolutePath, second.absolutePath)
+        assertEquals(importedPath, second.absolutePath)
     }
 
     @Test
