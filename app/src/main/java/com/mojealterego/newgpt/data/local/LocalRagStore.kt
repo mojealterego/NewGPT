@@ -124,6 +124,22 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
         mutex.withLock { atomicFile.delete() }
     }
 
+    private fun safeSnippet(text: String, start: Int, end: Int): String {
+        var safeStart = start
+        var safeEnd = end
+        if (safeStart in 1 until text.length &&
+            Character.isLowSurrogate(text[safeStart]) &&
+            Character.isHighSurrogate(text[safeStart - 1])) {
+            safeStart--
+        }
+        if (safeEnd in 1 until text.length &&
+            Character.isHighSurrogate(text[safeEnd - 1]) &&
+            Character.isLowSurrogate(text[safeEnd])) {
+            safeEnd++
+        }
+        return text.substring(safeStart, safeEnd)
+    }
+
     suspend fun retrieve(query: String, topK: Int): List<RagDocument> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val terms = query.take(MAX_QUERY_CHARS).lowercase(Locale.ROOT)
@@ -156,7 +172,7 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
                 if (score == 0) null else {
                     val start = (firstHit - SNIPPET_PREFIX_CHARS).coerceAtLeast(0)
                     val end = (start + MAX_SNIPPET_CHARS).coerceAtMost(doc.text.length)
-                    doc.copy(text = doc.text.substring(start, end)) to score
+                    doc.copy(text = safeSnippet(doc.text, start, end)) to score
                 }
             }
                 .sortedByDescending { it.second }
