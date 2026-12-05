@@ -164,6 +164,7 @@ class RoomWorkloadOutbox @Inject constructor(
     ): WorkloadEnqueueResult = withContext(Dispatchers.IO) {
         request.validate()
         require(nowEpochMs >= 0L) { "Outbox timestamp must be non-negative." }
+        if (!request.allowOfflinePersistence) return@withContext WorkloadEnqueueResult.CONSENT_REQUIRED
         mutex.withLock {
             database.withTransaction {
                 val dao = database.workloadOutboxDao()
