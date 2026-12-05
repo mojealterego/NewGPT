@@ -76,6 +76,15 @@ def load_config(path: Path) -> list[dict[str, Any]]:
         if action_id in ids:
             raise ValueError(f"duplicate action id: {action_id}")
         ids.add(action_id)
+        action_name = action.get("name", action_id)
+        if (
+            not isinstance(action_name, str)
+            or not action_name.strip()
+            or len(action_name) > 160
+            or any(ord(char) < 32 or ord(char) == 127 for char in action_name)
+        ):
+            raise ValueError(f"{action_id}: invalid action name")
+        action["name"] = redact(action_name)
         if not isinstance(command, list) or not command or not all(isinstance(x, str) and x for x in command):
             raise ValueError(f"{action_id}: command must be a non-empty string array")
         if not isinstance(timeout, int) or isinstance(timeout, bool) or not 1 <= timeout <= 7200:
