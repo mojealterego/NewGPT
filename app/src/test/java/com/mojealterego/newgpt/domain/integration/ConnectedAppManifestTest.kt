@@ -45,6 +45,67 @@ class ConnectedAppManifestTest {
     }
 
     @Test
+    fun codecRoundTripsBoundedManifestAndRejectsOversizedInput() {
+        val manifest = ConnectedAppManifest(
+            id = "safe-reader",
+            name = "Safe Reader",
+            version = "1.0",
+            category = "documents",
+            protocols = listOf(FabricProtocol.REST.name)
+        )
+        assertTrue(ConnectedAppManifestCodec.decode(ConnectedAppManifestCodec.encode(manifest)) == manifest)
+        assertFalse(
+            runCatching { ConnectedAppManifestCodec.decode("x".repeat(ConnectedAppManifestCodec.MAX_MANIFEST_BYTES + 1)) }
+                .isSuccess
+        )
+    }
+
+    @Test
+    fun rejectsOversizedActionSchemaAndUntrustedPolicyUrl() {
+        val oversizedSchema = ConnectedAppManifest(
+            id = "schema-reader",
+            name = "Schema Reader",
+            version = "1.0",
+            category = "documents",
+            protocols = listOf(FabricProtocol.REST.name),
+            actions = listOf(
+                ConnectorActionManifest(
+                    id = "read",
+                    description = "Read data",
+                    inputSchema = (0..ConnectedAppManifestValidator.MAX_SCHEMA_FIELDS)
+                        .associate { "field-$it" to "string" }
+                )
+            )
+        )
+        assertFalse(ConnectedAppManifestValidator.validate(oversizedSchema).valid)
+        val invalidUrl = oversizedSchema.copy(
+            actions = emptyList(),
+            privacyPolicyUrl = "https://user:pass@example.com/privacy"
+        )
+        assertFalse(ConnectedAppManifestValidator.validate(invalidUrl).valid)
+    }
+
+    @Test
+    fun registryCapacityAndSearchInputAreBounded() {
+        val registry = ConnectedAppManifestRegistry(maxEntries = 1)
+        val first = ConnectedAppManifest(
+            id = "first-reader",
+            name = "First Reader",
+            version = "1",
+            category = "documents",
+            protocols = listOf(FabricProtocol.REST.name)
+        )
+        registry.register(first)
+        registry.register(first.copy(name = "Updated Reader"))
+        assertTrue(registry.size() == 1)
+        val second = first.copy(id = "second-reader")
+        assertFalse(runCatching { registry.register(second) }.isSuccess)
+        assertFalse(runCatching {
+            registry.search("q".repeat(ConnectedAppManifestRegistry.MAX_SEARCH_QUERY_CHARS + 1))
+        }.isSuccess)
+    }
+
+    @Test
     fun rejectsUnsupportedProtocol() {
         val manifest = ConnectedAppManifest(
             id = "bad-protocol",
