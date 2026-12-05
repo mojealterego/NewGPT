@@ -17,11 +17,20 @@ class RunnerContractTests(unittest.TestCase):
                 "timeout_seconds": 3, **extra}
 
     def test_summary_has_machine_readable_overall_result(self):
-        passed = runner.summarize([{"status": "PASS"}, {"status": "SKIPPED"}])
+        passed = runner.summarize([
+            {"status": "PASS"},
+            {"status": "SKIPPED", "classification": "OPT_IN_REQUIRED"},
+        ])
         self.assertEqual(passed, {
             "result": "PASS", "total": 2, "passed": 1,
             "failed": 0, "blocked": 0, "skipped": 1, "invalid": 0,
         })
+        required_skip = runner.summarize([
+            {"status": "PASS"},
+            {"status": "SKIPPED", "classification": "UPSTREAM_ACTION_FAILED"},
+        ])
+        self.assertEqual(required_skip["result"], "FAIL")
+        self.assertEqual(required_skip["failed"], 1)
         failed = runner.summarize([{"status": "PASS"}, {"status": "BLOCKED"}])
         self.assertEqual(failed["result"], "FAIL")
         self.assertEqual(failed["blocked"], 1)
