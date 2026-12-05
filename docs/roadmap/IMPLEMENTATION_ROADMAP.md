@@ -375,3 +375,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Decision graph validation hardening:** reordered ID validation ahead of uniqueness/hash operations and parent-ID deduplication, avoiding attacker-controlled oversized strings reaching hashing; added regressions for oversized parent IDs and duplicate graph IDs (`79a29c9`, `6091386`).
 
 **HF downloader response lifecycle/compile fix:** added missing `java.net.URI` import and moved response-channel cancellation around HTTP status, Content-Length, free-space and file-processing validation; all early failures now close the body (`00dc1b6`).
+
+**Native JNI allocation preflight:** capped model-path UTF-16 length, chat message count/individual/aggregate UTF-16 lengths before vector/string conversion, and generation prompt length before tokenization (`c2af7a3`). NDK/llama.cpp compilation and device runtime remain unverified in this environment.
