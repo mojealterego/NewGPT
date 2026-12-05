@@ -1,5 +1,6 @@
 package com.mojealterego.newgpt.data.local.gguf
 
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
@@ -56,6 +57,25 @@ class GgufNativeEngine @Inject constructor() {
 
     @Synchronized
     fun loadModel(path: String, gpuLayers: Int) {
+        require(path.isNotBlank() && path.length <= MAX_MODEL_PATH_CHARS &&
+            !path.startsWith("content://", ignoreCase = true)) {
+            "Ścieżka lokalnego modelu jest nieprawidłowa."
+        }
+        val modelFile = File(path)
+        require(modelFile.isFile && modelFile.length() in GGUF_HEADER_BYTES.toLong()..MAX_MODEL_BYTES) {
+            "Plik lokalnego modelu nie istnieje lub przekracza limit rozmiaru."
+        }
+        val hasHeader = modelFile.inputStream().use { input ->
+            val magic = ByteArray(GGUF_HEADER_BYTES)
+            var offset = 0
+            while (offset < magic.size) {
+                val count = input.read(magic, offset, magic.size - offset)
+                if (count < 0) return@use false
+                offset += count
+            }
+            magic.contentEquals(GGUF_MAGIC)
+        }
+        require(hasHeader) { "Wybrany plik nie ma nagłówka GGUF." }
         ensureNativeLoaded()
         nativeOperationLock.withLock {
             val effectiveGpuLayers = gpuLayers.coerceIn(0, 128)
@@ -130,6 +150,13 @@ class GgufNativeEngine @Inject constructor() {
             if (activeGenerationContext == context) stopGenerationNative(context)
             generation.cancel()
         }
+    }
+
+    companion object {
+        private const val GGUF_HEADER_BYTES = 4
+        private const val MAX_MODEL_PATH_CHARS = 4_096
+        private const val MAX_MODEL_BYTES = 20L * 1024L * 1024L * 1024L
+        private val GGUF_MAGIC = byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte())
     }
 
     private interface TokenCallback {
