@@ -6,6 +6,7 @@ import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.domain.agent.AgentDefinition
 import com.mojealterego.newgpt.domain.agent.AgentRepository
 import com.mojealterego.newgpt.domain.agent.AgentRuntime
+import com.mojealterego.newgpt.domain.agent.AgentNodeStatus
 import com.mojealterego.newgpt.domain.agent.ExecutionReport
 import com.mojealterego.newgpt.domain.model.Message
 import com.mojealterego.newgpt.domain.repository.ChatRepository
@@ -115,7 +116,7 @@ class AgentsViewModel @Inject constructor(
                     text.trim(),
                     settings.config.value
                 )
-                val succeeded = report.results.count { it.status.name == "SUCCEEDED" }
+                val succeeded = report.results.count { it.status == AgentNodeStatus.SUCCEEDED }
                 val failed = report.results.size - succeeded
                 operation.value = when {
                     report.results.isEmpty() -> AgentOperationUiState(
