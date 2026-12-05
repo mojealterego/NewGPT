@@ -116,7 +116,7 @@ class AgentRuntime @Inject constructor(
             } else {
                 node.input + "\n\nVerified upstream results:\n" + dependencyOutput
             }).let { Utf8ByteLength.truncateToCodePoints(it, MAX_AGENT_INPUT_CHARS) }
-            val result = run(node.agentId, conversationId, instruction, config, operationId = plan.id + ":" + node.id)
+            val result = run(node.agentId, conversationId, instruction, config, operationId = AgentPipelinePlanner.operationKey(plan.id, node.id))
             val verification = supervisor.verify(instruction, result.response)
             checkpoints.save(
                 ExecutionCheckpoint(
