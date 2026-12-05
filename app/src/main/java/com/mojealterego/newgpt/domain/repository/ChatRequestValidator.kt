@@ -1,0 +1,21 @@
+package com.mojealterego.newgpt.domain.repository
+
+class ChatInputException(message: String) : IllegalArgumentException(message)
+
+object ChatRequestValidator {
+    const val MAX_PROMPT_BYTES = 128 * 1024
+    const val MAX_CONVERSATION_ID_CHARS = 128
+    const val MAX_SYSTEM_PROMPT_CHARS = 32_000
+
+    fun validate(conversationId: String, prompt: String, systemPrompt: String? = null) {
+        if (conversationId.isBlank() || conversationId.length > MAX_CONVERSATION_ID_CHARS) {
+            throw ChatInputException("Conversation identifier is invalid.")
+        }
+        if (prompt.isBlank() || prompt.toByteArray(Charsets.UTF_8).size > MAX_PROMPT_BYTES) {
+            throw ChatInputException("Message is blank or exceeds the UTF-8 input limit.")
+        }
+        if (systemPrompt != null && systemPrompt.length > MAX_SYSTEM_PROMPT_CHARS) {
+            throw ChatInputException("Agent system prompt exceeds the input limit.")
+        }
+    }
+}
