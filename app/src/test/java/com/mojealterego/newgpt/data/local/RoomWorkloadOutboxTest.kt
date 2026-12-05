@@ -1,0 +1,129 @@
+package com.mojealterego.newgpt.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadEnqueueResult
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadExecutionMode
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadFailure
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadKind
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadOutboxReplayer
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadRequest
+import com.mojealterego.newgpt.domain.neuromorphic.WorkloadResult
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
+
+@RunWith(RobolectricTestRunner::class)
+class RoomWorkloadOutboxTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val databaseName = "workload-outbox-test-${UUID.randomUUID()}.db"
+    private var database: ChatDatabase? = null
+
+    private fun openDatabase(): ChatDatabase =
+        Room.databaseBuilder(context, ChatDatabase::class.java, databaseName)
+            .addMigrations(
+                ChatDatabase.MIGRATION_1_2,
+                ChatDatabase.MIGRATION_2_3,
+                ChatDatabase.MIGRATION_3_4,
+                ChatDatabase.MIGRATION_4_5,
+                ChatDatabase.MIGRATION_5_6
+            )
+            .build()
+            .also { database = it }
+
+    private fun request(key: String = "outbox-key", payload: String = "payload", attempts: Int = 2) =
+        WorkloadRequest(
+            workloadId = "workload-1",
+            idempotencyKey = key,
+            kind = WorkloadKind.HYPERRAG_INDEX,
+            scopeId = "offline-scope",
+            epoch = 1,
+            mode = WorkloadExecutionMode.STATELESS,
+            payloadUtf8 = payload,
+            budgetMs = 10_000,
+            maxAttempts = attempts
+        )
+
+    @After
+    fun closeAndDeleteDatabase() {
+        database?.close()
+        context.deleteDatabase(databaseName)
+    }
+
+    @Test
+    fun enqueueIsIdempotentAndRejectsChangedFingerprint() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        assertEquals(WorkloadEnqueueResult.ENQUEUED, outbox.enqueue(request(), 1_000))
+        assertEquals(WorkloadEnqueueResult.ALREADY_EXISTS, outbox.enqueue(request(), 1_001))
+        assertEquals(
+            WorkloadEnqueueResult.KEY_CONFLICT,
+            outbox.enqueue(request(payload = "changed"), 1_002)
+        )
+        assertEquals(1, outbox.queuedCount())
+    }
+
+    @Test
+    fun leasesPreventConcurrentClaimsAndExpiredLeaseCanBeRecovered() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        outbox.enqueue(request(), 10_000)
+        val first = outbox.claimNext(10_000, 1_000)
+        assertNotNull(first)
+        assertNull(outbox.claimNext(10_500, 1_000))
+
+        val recovered = outbox.claimNext(11_000, 1_000)
+        assertNotNull(recovered)
+        assertTrue(recovered!!.attempt > first!!.attempt)
+        assertFalse(outbox.complete(first))
+        assertTrue(outbox.complete(recovered))
+        assertEquals(0, outbox.queuedCount())
+    }
+
+    @Test
+    fun replayCompletesSuccessfulWorkAndPersistsRetryUntilDeadLetter() = runBlocking {
+        val db = openDatabase()
+        val outbox = RoomWorkloadOutbox(db)
+        val successCalls = AtomicInteger()
+        outbox.enqueue(request(key = "success-key"), 10_000)
+        val successReplayer = WorkloadOutboxReplayer(outbox) { _, _ ->
+            successCalls.incrementAndGet()
+            WorkloadResult.Success("indexed", 7)
+        }
+        val completed = successReplayer.replayBatch(maxItems = 4, clock = { 10_000 })
+        assertEquals(1, completed.completed)
+        assertEquals(1, successCalls.get())
+        assertEquals(0, outbox.queuedCount())
+
+        outbox.enqueue(request(key = "retry-key", attempts = 2), 20_000)
+        val retryReplayer = WorkloadOutboxReplayer(outbox) { _, _ ->
+            WorkloadResult.Failure(WorkloadFailure.TRANSIENT, "offline", true, 1)
+        }
+        val first = retryReplayer.replayBatch(maxItems = 1, clock = { 20_000 })
+        assertEquals(1, first.deferred)
+        assertEquals(1, outbox.queuedCount())
+        val second = retryReplayer.replayBatch(maxItems = 1, clock = { 21_000 })
+        assertEquals(1, second.dead)
+        assertEquals(0, outbox.queuedCount())
+        assertEquals(1, outbox.deadCount())
+    }
+
+    @Test
+    fun cancellationReleasesLeaseForImmediateRecovery() = runBlocking {
+        val outbox = RoomWorkloadOutbox(openDatabase())
+        outbox.enqueue(request(), 5_000)
+        val lease = outbox.claimNext(5_000, 30_000)!!
+        assertTrue(outbox.release(lease, 5_001))
+        val next = outbox.claimNext(5_001, 30_000)
+        assertNotNull(next)
+        assertEquals(lease.attempt + 1, next!!.attempt)
+    }
+}
