@@ -35,6 +35,8 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 
 ## Punkt 2 — Audyt bazowy aplikacji i kontraktów domenowych
 
+**Agent DAG — izolacja kontekstu i budżety:** executor otrzymuje teraz wyłącznie wyniki jawnych zależności (zamiast wszystkich wcześniejszych, w tym niezależnych węzłów). Dodano limity UTF-8 wejścia per-node/plan, output per-node/plan i sumaryczny payload zależności; błędy executorów nie zapisują surowych message/exception (mogły zawierać prompt/sekrety). Regresje sprawdzają brak przecieku wyników niezależnego node, output ponad limit i wejście wielobajtowe (`27bcdce`, `7d9f512`, `e837e2e`).
+
 **Audyt kontraktu agent DAG (praca rozpoczęta w punkcie 2):** zastąpiono rekurencyjne wykrywanie cykli algorytmem Kahn O(V+E), dodano jawne limity registry/ID/handoff/tools/skills oraz kontrolę duplikatów/self-handoff. Regresje obejmują 3000-węzłowy cykl bez rekurencji i registry ponad limit (`739dfd1`, `1d21d93`).
 
 **Rozszerzenie walidacji danych trwałych:** `validateGraph` sprawdza również długości nazw, opisów, system promptów oraz deklaracji tools/skills przed budową grafu. Dodano regresję dla promptu ponad 32 KiB (`7fab486`, `86451cf`). Kopię aktualnego algorytmu wraz z kontraktem modelu skompilowano lokalnie `kotlinc 1.9.0` i uruchomiono harness: PASS dla 3000-węzłowego cyklu, 3000-węzłowego DAG, duplikatu krawędzi, limitu registry i promptu ponad limit. To walidacja izolowana, nie wynik Gradle ani pełnego repo; nie oznaczono etapu jako PASS.
