@@ -38,7 +38,7 @@ To explicitly opt in to installing a debug APK on a connected device:
 python3 tools/internal-ci/runner.py --deploy-device
 ```
 
-Device deployment is skipped by default and only reaches its deployment adapter if all earlier pipeline actions pass. Because Android contract simulations can PASS without compiling Android, the deployment adapter independently requires the real Gradle executable and Android SDK, runs a fresh offline `assembleDebug`, verifies that the APK was produced or updated during that build and is a valid ZIP containing `AndroidManifest.xml`, and only then invokes `adb install -r`. A stale APK cannot be installed merely because the simulated validation passed.
+Device deployment is skipped by default and only reaches its deployment adapter if all earlier pipeline actions pass. Because Android contract simulations can PASS without compiling Android, the deployment adapter independently requires the real Gradle executable and Android SDK, runs a fresh offline `assembleDebug`, verifies that the APK was produced or updated during that build and is a bounded ZIP (≤512 MiB, ≤100k entries, ≤1.5 GiB expanded data) with exactly one bounded `AndroidManifest.xml`, and only then invokes `adb install -r`. A stale APK cannot be installed merely because the simulated validation passed.
 
 ## Result contract
 
