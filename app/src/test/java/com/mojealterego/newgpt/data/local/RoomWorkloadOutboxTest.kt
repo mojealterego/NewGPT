@@ -62,8 +62,10 @@ class RoomWorkloadOutboxTest {
 
     @Test
     fun enqueueIsIdempotentAndRejectsChangedFingerprint() = runBlocking {
-        val outbox = RoomWorkloadOutbox(openDatabase())
+        val db = openDatabase()
+        val outbox = RoomWorkloadOutbox(db)
         assertEquals(WorkloadEnqueueResult.ENQUEUED, outbox.enqueue(request(), 1_000))
+        assertEquals(7L, db.workloadOutboxDao().find("offline-scope", 1, "outbox-key")?.payloadBytes)
         assertEquals(WorkloadEnqueueResult.ALREADY_EXISTS, outbox.enqueue(request(), 1_001))
         assertEquals(
             WorkloadEnqueueResult.KEY_CONFLICT,
