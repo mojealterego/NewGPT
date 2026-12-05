@@ -85,16 +85,18 @@ interface WorkloadOutboxDao {
     suspend fun deadCount(): Int
 
     @Query(
-        "UPDATE workload_outbox SET status = 'DEAD', leaseToken = NULL, " +
-            "leaseUntilEpochMs = 0, lastFailure = 'LEASE_EXPIRED_MAX_ATTEMPTS' " +
+        "UPDATE workload_outbox SET status = 'DEAD', leaseToken = NULL, payloadUtf8 = '', " +
+            "payloadBytes = 0, leaseUntilEpochMs = 0, " +
+            "lastFailure = 'LEASE_EXPIRED_MAX_ATTEMPTS' " +
             "WHERE status = 'QUEUED' AND attemptCount >= maxAttempts " +
             "AND availableAtEpochMs <= :now AND (leaseToken IS NULL OR leaseUntilEpochMs <= :now)"
     )
     suspend fun deadLetterExhausted(now: Long): Int
 
     @Query(
-        "UPDATE workload_outbox SET status = 'DEAD', leaseToken = NULL, " +
-            "leaseUntilEpochMs = 0, lastFailure = 'INVALID_PERSISTED_REQUEST' " +
+        "UPDATE workload_outbox SET status = 'DEAD', leaseToken = NULL, payloadUtf8 = '', " +
+            "payloadBytes = 0, leaseUntilEpochMs = 0, " +
+            "lastFailure = 'INVALID_PERSISTED_REQUEST' " +
             "WHERE scopeId = :scope AND epoch = :epoch AND idempotencyKey = :key"
     )
     suspend fun deadLetterInvalid(scope: String, epoch: Long, key: String): Int
@@ -123,6 +125,8 @@ interface WorkloadOutboxDao {
 
     @Query(
         "UPDATE workload_outbox SET status = :status, availableAtEpochMs = :retryAt, " +
+            "payloadUtf8 = CASE WHEN :status = 'DEAD' THEN '' ELSE payloadUtf8 END, " +
+            "payloadBytes = CASE WHEN :status = 'DEAD' THEN 0 ELSE payloadBytes END, " +
             "leaseToken = NULL, leaseUntilEpochMs = 0, lastFailure = :failure " +
             "WHERE scopeId = :scope AND epoch = :epoch AND idempotencyKey = :key " +
             "AND leaseToken = :token"
