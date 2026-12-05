@@ -355,3 +355,5 @@ Realizacja liniowa: zamykamy etap i jego kryteria akceptacji przed rozpoczęciem
 **Settings error-state/privacy correction:** RAG clear now reports failures instead of escaping the coroutine; RAG/GGUF/HF UI errors use fixed safe messages (avoid surfacing provider URLs or local paths), and HF selection update is included in the guarded result (`bdac391`).
 
 **Local model registry lookup CPU bound:** explicit ID/capability length limits now precede regex and map operations; oversized remove/search inputs short-circuit (`57f122c`).
+
+**Local model registry bound tests:** added invalid overlength model ID/capability and oversized capability lookup/removal regressions (`64e02c8`).
