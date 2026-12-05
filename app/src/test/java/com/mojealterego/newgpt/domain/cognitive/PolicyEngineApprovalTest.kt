@@ -31,6 +31,10 @@ class PolicyEngineApprovalTest {
         assertFalse(engine.evaluate(network).allowed)
         assertTrue(engine.evaluate(network, explicitApproval = true).allowed)
         assertTrue(engine.evaluate(network, trustedContext = true).allowed)
+        val metadataOptOutNetwork = tool(AgentTool.Capability.NETWORK, requiresApproval = false)
+        assertFalse(engine.evaluate(metadataOptOutNetwork).allowed)
+        assertTrue(engine.evaluate(metadataOptOutNetwork, trustedContext = true).allowed)
+        assertTrue(engine.evaluate(metadataOptOutNetwork, explicitApproval = true).allowed)
     }
 
     @Test
