@@ -124,6 +124,17 @@ class RunnerContractTests(unittest.TestCase):
         self.assertEqual(summary["failed"], 1)
         self.assertEqual(summary["invalid"], 1)
 
+    def test_summary_rejects_non_string_and_unhashable_statuses(self):
+        for malformed in (None, 7, [], {}, ["PASS"]):
+            with self.subTest(status=malformed):
+                summary = runner.summarize([
+                    {"status": "PASS"},
+                    {"status": malformed},
+                ])
+                self.assertEqual(summary["result"], "FAIL")
+                self.assertEqual(summary["invalid"], 1)
+                self.assertEqual(summary["failed"], 1)
+
     def test_atomic_report_persistence_is_safe_for_concurrent_writers(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             report_dir = Path(temp)
