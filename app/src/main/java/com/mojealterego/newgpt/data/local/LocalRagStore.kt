@@ -64,7 +64,10 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
     private fun save(items: List<RagDocument>) {
         file.parentFile?.mkdirs()
         var retained = items.takeLast(MAX_DOCUMENTS).map { doc ->
-            doc.copy(\n                name = Utf8ByteLength.truncateToCodePoints(doc.name, MAX_NAME_CHARS),\n                text = Utf8ByteLength.truncateToCodePoints(doc.text, MAX_DOCUMENT_CHARS)\n            )
+            doc.copy(
+                name = Utf8ByteLength.truncateToCodePoints(doc.name, MAX_NAME_CHARS),
+                text = Utf8ByteLength.truncateToCodePoints(doc.text, MAX_DOCUMENT_CHARS)
+            )
         }
         var encoded = json.encodeToString(retained)
         while (encoded.toByteArray(Charsets.UTF_8).size > MAX_FILE_BYTES && retained.size > 1) {
@@ -89,8 +92,10 @@ class LocalRagStore @Inject constructor(@ApplicationContext private val context:
     }
 
     suspend fun importUri(uri: Uri): String = withContext(Dispatchers.IO) {
-        val name = (uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "document" } ?: "document")
-            .take(MAX_NAME_CHARS)
+        val name = Utf8ByteLength.truncateToCodePoints(
+            uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "document" } ?: "document",
+            MAX_NAME_CHARS
+        )
         val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Document stream unavailable.")
         val text = input.bufferedReader().use { reader ->
             val result = StringBuilder()
