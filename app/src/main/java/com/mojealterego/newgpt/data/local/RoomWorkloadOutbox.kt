@@ -145,6 +145,7 @@ interface WorkloadOutboxDao {
 
     @Query(
         "UPDATE workload_outbox SET leaseToken = NULL, leaseUntilEpochMs = 0, " +
+            "attemptCount = CASE WHEN attemptCount > 0 THEN attemptCount - 1 ELSE 0 END, " +
             "availableAtEpochMs = :now WHERE scopeId = :scope AND epoch = :epoch " +
             "AND idempotencyKey = :key AND leaseToken = :token"
     )
