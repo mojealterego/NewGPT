@@ -42,6 +42,27 @@ data class AgentsUiState(
         get() = agents.firstOrNull { it.id == selectedAgentId }
 }
 
+
+internal fun pipelineOperationState(report: ExecutionReport): AgentOperationUiState {
+    val succeeded = report.results.count { it.status == AgentNodeStatus.SUCCEEDED }
+    val failed = report.results.size - succeeded
+    return when {
+        report.results.isEmpty() -> AgentOperationUiState(
+            AgentOperationStatus.EMPTY, "Pipeline nie zawiera węzłów.", report
+        )
+        report.success -> AgentOperationUiState(
+            AgentOperationStatus.SUCCESS,
+            "Pipeline zakończony: $succeeded/${report.results.size} agentów.",
+            report
+        )
+        else -> AgentOperationUiState(
+            AgentOperationStatus.ERROR,
+            "Pipeline zakończony z błędami: $succeeded sukcesów, $failed nieukończonych.",
+            report
+        )
+    }
+}
+
 @HiltViewModel
 class AgentsViewModel @Inject constructor(
     private val agentRepository: AgentRepository,
@@ -116,23 +137,7 @@ class AgentsViewModel @Inject constructor(
                     text.trim(),
                     settings.config.value
                 )
-                val succeeded = report.results.count { it.status == AgentNodeStatus.SUCCEEDED }
-                val failed = report.results.size - succeeded
-                operation.value = when {
-                    report.results.isEmpty() -> AgentOperationUiState(
-                        AgentOperationStatus.EMPTY, "Pipeline nie zawiera węzłów.", report
-                    )
-                    report.success -> AgentOperationUiState(
-                        AgentOperationStatus.SUCCESS,
-                        "Pipeline zakończony: $succeeded/${report.results.size} agentów.",
-                        report
-                    )
-                    else -> AgentOperationUiState(
-                        AgentOperationStatus.ERROR,
-                        "Pipeline zakończony z błędami: $succeeded sukcesów, $failed nieukończonych.",
-                        report
-                    )
-                }
+                operation.value = pipelineOperationState(report)
             } catch (cancelled: CancellationException) {
                 operation.value = AgentOperationUiState(AgentOperationStatus.CANCELLED, "Pipeline został anulowany.")
                 throw cancelled
