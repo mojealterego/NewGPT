@@ -227,7 +227,7 @@ class RoomWorkloadIdempotencyLedgerTest {
     @Test
     fun redactsCredentialValuesBeforePersistingFailureMessages() = runBlocking {
         val db = openDatabase()
-        val message = "client_secret=\"quoted value with spaces\" Bearer live-token-value"
+        val message = "client_secret=\"quoted value with spaces\" Bearer live-token-value authorization: Bearer nested-auth-token"
         val first = RoomWorkloadIdempotencyLedger(db).executeOnce(
             "redaction-scope", 1, "redaction-key", "fp"
         ) {
@@ -236,6 +236,7 @@ class RoomWorkloadIdempotencyLedgerTest {
 
         assertFalse(first.safeMessage.contains("quoted value with spaces"))
         assertFalse(first.safeMessage.contains("live-token-value"))
+        assertFalse(first.safeMessage.contains("nested-auth-token"))
         assertTrue(first.safeMessage.contains("[REDACTED]"))
     }
 
