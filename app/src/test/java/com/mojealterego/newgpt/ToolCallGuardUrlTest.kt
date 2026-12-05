@@ -73,7 +73,8 @@ class ToolCallGuardUrlTest {
             "https://[2001:20::1]/",
             "https://[2001:30::1]/",
             "https://[2001:200::1]/",
-            "https://[2001:300::1]/"
+            "https://[2001:300::1]/",
+            "https://[2001:1000::1]/"
         ).forEach { url ->
             assertTrue("Expected globally reachable: $url", guard.validateHttpUrl(url).isSuccess)
         }
