@@ -482,6 +482,28 @@ class RunnerContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 runner.load_config(config)
 
+    def test_config_action_names_are_bounded_and_secret_redacted(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            config = Path(temp) / "actions.json"
+            config.write_text(json.dumps({"actions": [{
+                "id": "safe-name", "name": "build credential-value-xyz",
+                "command": ["python3"],
+            }]}), encoding="utf-8")
+            with patch.dict(os.environ, {"BUILD_SECRET": "credential-value-xyz"}):
+                actions = runner.load_config(config)
+            self.assertNotIn("credential-value-xyz", actions[0]["name"])
+            self.assertIn("[REDACTED]", actions[0]["name"])
+
+    def test_config_rejects_control_or_unbounded_action_names(self):
+        with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
+            config = Path(temp) / "actions.json"
+            for name in ("bad\\nname", "x" * 161, 17):
+                config.write_text(json.dumps({"actions": [{
+                    "id": "invalid-name", "name": name, "command": ["python3"],
+                }]}), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    runner.load_config(config)
+
     def test_duplicate_ids_and_invalid_timeout_are_rejected(self):
         with tempfile.TemporaryDirectory(dir=runner.ROOT) as temp:
             config = Path(temp) / "actions.json"
