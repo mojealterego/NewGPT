@@ -15,7 +15,7 @@ class ExecutionAuditTest {
             action = "x".repeat(100),
             capability = "c".repeat(300),
             decision = "d".repeat(100),
-            detail = "token=alpha-secret password=\\"private phrase\\" Bearer eyJhbGciOiJIUzI1NiJ9 " + "z".repeat(1_000),
+            detail = "token=alpha-secret password=\"private phrase\" Bearer eyJhbGciOiJIUzI1NiJ9 " + "z".repeat(1_000),
             timestamp = -1L
         ))
         val event = audit.recent().single()
