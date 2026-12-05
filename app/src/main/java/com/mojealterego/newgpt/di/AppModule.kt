@@ -8,6 +8,8 @@ import com.mojealterego.newgpt.data.local.MessageDao
 import com.mojealterego.newgpt.data.local.RoomWorkloadIdempotencyLedger
 import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.data.repository.ChatRepositoryImpl
+import com.mojealterego.newgpt.data.remote.SystemPublicAddressResolver
+import com.mojealterego.newgpt.domain.cognitive.PublicAddressResolver
 import com.mojealterego.newgpt.domain.agent.AgentRepository
 import com.mojealterego.newgpt.domain.neuromorphic.WorkloadIdempotencyLedger
 import com.mojealterego.newgpt.domain.repository.ChatRepository
@@ -27,6 +29,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
+    @Provides @Singleton
+    fun providePublicAddressResolver(implementation: SystemPublicAddressResolver): PublicAddressResolver =
+        implementation
+
     @Provides @Singleton
     fun provideHttpClient(): HttpClient = HttpClient(OkHttp) {
         followRedirects = false
