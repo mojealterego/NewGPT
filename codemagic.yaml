@@ -13,7 +13,7 @@ workflows:
     triggering:
       events:
         - push
-      - pull_request
+        - pull_request
       branch_patterns:
         - pattern: main
           include: true
@@ -31,7 +31,7 @@ workflows:
           "$SDKMANAGER" --install \
             "platforms;android-$ANDROID_COMPILE_SDK" \
             "build-tools;$ANDROID_BUILD_TOOLS" \
-            "ndk;$ANDROID_NDK_VERSION" \
+            "ndk;29.0.13113456" \
             "cmake;3.31.6"
       - name: Install pinned Gradle with checksum verification
         script: |
@@ -61,13 +61,13 @@ workflows:
           APK="$CM_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           shasum -a 256 "$APK" | tee "$CM_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk.sha256"
-      - name: Run repository internal validation
+      - name: Execute full repository internal CI
         script: |
           set -euo pipefail
-          python3 tools/internal-ci/runner.py --help
+          python3 tools/internal-ci/runner.py
     artifacts:
       - app/build/outputs/apk/debug/*.apk
       - app/build/outputs/apk/debug/*.sha256
       - app/build/reports/tests/**/*.html
       - app/build/test-results/**/*.xml
-      - tools/internal-ci/reports/**/*.json
+      - .internal-ci/reports/**/*.json
