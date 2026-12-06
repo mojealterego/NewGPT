@@ -17,12 +17,15 @@ jobs:
   unit-tests:
     name: Android JVM unit and contract tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - name: Run internal CI runner contract tests
         run: python3 -m unittest discover -s tools/internal-ci/tests -v
+
+      - name: Run internal CI runner
+        run: python3 tools/internal-ci/runner.py
 
       - uses: actions/setup-java@v4
         with:
@@ -42,11 +45,39 @@ jobs:
       - name: Run JVM unit, dispatcher, adapter and contract tests
         run: gradle --no-daemon --stacktrace testDebugUnitTest
 
-      - name: Upload JUnit reports for diagnosis
+      - name: Assemble debug APK
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Build debug Android App Bundle
+        run: gradle --no-daemon --stacktrace bundleDebug
+
+      - name: Verify APK and calculate SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          sha256sum "$APK" | tee "$APK.sha256"
+
+      - name: Upload APK, AAB and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: NewGPT-Android-\${{ github.run_number }}
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
+            app/build/outputs/bundle/debug/app-debug.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload JUnit and Gradle reports for diagnosis
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: NewGPT-unit-test-reports-${{ github.run_number }}
-          path: app/build/test-results/testDebugUnitTest/
+          name: NewGPT-test-reports-\${{ github.run_number }}
+          path: |
+            app/build/test-results/testDebugUnitTest/
+            app/build/reports/tests/
+            .internal-ci/reports/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
