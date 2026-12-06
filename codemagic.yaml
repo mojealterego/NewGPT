@@ -1,0 +1,73 @@
+workflows:
+  newgpt-android-apk:
+    name: NewGPT Android APK (main)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+      ndk: 29.0.13113456
+      vars:
+        ANDROID_COMPILE_SDK: "36"
+        ANDROID_BUILD_TOOLS: "36.0.0"
+        GRADLE_VERSION: "8.13"
+    triggering:
+      events:
+        - push
+      - pull_request
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    scripts:
+      - name: Install required Android SDK components
+        script: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" --install \
+            "platforms;android-$ANDROID_COMPILE_SDK" \
+            "build-tools;$ANDROID_BUILD_TOOLS" \
+            "ndk;$ANDROID_NDK_VERSION" \
+            "cmake;3.31.6"
+      - name: Install pinned Gradle with checksum verification
+        script: |
+          set -euo pipefail
+          cd "$CM_BUILD_DIR"
+          DIST="gradle-$GRADLE_VERSION-bin.zip"
+          curl --fail --location --silent --show-error "https://services.gradle.org/distributions/$DIST" --output "$DIST"
+          curl --fail --location --silent --show-error "https://services.gradle.org/distributions/$DIST.sha256" --output "$DIST.sha256"
+          EXPECTED="$(tr -d '[:space:]' < "$DIST.sha256")"
+          ACTUAL="$(sha256sum "$DIST" | cut -d ' ' -f 1)"
+          test "$EXPECTED" = "$ACTUAL"
+          unzip -q "$DIST" -d "$CM_BUILD_DIR/.codemagic-gradle"
+          echo "GRADLE_HOME=$CM_BUILD_DIR/.codemagic-gradle/gradle-$GRADLE_VERSION" >> "$CM_ENV"
+          echo "PATH=$CM_BUILD_DIR/.codemagic-gradle/gradle-$GRADLE_VERSION/bin:$PATH" >> "$CM_ENV"
+      - name: Configure Android SDK path
+        script: |
+          set -euo pipefail
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+      - name: Run JVM unit tests
+        script: |
+          set -euo pipefail
+          gradle --no-daemon testDebugUnitTest
+      - name: Build installable debug APK
+        script: |
+          set -euo pipefail
+          gradle --no-daemon assembleDebug
+          APK="$CM_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          shasum -a 256 "$APK" | tee "$CM_BUILD_DIR/app/build/outputs/apk/debug/app-debug.apk.sha256"
+      - name: Run repository internal validation
+        script: |
+          set -euo pipefail
+          python3 tools/internal-ci/runner.py --help
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
+      - app/build/outputs/apk/debug/*.sha256
+      - app/build/reports/tests/**/*.html
+      - app/build/test-results/**/*.xml
+      - tools/internal-ci/reports/**/*.json
