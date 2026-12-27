@@ -95,8 +95,7 @@ class WorkspaceMcpGateway @Inject constructor(
         arguments: JsonObject,
         confirmationGranted: Boolean
     ): JsonObject = mutex.withLock {
-        require(confirmationGranted) { "Explicit user approval is required for MCP tool execution." }
-        require(name in discoveredTools) { "MCP tool is not in the current discovered tool set." }
+        McpToolInvocationPolicy.requireAllowed(name, discoveredTools.keys, confirmationGranted)
         val active = client ?: throw McpProtocolException("MCP server is not connected.")
         active.callTool(name, arguments)
     }
@@ -106,5 +105,13 @@ class WorkspaceMcpGateway @Inject constructor(
         client = null
         discoveredTools = emptyMap()
         mutableState.value = McpConnectionState.Idle
+    }
+}
+
+/** Pure fail-closed authorization gate shared by the gateway and its tests. */
+object McpToolInvocationPolicy {
+    fun requireAllowed(name: String, discoveredNames: Set<String>, confirmationGranted: Boolean) {
+        require(name in discoveredNames) { "MCP tool is not in the current discovered tool set." }
+        require(confirmationGranted) { "Explicit user approval is required for MCP tool execution." }
     }
 }
