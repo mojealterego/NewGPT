@@ -51,6 +51,7 @@ object AgentToolCatalog {
         AgentTool("accessibility", "Android UI", "Planowanie działań na interfejsie Androida.", AgentTool.Capability.ANDROID_UI),
         AgentTool("notifications", "Notifications", "Praca z powiadomieniami urządzenia.", AgentTool.Capability.NOTIFICATIONS),
         AgentTool("connected-apps", "Connected Apps", "Orkiestracja połączonych aplikacji przez AppFunctions, API, Intents i kontrolowane UI.", AgentTool.Capability.CONNECTED_APPS),
+        AgentTool("workspace-mcp", "Workspace MCP", "Wywoływanie narzędzi z aktualnie połączonego serwera MCP; każde wywołanie wymaga jawnej zgody.", AgentTool.Capability.CONNECTED_APPS),
         AgentTool("browser", "Browser", "Kontrolowany dostęp do stron i formularzy.", AgentTool.Capability.NETWORK),
         AgentTool("memory", "Memory", "Zarządzanie trwałym kontekstem użytkownika.", AgentTool.Capability.FILE_SYSTEM),
         AgentTool("translation", "Translation", "Tłumaczenie i lokalizacja treści.", AgentTool.Capability.NETWORK)
