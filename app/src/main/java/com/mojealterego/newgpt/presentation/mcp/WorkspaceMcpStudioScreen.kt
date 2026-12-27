@@ -169,7 +169,6 @@ fun WorkspaceMcpStudioScreen(
                     onValueChange = { endpoint = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("HTTPS MCP endpoint") },
-                    placeholder = { Text("https://workspace.example.com/mcp") },
                     singleLine = true
                 )
             }
