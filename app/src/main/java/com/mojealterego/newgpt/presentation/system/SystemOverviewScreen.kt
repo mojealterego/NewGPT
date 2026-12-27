@@ -73,7 +73,7 @@ SystemDomain("28","Web / Research","IMPLEMENTED","Web access service and researc
 SystemDomain("29","OSINT","PARTIAL","Research capabilities are available; dedicated OSINT workflow remains bounded."),
 SystemDomain("30","Code Studio","PARTIAL","Coder agent and App Builder contracts; full in-app compiler loop is not complete."),
 SystemDomain("31","Agent Studio","IMPLEMENTED","Agent Builder with local persistent definitions and handoffs."),
-SystemDomain("32","MCP Studio","PARTIAL","Transport foundation exists; endpoint setup, tool approval and connection UI remain."),
+SystemDomain("32","MCP Studio","PARTIAL","Initial endpoint/token setup, connection-state and tool-discovery UI; OAuth and approval workflows remain."),
 SystemDomain("33","Workflow Studio","PARTIAL","DAG scheduler and handoff workflow primitives."),
 SystemDomain("34","AI App Factory","PARTIAL","Production specification generator and AppFactory engine foundation."),
 SystemDomain("35","Game Factory","PLANNED","Dedicated game-generation pipeline not yet integrated."),
