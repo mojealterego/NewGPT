@@ -4,7 +4,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readAvailable
+import java.io.ByteArrayOutputStream
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
@@ -171,7 +173,7 @@ class WorkspaceMcpClient(
                 throw McpProtocolException("MCP response exceeded the configured limit.")
             }
         }
-        val body = response.bodyAsText()
+        val body = readBodyBounded(response)
         if (!expectJsonResponse) return buildJsonObject {}
         if (body.toByteArray(Charsets.UTF_8).size > McpProtocol.MAX_RESPONSE_BYTES) {
             throw McpProtocolException("MCP response exceeded the configured limit.")
@@ -184,6 +186,33 @@ class WorkspaceMcpClient(
         val actualId = message["id"]?.jsonPrimitive?.content
         if (responseId != actualId) throw McpProtocolException("MCP response ID mismatch.")
         return message
+    }
+
+    /**
+     * Reads in fixed chunks and refuses the first byte beyond the limit.
+     * This keeps chunked/SSE responses bounded before full materialization.
+     */
+    private suspend fun readBodyBounded(response: io.ktor.client.statement.HttpResponse): String {
+        val channel = response.bodyAsChannel()
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(McpProtocol.READ_BUFFER_BYTES)
+        var total = 0
+        try {
+            while (true) {
+                val count = channel.readAvailable(buffer, 0, buffer.size)
+                if (count < 0) break
+                if (count == 0) continue
+                total += count
+                if (total > McpProtocol.MAX_RESPONSE_BYTES) {
+                    channel.cancel()
+                    throw McpProtocolException("MCP response exceeded the configured limit.")
+                }
+                output.write(buffer, 0, count)
+            }
+            return output.toByteArray().toString(Charsets.UTF_8)
+        } finally {
+            channel.cancel()
+        }
     }
 }
 
@@ -201,6 +230,7 @@ object McpProtocol {
     const val MAX_TOOL_DESCRIPTION_CHARS = 2_048
     const val MAX_ARGUMENT_BYTES = 64 * 1024
     const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+    const val READ_BUFFER_BYTES = 8 * 1024
     const val MAX_TOKEN_CHARS = 8_192
     const val MAX_SESSION_ID_CHARS = 512
 }
