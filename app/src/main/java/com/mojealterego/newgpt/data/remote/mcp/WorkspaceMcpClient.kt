@@ -194,15 +194,15 @@ class WorkspaceMcpClient(
             response.bodyAsChannel().cancel()
             return buildJsonObject {}
         }
-        val expectedId = request["id"]?.jsonPrimitive?.content
+        val expectedId = request["id"]
             ?: throw McpProtocolException("MCP request omitted its JSON-RPC ID.")
         val body = readBodyBounded(response, expectedId)
         val message = McpSseDecoder.decode(body, json)
         if (message["jsonrpc"]?.jsonPrimitive?.content != "2.0") {
             throw McpProtocolException("MCP server returned an unsupported JSON-RPC version.")
         }
-        val responseId = request["id"]?.jsonPrimitive?.content
-        val actualId = message["id"]?.jsonPrimitive?.content
+        val responseId = request["id"]
+        val actualId = message["id"]
         if (responseId != actualId) throw McpProtocolException("MCP response ID mismatch.")
         return message
     }
@@ -213,7 +213,7 @@ class WorkspaceMcpClient(
      */
     private suspend fun readBodyBounded(
         response: io.ktor.client.statement.HttpResponse,
-        expectedId: String
+        expectedId: JsonElement
     ): String {
         val channel = response.bodyAsChannel()
         val isSse = response.headers[HttpHeaders.ContentType]
@@ -236,7 +236,7 @@ class WorkspaceMcpClient(
                             dataLines.clear()
                             val candidate = runCatching { json.parseToJsonElement(payload).jsonObject }
                                 .getOrNull()
-                            if (candidate?.get("id")?.jsonPrimitive?.content == expectedId) {
+                            if (candidate?.get("id") == expectedId) {
                                 return payload
                             }
                         }
