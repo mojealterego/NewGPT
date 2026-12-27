@@ -6,6 +6,7 @@ import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.utils.io.readAvailable
+import io.ktor.utils.io.readUTF8Line
 import java.io.ByteArrayOutputStream
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -173,11 +174,13 @@ class WorkspaceMcpClient(
                 throw McpProtocolException("MCP response exceeded the configured limit.")
             }
         }
-        val body = readBodyBounded(response)
-        if (!expectJsonResponse) return buildJsonObject {}
-        if (body.toByteArray(Charsets.UTF_8).size > McpProtocol.MAX_RESPONSE_BYTES) {
-            throw McpProtocolException("MCP response exceeded the configured limit.")
+        if (!expectJsonResponse) {
+            response.bodyAsChannel().cancel()
+            return buildJsonObject {}
         }
+        val expectedId = request["id"]?.jsonPrimitive?.content
+            ?: throw McpProtocolException("MCP request omitted its JSON-RPC ID.")
+        val body = readBodyBounded(response, expectedId)
         val message = McpSseDecoder.decode(body, json)
         if (message["jsonrpc"]?.jsonPrimitive?.content != "2.0") {
             throw McpProtocolException("MCP server returned an unsupported JSON-RPC version.")
@@ -192,19 +195,47 @@ class WorkspaceMcpClient(
      * Reads in fixed chunks and refuses the first byte beyond the limit.
      * This keeps chunked/SSE responses bounded before full materialization.
      */
-    private suspend fun readBodyBounded(response: io.ktor.client.statement.HttpResponse): String {
+    private suspend fun readBodyBounded(
+        response: io.ktor.client.statement.HttpResponse,
+        expectedId: String
+    ): String {
         val channel = response.bodyAsChannel()
+        val isSse = response.headers[HttpHeaders.ContentType]
+            ?.startsWith("text/event-stream", ignoreCase = true) == true
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(McpProtocol.READ_BUFFER_BYTES)
         var total = 0
         try {
+            if (isSse) {
+                val dataLines = mutableListOf<String>()
+                while (true) {
+                    val line = channel.readUTF8Line(McpProtocol.MAX_SSE_LINE_CHARS) ?: break
+                    total += line.toByteArray(Charsets.UTF_8).size + 1
+                    if (total > McpProtocol.MAX_RESPONSE_BYTES) {
+                        throw McpProtocolException("MCP SSE response exceeded the configured limit.")
+                    }
+                    if (line.isEmpty()) {
+                        if (dataLines.isNotEmpty()) {
+                            val payload = dataLines.joinToString("\n")
+                            dataLines.clear()
+                            val candidate = runCatching { json.parseToJsonElement(payload).jsonObject }
+                                .getOrNull()
+                            if (candidate?.get("id")?.jsonPrimitive?.content == expectedId) {
+                                return payload
+                            }
+                        }
+                    } else if (line.startsWith("data:")) {
+                        dataLines += line.removePrefix("data:").removePrefix(" ")
+                    }
+                }
+                throw McpProtocolException("MCP SSE stream ended before the matching response.")
+            }
             while (true) {
                 val count = channel.readAvailable(buffer, 0, buffer.size)
                 if (count < 0) break
                 if (count == 0) continue
                 total += count
                 if (total > McpProtocol.MAX_RESPONSE_BYTES) {
-                    channel.cancel()
                     throw McpProtocolException("MCP response exceeded the configured limit.")
                 }
                 output.write(buffer, 0, count)
@@ -231,6 +262,7 @@ object McpProtocol {
     const val MAX_ARGUMENT_BYTES = 64 * 1024
     const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     const val READ_BUFFER_BYTES = 8 * 1024
+    const val MAX_SSE_LINE_CHARS = 2 * 1024 * 1024
     const val MAX_TOKEN_CHARS = 8_192
     const val MAX_SESSION_ID_CHARS = 512
 }
