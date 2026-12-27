@@ -106,7 +106,7 @@ A manually supplied bearer token is a temporary test hook, not the production au
 
 ## Stage MCP-08 — ChatGPT connection
 
-**Status: EXTERNAL SETUP REQUIRED**
+**Status: BLOCKED — deployment credentials and an eligible ChatGPT workspace are required**
 
 - [ ] Deploy Workspace MCP at a trusted HTTPS endpoint with OAuth 2.1.
 - [ ] Connect it through ChatGPT web's custom MCP server flow or a supported secure tunnel.
@@ -114,7 +114,7 @@ A manually supplied bearer token is a temporary test hook, not the production au
 - [ ] Complete an authenticated read-only smoke test.
 - [ ] Test write operations only with explicit confirmation and non-production data.
 
-ChatGPT mobile does not currently support creating custom MCP connections; use the web workflow. Account/workspace permissions apply.
+OpenAI currently lists custom MCP connections for ChatGPT Business and Enterprise/Edu on web only. The current ChatGPT Go plan is not eligible; this gate remains blocked unless the account is moved to an eligible workspace. ChatGPT mobile does not support creating custom MCP connections.
 
 ## Stage MCP-09 — Verification
 
