@@ -75,6 +75,30 @@ data: {"jsonrpc":"2.0","id":999,"result":{"ignored":true}}
         }
     }
 
+
+    @Test
+    fun rejectsOversizedChunkedResponseBeforeFullMaterialization() = runBlocking {
+        val oversized = "x".repeat(McpProtocol.MAX_RESPONSE_BYTES + 1)
+        val engine = MockEngine {
+            respond(
+                content = ByteReadChannel(oversized),
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "application/json")
+            )
+        }
+        val http = HttpClient(engine)
+        try {
+            val client = WorkspaceMcpClient(
+                http = http,
+                endpoint = "https://workspace.example.com/mcp"
+            ) { null }
+            val error = runCatching { client.initialize() }.exceptionOrNull()
+            assertTrue(error is McpProtocolException)
+        } finally {
+            http.close()
+        }
+    }
+
     @Test
     fun mapsUnauthorizedServerResponseToAuthenticationFailure() = runBlocking {
         val engine = MockEngine {
