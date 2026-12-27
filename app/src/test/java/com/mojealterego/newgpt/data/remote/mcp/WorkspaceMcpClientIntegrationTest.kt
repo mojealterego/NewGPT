@@ -1,0 +1,88 @@
+package com.mojealterego.newgpt.data.remote.mcp
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.buildJsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WorkspaceMcpClientIntegrationTest {
+    @Test
+    fun initializesDiscoversAndInvokesToolOverStreamableHttp() = runBlocking {
+        var requestIndex = 0
+        val engine = MockEngine { request ->
+            val current = requestIndex++
+            if (current >= 2) {
+                assertEquals("fixture-session", request.headers["Mcp-Session-Id"])
+                assertEquals("Bearer fixture-token", request.headers[HttpHeaders.Authorization])
+            }
+            when (current) {
+                0 -> respond(
+                    content = """{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}}}""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(
+                        HttpHeaders.ContentType, "application/json",
+                        "Mcp-Session-Id", "fixture-session"
+                    )
+                )
+                1 -> respond("", status = HttpStatusCode.Accepted)
+                2 -> respond(
+                    content = """{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"search","description":"Search records","inputSchema":{"type":"object","properties":{}}}]}}""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, "application/json")
+                )
+                3 -> respond(
+                    content = """{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"found"}]}}""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, "application/json")
+                )
+                else -> error("Unexpected MCP request.")
+            }
+        }
+        val http = HttpClient(engine)
+        try {
+            val client = WorkspaceMcpClient(
+                http = http,
+                endpoint = "https://workspace.example.com/mcp"
+            ) { "fixture-token" }
+
+            val server = client.initialize()
+            assertEquals("2025-11-25", server.protocolVersion)
+            assertTrue(server.statefulSession)
+
+            val tools = client.listTools()
+            assertEquals(1, tools.size)
+            assertEquals("search", tools.single()["name"].toString().trim('"'))
+
+            val result = client.callTool("search", buildJsonObject {})
+            assertTrue(result.toString().contains("found"))
+            assertEquals(4, requestIndex)
+        } finally {
+            http.close()
+        }
+    }
+
+    @Test
+    fun mapsUnauthorizedServerResponseToAuthenticationFailure() = runBlocking {
+        val engine = MockEngine {
+            respond("unauthorized", status = HttpStatusCode.Unauthorized)
+        }
+        val http = HttpClient(engine)
+        try {
+            val client = WorkspaceMcpClient(
+                http = http,
+                endpoint = "https://workspace.example.com/mcp"
+            ) { null }
+            val error = runCatching { client.initialize() }.exceptionOrNull()
+            assertTrue(error is McpAuthenticationException)
+        } finally {
+            http.close()
+        }
+    }
+}
