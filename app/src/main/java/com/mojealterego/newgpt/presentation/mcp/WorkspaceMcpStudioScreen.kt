@@ -130,6 +130,7 @@ fun WorkspaceMcpStudioScreen(
     var credentialMessage by remember { mutableStateOf("") }
     var credentialError by remember { mutableStateOf(false) }
     var pendingTool by rememberSaveable { mutableStateOf("") }
+    var pendingSchema by rememberSaveable { mutableStateOf("") }
     var argumentsJson by rememberSaveable { mutableStateOf("{}") }
     var showApproval by rememberSaveable { mutableStateOf(false) }
 
@@ -276,6 +277,7 @@ fun WorkspaceMcpStudioScreen(
                             )
                             OutlinedButton(onClick = {
                                 pendingTool = tool.name
+                                pendingSchema = tool.inputSchema.toString().take(4_096)
                                 argumentsJson = "{}"
                                 showApproval = true
                             }) { Text("Testuj z potwierdzeniem") }
@@ -304,6 +306,9 @@ fun WorkspaceMcpStudioScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Narzędzie: $pendingTool")
+                    if (pendingSchema.isNotBlank()) {
+                        Text("Schemat wejścia: $pendingSchema", style = MaterialTheme.typography.bodySmall)
+                    }
                     Text("Wszystkie wywołania wymagają jawnego potwierdzenia. Sprawdź argumenty przed wykonaniem.")
                     OutlinedTextField(
                         value = argumentsJson,
