@@ -14,7 +14,7 @@ import javax.inject.Singleton
 
 @Singleton
 class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
-    companion object { const val MAX_CREATIVE_SECRET_CHARS = 8_192 }
+    companion object { const val MAX_CREATIVE_SECRET_CHARS = 8_192; const val MAX_MCP_TOKEN_CHARS = 8_192 }
     private val masterKey = MasterKey.Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
         .build()
@@ -30,9 +30,11 @@ class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
     private val state = MutableStateFlow(load())
     private val creativeState = MutableStateFlow(loadCreativeCredentials())
     private val canvaState = MutableStateFlow(loadCanvaToken())
+    private val workspaceMcpTokenState = MutableStateFlow(loadWorkspaceMcpToken())
     val config: StateFlow<ProviderConfig> = state.asStateFlow()
     val canvaAccessToken: StateFlow<String> = canvaState.asStateFlow()
     val creativeCredentials: StateFlow<CreativeCredentials> = creativeState.asStateFlow()
+    val workspaceMcpAccessToken: StateFlow<String> = workspaceMcpTokenState.asStateFlow()
 
     private fun loadCreativeCredentials(): CreativeCredentials {
         fun read(key: String): String = runCatching {
@@ -105,6 +107,27 @@ class SecureSettings @Inject constructor(@ApplicationContext context: Context) {
         com.mojealterego.newgpt.domain.model.ProviderConfigValidator.validateCanvaToken(value)
         prefs.edit().putString("canva_access_token", value).apply()
         canvaState.value = value
+    }
+
+
+    private fun loadWorkspaceMcpToken(): String = runCatching {
+        val token = prefs.getString("workspace_mcp_access_token", "") ?: ""
+        validateWorkspaceMcpToken(token)
+        token
+    }.getOrDefault("")
+
+    private fun validateWorkspaceMcpToken(token: String) {
+        require(token.length <= MAX_MCP_TOKEN_CHARS && token.none { it.isISOControl() } &&
+            com.mojealterego.newgpt.domain.util.Utf8ByteLength.countUpTo(
+                token, MAX_MCP_TOKEN_CHARS.toLong()
+            ) != null) { "Workspace MCP access token is invalid or exceeds its safe limit." }
+    }
+
+    /** Stores only a bearer token; OAuth client secrets must never be stored here. */
+    fun updateWorkspaceMcpAccessToken(token: String) {
+        validateWorkspaceMcpToken(token)
+        prefs.edit().putString("workspace_mcp_access_token", token).apply()
+        workspaceMcpTokenState.value = token
     }
 
     data class CreativeCredentials(val elevenLabsKey: String, val xaiKey: String)
