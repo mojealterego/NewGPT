@@ -25,10 +25,16 @@ class WorkspaceMcpClientIntegrationTest {
             }
             when (current) {
                 0 -> respond(
-                    content = """{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}}}""",
+                    content = """event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"tools":{}},"serverInfo":{"name":"fixture","version":"1"}}}
+
+event: message
+data: {"jsonrpc":"2.0","id":999,"result":{"ignored":true}}
+
+""",
                     status = HttpStatusCode.OK,
                     headers = headersOf(
-                        HttpHeaders.ContentType, "application/json",
+                        HttpHeaders.ContentType, "text/event-stream",
                         "Mcp-Session-Id", "fixture-session"
                     )
                 )
