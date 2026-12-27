@@ -75,6 +75,8 @@ class WorkspaceMcpGateway @Inject constructor(
             mutableState.value = McpConnectionState.Error("AUTH_REQUIRED", error.message.orEmpty())
         } catch (error: McpSessionExpiredException) {
             mutableState.value = McpConnectionState.Error("SESSION_EXPIRED", error.message.orEmpty())
+        } catch (error: McpTimeoutException) {
+            mutableState.value = McpConnectionState.Error("TIMEOUT", error.message.orEmpty())
         } catch (error: IllegalArgumentException) {
             mutableState.value = McpConnectionState.Error("INVALID_CONFIGURATION", error.message.orEmpty())
         } catch (error: CancellationException) {
