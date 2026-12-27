@@ -26,7 +26,8 @@ Evidence: upstream repository README, `pyproject.toml`, `server.json`, official 
 - [x] Implement JSON-RPC initialize and initialized notification.
 - [x] Capture MCP session ID and negotiate protocol version.
 - [x] Implement tools/list and tools/call.
-- [x] Decode JSON and SSE response envelopes.
+- [x] Decode JSON responses and consume SSE events until the matching JSON-RPC response ID is received.
+- [x] Enforce a bounded per-request timeout and cancel rejected/oversized response bodies.
 - [x] Validate HTTPS endpoint shape and bound tool/argument/response/token sizes.
 - [x] Reject HTTP auth failures, expired sessions, malformed envelopes and mismatched response IDs.
 - [ ] Execute Android/Kotlin compilation and the full Gradle unit-test suite.
