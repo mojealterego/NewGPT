@@ -166,12 +166,20 @@ class WorkspaceMcpClient(
             if (candidate.length <= McpProtocol.MAX_SESSION_ID_CHARS &&
                 candidate.none(Char::isISOControl)) sessionId = candidate
         }
+        response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { length ->
+            if (length > McpProtocol.MAX_RESPONSE_BYTES) {
+                throw McpProtocolException("MCP response exceeded the configured limit.")
+            }
+        }
         val body = response.bodyAsText()
         if (!expectJsonResponse) return buildJsonObject {}
         if (body.toByteArray(Charsets.UTF_8).size > McpProtocol.MAX_RESPONSE_BYTES) {
             throw McpProtocolException("MCP response exceeded the configured limit.")
         }
         val message = McpSseDecoder.decode(body, json)
+        if (message["jsonrpc"]?.jsonPrimitive?.content != "2.0") {
+            throw McpProtocolException("MCP server returned an unsupported JSON-RPC version.")
+        }
         val responseId = request["id"]?.jsonPrimitive?.content
         val actualId = message["id"]?.jsonPrimitive?.content
         if (responseId != actualId) throw McpProtocolException("MCP response ID mismatch.")
