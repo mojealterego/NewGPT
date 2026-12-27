@@ -1,6 +1,10 @@
 package com.mojealterego.newgpt.data.remote.mcp
 
 import org.junit.Assert.assertEquals
+import com.mojealterego.newgpt.domain.agent.AgentToolCatalog
+import com.mojealterego.newgpt.domain.cognitive.PolicyEngine
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
