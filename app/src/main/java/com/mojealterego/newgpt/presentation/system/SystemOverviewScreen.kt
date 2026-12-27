@@ -51,7 +51,7 @@ SystemDomain("06","Model Router","IMPLEMENTED","Provider-aware routing and local
 SystemDomain("07","Local AI / GGUF","IMPLEMENTED","GGUF import and llama.cpp JNI execution boundary."),
 SystemDomain("08","Cloud AI","IMPLEMENTED","OpenAI, Anthropic, Gemini and OpenAI-compatible strategy layer."),
 SystemDomain("09","Tool Fabric","PARTIAL","Declarative tool catalog and guarded execution boundary."),
-SystemDomain("10","MCP Fabric","PARTIAL","Streamable HTTP client foundation committed; OAuth lifecycle, policy routing and live verification remain."),
+SystemDomain("10","MCP Fabric","PARTIAL","Streamable HTTP client, gateway and approval-required adapter exist; OAuth, Agent Runtime routing and live verification remain."),
 SystemDomain("11","Android Edge Runtime","IMPLEMENTED","Native Android/Compose runtime with local inference boundary."),
 SystemDomain("12","Device Capabilities","PARTIAL","Safe capability contracts exist; device executors are not universally wired."),
 SystemDomain("13","Security / Policy","IMPLEMENTED","Policy engine, tool-call guard and encrypted provider settings."),
