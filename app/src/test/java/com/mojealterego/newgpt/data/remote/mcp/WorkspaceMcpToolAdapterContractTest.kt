@@ -1,0 +1,38 @@
+package com.mojealterego.newgpt.data.remote.mcp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class WorkspaceMcpToolAdapterContractTest {
+    @Test
+    fun decodesOnlyStrictToolNameAndJsonObjectArguments() {
+        val decoded = WorkspaceMcpInvocationCodec.decode(
+            mapOf("tool_name" to "search_gmail_messages", "arguments_json" to """{"query":"is:unread"}""")
+        )
+        assertEquals("search_gmail_messages", decoded.toolName)
+        assertEquals("is:unread", decoded.arguments["query"]?.toString()?.trim('"'))
+    }
+
+    @Test
+    fun rejectsUnknownFieldsInvalidJsonAndOversizedArguments() {
+        assertThrows(IllegalArgumentException::class.java) {
+            WorkspaceMcpInvocationCodec.decode(
+                mapOf("tool_name" to "search", "arguments_json" to "{}", "unexpected" to "x")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WorkspaceMcpInvocationCodec.decode(
+                mapOf("tool_name" to "search", "arguments_json" to "[]")
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            WorkspaceMcpInvocationCodec.decode(
+                mapOf(
+                    "tool_name" to "search",
+                    "arguments_json" to "{\"payload\":\"" + "x".repeat(McpProtocol.MAX_AGENT_ARGUMENT_BYTES) + "\"}"
+                )
+            )
+        }
+    }
+}
