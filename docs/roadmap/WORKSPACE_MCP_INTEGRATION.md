@@ -85,7 +85,8 @@ A manually supplied bearer token is a temporary test hook, not the production au
 - [ ] Add OAuth 2.1 browser/PKCE connect and account identity display.
 - [ ] Persist endpoint configuration and per-tool enable/disable policy.
 - [ ] Add per-tool risk and permission settings.
-- [ ] Add explicit confirmation UI for write/sensitive calls and bind approvals to exact tool arguments.
+- [x] Add an explicit confirmation dialog for manual MCP Studio tool calls.
+- [ ] Bind approvals to user, tool, canonical arguments, expiry and one-time nonce; add per-risk-class write/sensitive policy.
 
 ## Stage MCP-07 — Agent Runtime integration
 
