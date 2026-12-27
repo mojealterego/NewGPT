@@ -126,12 +126,12 @@ fun WorkspaceMcpStudioScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val executionState by viewModel.executionState.collectAsStateWithLifecycle()
     var endpoint by rememberSaveable { mutableStateOf("") }
-    var bearerToken by rememberSaveable { mutableStateOf("") }
+    var bearerToken by remember { mutableStateOf("") }
     var credentialMessage by remember { mutableStateOf("") }
     var credentialError by remember { mutableStateOf(false) }
     var pendingTool by rememberSaveable { mutableStateOf("") }
     var pendingSchema by rememberSaveable { mutableStateOf("") }
-    var argumentsJson by rememberSaveable { mutableStateOf("{}") }
+    var argumentsJson by remember { mutableStateOf("{}") }
     var showApproval by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
