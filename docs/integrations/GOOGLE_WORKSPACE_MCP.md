@@ -69,6 +69,10 @@ The Android app connects to the same HTTPS endpoint through the Streamable HTTP 
 Committed foundation:
 - `data/remote/mcp/WorkspaceMcpClient.kt`: initialize, negotiated protocol version, session header, JSON-RPC requests, tools/list, tools/call, JSON and SSE response decoding, bounded payloads and explicit auth/session failures.
 - `data/remote/mcp/WorkspaceMcpClientFactory.kt`: injectable factory using the app's shared Ktor HTTP client.
+- `data/remote/mcp/WorkspaceMcpGateway.kt`: connection states, per-session tool catalog and fail-closed invocation gate.
+- `data/remote/mcp/WorkspaceMcpToolAdapter.kt`: strict JSON argument codec and adapter registered through `ToolExecutionGateway`.
+- `presentation/mcp/WorkspaceMcpStudioScreen.kt`: endpoint/token setup, tool discovery and explicit confirmation dialog for manual test calls.
+- `domain/agent/AgentTool.kt`: approval-required `workspace-mcp` capability.
 - `SecureSettings.workspaceMcpAccessToken`: bearer-token storage through the existing encrypted preferences boundary.
 - `WorkspaceMcpClientContractTest.kt`: endpoint, JSON/SSE decoder and bounds contract tests.
 
