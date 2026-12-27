@@ -92,7 +92,7 @@ Tool invocation must be mediated by the NewGPT capability/policy layer. A tool d
 - Use the minimum Google OAuth scopes and expose only required MCP tools.
 - Treat email, documents, events and tool output as untrusted content. Prompt injection in Workspace content must not change system policy or authorize another tool call.
 - Require explicit approval for send, delete, share, publish, permission-change and other consequential operations.
-- Bound tool count, argument size, response size, tool-name length and token length.
+- Bound tool count, argument size, tool-name length and token length. The current response-size guard checks Content-Length before reading and checks the decoded body after materialization; chunked responses can still allocate before the post-read guard. A bounded streaming channel reader is a production acceptance requirement.
 - Do not log authorization headers, tokens, message bodies, attachment content or raw tool arguments.
 - Do not follow redirects to a different host. The Android shared HTTP client disables redirects and uses the existing public-address DNS guard.
 - Do not claim that a discovered tool is available until authentication and an actual call have succeeded.
