@@ -89,12 +89,16 @@ A manually supplied bearer token is a temporary test hook, not the production au
 
 ## Stage MCP-07 — Agent Runtime integration
 
-**Status: NOT IMPLEMENTED**
+**Status: PARTIAL — audited adapter registration committed**
 
-- [ ] Register the MCP gateway through the existing tool/capability boundary.
-- [ ] Expose only enabled tools to agents.
-- [ ] Prevent prompt-injected resource content from changing policy or tool permissions.
-- [ ] Enforce per-call deadlines, cancellation, argument limits and output redaction.
+- [x] Add an approval-required `workspace-mcp` capability to the agent tool catalog.
+- [x] Register a strict MCP adapter at application startup through `ToolExecutionGateway`.
+- [x] Route MCP Studio manual test calls through the audited capability gateway.
+- [x] Enforce discovered-tool membership and explicit approval before MCP invocation.
+- [ ] Wire model/Agent Runtime tool-call requests into `ToolExecutionGateway` (the current Agent Runtime does not yet execute this adapter automatically).
+- [ ] Expose only per-user enabled tools to agents after policy review.
+- [ ] Prevent prompt-injected Workspace content from changing policy or tool permissions.
+- [ ] Enforce per-call deadlines, cancellation, argument limits and output redaction end-to-end.
 - [ ] Add idempotency keys for retry-safe workflows where the upstream operation supports them.
 - [ ] Add end-to-end tests for read, write approval, denied call, timeout, cancellation and server outage.
 
