@@ -107,7 +107,7 @@ Tool invocation must be mediated by the NewGPT capability/policy layer. A tool d
 | Tool discovery and invocation | PARTIAL | Validate schemas and call results against the live upstream server |
 | Encrypted bearer token storage | IMPLEMENTED | Android instrumentation test proving persistence and no plaintext preference |
 | OAuth 2.1 authorization and refresh in NewGPT | NOT IMPLEMENTED | Browser authorization, PKCE/state validation, callback handling, refresh and revoke tests |
-| MCP Studio UI | NOT IMPLEMENTED | Endpoint setup, connection state, tool allowlist, account state and error UI |
+| MCP Studio UI | PARTIAL | Initial endpoint/manual bearer setup, connection states, tool discovery and disconnect; OAuth, tool allowlist and approval UI remain |
 | Policy/approval integration | NOT IMPLEMENTED | Read/write/sensitive policy tests and approval audit records |
 | ChatGPT connection | EXTERNAL SETUP REQUIRED | User/admin creates the custom MCP connection and completes OAuth in ChatGPT web |
 | Production deployment | EXTERNAL SETUP REQUIRED | HTTPS endpoint, secret manager, OAuth registration, health checks and server-side audit |
@@ -134,4 +134,4 @@ A successful source commit is not evidence that these Gradle commands ran. Do no
 
 ## Rollback
 
-The Android connector is isolated under `data/remote/mcp`. Disable its factory/use-case wiring and remove the server endpoint from the connector registry to roll back client access. Do not delete user credentials silently; provide an explicit disconnect/revoke operation in the eventual MCP Studio UI.
+The Android connector is isolated under `data/remote/mcp`. Disable its factory/use-case wiring and remove the server endpoint from the connector registry to roll back client access. The current MCP Studio exposes an explicit clear-token action; OAuth provider revocation remains to be implemented.
