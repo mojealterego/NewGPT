@@ -49,6 +49,17 @@ class WorkspaceMcpClientContractTest {
     }
 
     @Test
+    fun requiresExplicitApprovalAndDiscoveredToolName() {
+        assertThrows(IllegalArgumentException::class.java) {
+            McpToolInvocationPolicy.requireAllowed("send_email", setOf("search_mail"), true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            McpToolInvocationPolicy.requireAllowed("search_mail", setOf("search_mail"), false)
+        }
+        McpToolInvocationPolicy.requireAllowed("search_mail", setOf("search_mail"), true)
+    }
+
+    @Test
     fun enforcesProtocolBounds() {
         assertTrue(McpProtocol.MAX_TOOLS <= 512)
         assertTrue(McpProtocol.MAX_RESPONSE_BYTES <= 2 * 1024 * 1024)
