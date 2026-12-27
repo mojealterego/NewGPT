@@ -125,6 +125,10 @@ gradle assembleDebug
 gradle testDebugUnitTest
 ```
 
+## Google Workspace MCP
+
+A remote Streamable HTTP MCP client/gateway foundation is available for connecting to a separately deployed Google Workspace MCP server. OAuth lifecycle, MCP Studio UI, tool policy/approval integration and live verification remain incomplete. See `docs/integrations/GOOGLE_WORKSPACE_MCP.md`.
+
 ## Documentation
 
 - `README2.md` — architecture decision log
