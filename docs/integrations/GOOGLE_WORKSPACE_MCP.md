@@ -45,7 +45,9 @@ The upstream supports local STDIO as well as remote Streamable HTTP. ChatGPT web
 
 ## ChatGPT connection
 
-Use ChatGPT on the web:
+**Plan gate:** OpenAI currently lists custom MCP connections for ChatGPT Business and Enterprise/Edu on the web. ChatGPT Go (the current account plan) is not listed as supported, so this connection cannot be activated on the current plan. The mobile app also does not support creating custom MCP connections. This is an account/product limitation, not a NewGPT code limitation.
+
+When using an eligible Business or Enterprise/Edu workspace, use ChatGPT on the web:
 
 1. Open **Plugins**.
 2. Select **Add custom MCP server**.
@@ -60,7 +62,7 @@ Official instructions:
 - https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
 - https://developers.openai.com/plugins/deploy/connect-chatgpt
 
-Custom MCP server creation in ChatGPT is a web workflow; the Help Center currently says custom MCP connections are not supported from the ChatGPT mobile app. Account and workspace permissions apply. Business and Enterprise/Edu workspace administration has additional create/publish controls.
+Custom MCP server creation in ChatGPT is web-only and requires Business or Enterprise/Edu. Business creation is restricted to workspace admins/owners; Enterprise/Edu also supports admin-managed RBAC. Go/Plus/Free are not listed as supported in the current Help Center article.
 
 ## NewGPT Android connection
 
