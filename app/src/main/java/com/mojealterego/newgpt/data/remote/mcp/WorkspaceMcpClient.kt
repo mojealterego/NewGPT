@@ -11,6 +11,8 @@ import java.io.ByteArrayOutputStream
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
@@ -140,6 +142,16 @@ class WorkspaceMcpClient(
     }
 
     private suspend fun post(request: JsonObject, expectJsonResponse: Boolean): JsonObject {
+        return try {
+            withTimeout(McpProtocol.REQUEST_TIMEOUT_MS) {
+                postWithinTimeout(request, expectJsonResponse)
+            }
+        } catch (_: TimeoutCancellationException) {
+            throw McpTimeoutException("MCP request timed out.")
+        }
+    }
+
+    private suspend fun postWithinTimeout(request: JsonObject, expectJsonResponse: Boolean): JsonObject {
         val token = accessToken()?.trim().orEmpty()
         if (token.isNotEmpty()) {
             require(token.length <= McpProtocol.MAX_TOKEN_CHARS && token.none(Char::isISOControl)) {
@@ -252,11 +264,13 @@ data class McpServerInfo(val protocolVersion: String, val statefulSession: Boole
 open class McpProtocolException(message: String) : IllegalStateException(message)
 class McpAuthenticationException(message: String) : McpProtocolException(message)
 class McpSessionExpiredException(message: String) : McpProtocolException(message)
+class McpTimeoutException(message: String) : McpProtocolException(message)
 
 object McpProtocol {
     const val VERSION = "2025-11-25"
     val SUPPORTED_VERSIONS = setOf("2025-11-25", "2025-06-18")
     const val MAX_TOOLS = 512
+    const val REQUEST_TIMEOUT_MS = 30_000L
     const val MAX_TOOL_NAME_CHARS = 128
     const val MAX_TOOL_DESCRIPTION_CHARS = 2_048
     const val MAX_ARGUMENT_BYTES = 64 * 1024
