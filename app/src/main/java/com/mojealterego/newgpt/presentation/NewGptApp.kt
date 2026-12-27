@@ -12,6 +12,7 @@ import com.mojealterego.newgpt.presentation.cognitive.CognitiveScreen
 import com.mojealterego.newgpt.presentation.builder.AppBuilderScreen
 import com.mojealterego.newgpt.presentation.evolution.EvolutionScreen
 import com.mojealterego.newgpt.presentation.memory.MemoryScreen
+import com.mojealterego.newgpt.presentation.mcp.WorkspaceMcpStudioScreen
 import com.mojealterego.newgpt.presentation.settings.SettingsScreen
 import com.mojealterego.newgpt.presentation.studio.StudioScreen
 import com.mojealterego.newgpt.presentation.system.SystemOverviewScreen
@@ -59,7 +60,8 @@ fun NewGptApp() {
             composable("evolution") { EvolutionScreen(onBack = { nav.popBackStack() }) }
             composable("builder") { AppBuilderScreen(onBack = { nav.popBackStack() }) }
             composable("cognitive") { CognitiveScreen(onBack = { nav.popBackStack() }) }
-            composable("system") { SystemOverviewScreen(onBack = { nav.popBackStack() }) }
+            composable("system") { SystemOverviewScreen(onBack = { nav.popBackStack() }, onMcpStudio = { nav.navigate("mcp-studio") }) }
+            composable("mcp-studio") { WorkspaceMcpStudioScreen(onBack = { nav.popBackStack() }) }
         }
         }
     }
