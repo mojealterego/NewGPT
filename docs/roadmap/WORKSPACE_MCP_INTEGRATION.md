@@ -75,15 +75,17 @@ A manually supplied bearer token is a temporary test hook, not the production au
 
 ## Stage MCP-06 — MCP Studio UI
 
-**Status: NOT IMPLEMENTED**
+**Status: PARTIAL — initial MCP Studio screen committed**
 
-- [ ] Add endpoint setup and strict validation UI.
-- [ ] Add connection state and account identity display.
-- [ ] Add tool catalog with schema preview and enable/disable controls.
+- [x] Add endpoint entry with strict validation in the transport boundary.
+- [x] Add Idle/Loading/Success/Empty/Error connection-state display.
+- [x] Add discovered tool catalog display; discovery does not grant execution permission.
+- [x] Add manual bearer-token entry stored through encrypted settings and a clear-token action (temporary test path only).
+- [x] Add disconnect action.
+- [ ] Add OAuth 2.1 browser/PKCE connect and account identity display.
+- [ ] Persist endpoint configuration and per-tool enable/disable policy.
 - [ ] Add per-tool risk and permission settings.
-- [ ] Add explicit confirmation UI for write/sensitive calls.
-- [ ] Add disconnect, token revoke and clear-credentials controls.
-- [ ] Cover Idle/Loading/Success/Empty/Error/Disconnected states.
+- [ ] Add explicit confirmation UI for write/sensitive calls and bind approvals to exact tool arguments.
 
 ## Stage MCP-07 — Agent Runtime integration
 
