@@ -39,4 +39,13 @@ class WorkspaceMcpToolAdapterContractTest {
             )
         }
     }
+
+    @Test
+    fun workspaceMcpCapabilityCannotRunWithoutExplicitApproval() {
+        val tool = AgentToolCatalog.find("workspace-mcp")!!
+        val denied = PolicyEngine().evaluate(tool)
+        assertFalse(denied.allowed)
+        assertTrue(denied.requiresApproval)
+        assertTrue(PolicyEngine().evaluate(tool, explicitApproval = true).allowed)
+    }
 }
