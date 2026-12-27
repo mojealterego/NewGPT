@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -76,6 +77,8 @@ class WorkspaceMcpGateway @Inject constructor(
             mutableState.value = McpConnectionState.Error("SESSION_EXPIRED", error.message.orEmpty())
         } catch (error: IllegalArgumentException) {
             mutableState.value = McpConnectionState.Error("INVALID_CONFIGURATION", error.message.orEmpty())
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             mutableState.value = McpConnectionState.Error("CONNECTION_FAILED", "MCP connection failed.")
         }
