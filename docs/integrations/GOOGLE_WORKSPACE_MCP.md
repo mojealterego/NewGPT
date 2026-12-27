@@ -123,6 +123,7 @@ The tests live under:
 
 - `app/src/test/java/com/mojealterego/newgpt/data/remote/mcp/WorkspaceMcpClientContractTest.kt`
 - `app/src/test/java/com/mojealterego/newgpt/data/remote/mcp/WorkspaceMcpClientIntegrationTest.kt` (Ktor MockEngine)
+- `app/src/test/java/com/mojealterego/newgpt/data/remote/mcp/WorkspaceMcpToolAdapterContractTest.kt` (agent argument codec and approval policy)
 - `app/src/test/java/com/mojealterego/newgpt/data/local/SecureSettingsWorkspaceMcpTest.kt` (Robolectric)
 
 Sequential acceptance gates: `docs/roadmap/WORKSPACE_MCP_INTEGRATION.md`.
