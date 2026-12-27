@@ -5,6 +5,7 @@ Status: implementation in progress. This document distinguishes committed code f
 ## Upstream
 
 - Repository: https://github.com/taylorwilsdon/google_workspace_mcp
+- MCP Registry ID: `io.github.taylorwilsdon/workspace-mcp` (the supplied `/mcp/taylorwilsdon/workspace-mcp` path is the registry-style identifier, not the source repository path)
 - Documentation: https://workspacemcp.com/
 - License: MIT
 - Package: `workspace-mcp`
