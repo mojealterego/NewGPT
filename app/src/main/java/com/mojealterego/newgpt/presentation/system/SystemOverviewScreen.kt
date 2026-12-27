@@ -95,7 +95,7 @@ SystemDomain("50","Connector SDK","PARTIAL","Provider adapters can be added behi
 )
 
 @Composable
-fun SystemOverviewScreen(onBack: () -> Unit) {
+fun SystemOverviewScreen(onBack: () -> Unit, onMcpStudio: () -> Unit = {}) {
     PremiumScaffold(
         selected = "Narzędzia",
         title = "NEWGPT SYSTEM",
@@ -118,6 +118,9 @@ fun SystemOverviewScreen(onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(onClick = {}, label = { Text("50 DOMAINS") }, leadingIcon = { Icon(Icons.Default.AccountTree, null) })
                         AssistChip(onClick = {}, label = { Text("EDGE + CLOUD") }, leadingIcon = { Icon(Icons.Default.AutoAwesome, null) })
+                    }
+                    Button(onClick = onMcpStudio, modifier = Modifier.fillMaxWidth()) {
+                        Text("Otwórz MCP Studio")
                     }
                 }
             }
