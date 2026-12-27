@@ -85,7 +85,7 @@ The first Workspace MCP client slice is implemented under `data/remote/mcp`:
 - `WorkspaceMcpGateway` publishes Idle/Loading/Success/Empty/Error connection states and rejects tool calls unless the tool was discovered in the active session and explicit approval was supplied.
 - `SecureSettings` stores the MCP bearer token in the existing encrypted preferences store.
 
-This is a transport/gateway foundation, not a complete production connector. NewGPT still needs an OAuth 2.1 browser/PKCE flow, token refresh/revocation, endpoint persistence and validation UI, per-tool risk policy, approval UI/audit records, deterministic MCP integration tests and a live read-only Workspace smoke test. Never treat server-provided tool annotations as authorization. See `docs/integrations/GOOGLE_WORKSPACE_MCP.md` for setup and acceptance gates.
+This is a transport/gateway foundation with an initial MCP Studio screen, not a complete production connector. The screen supports endpoint entry, encrypted manual bearer-token storage, connection states and tool discovery. NewGPT still needs an OAuth 2.1 browser/PKCE flow, token refresh/revocation, endpoint persistence, per-tool risk policy, one-time approval binding/audit records, deterministic full regression execution and a live read-only Workspace smoke test. Never treat server-provided tool annotations as authorization. See `docs/integrations/GOOGLE_WORKSPACE_MCP.md` for setup and acceptance gates.
 
 ## Tool Catalog
 NewGPT contains a declarative AgentToolCatalog with explicit capability classes:
