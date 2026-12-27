@@ -289,7 +289,12 @@ fun WorkspaceMcpStudioScreen(
                 McpToolExecutionUiState.Loading -> item { CircularProgressIndicator() }
                 is McpToolExecutionUiState.Success -> item {
                     Text("Wynik narzędzia", style = MaterialTheme.typography.titleMedium)
-                    Text(execution.output, style = MaterialTheme.typography.bodySmall)
+                    Text(execution.output.take(32_768), style = MaterialTheme.typography.bodySmall)
+                    if (execution.output.length > 32_768) {
+                        Text("Wynik skrócono w widoku; pełna odpowiedź pozostała w stanie wykonania.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 is McpToolExecutionUiState.Error -> item {
                     Text(execution.message, color = MaterialTheme.colorScheme.error)
