@@ -190,6 +190,7 @@ object McpProtocol {
     val SUPPORTED_VERSIONS = setOf("2025-11-25", "2025-06-18")
     const val MAX_TOOLS = 512
     const val MAX_TOOL_NAME_CHARS = 128
+    const val MAX_TOOL_DESCRIPTION_CHARS = 2_048
     const val MAX_ARGUMENT_BYTES = 64 * 1024
     const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     const val MAX_TOKEN_CHARS = 8_192
