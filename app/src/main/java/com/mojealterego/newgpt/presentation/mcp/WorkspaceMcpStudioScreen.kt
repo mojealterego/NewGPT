@@ -13,15 +13,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,12 +37,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.mojealterego.newgpt.data.local.SecureSettings
 import com.mojealterego.newgpt.data.remote.mcp.McpConnectionState
+import com.mojealterego.newgpt.data.remote.mcp.McpProtocol
 import com.mojealterego.newgpt.data.remote.mcp.WorkspaceMcpGateway
 import com.mojealterego.newgpt.domain.agent.AgentToolCatalog
 import com.mojealterego.newgpt.domain.cognitive.CapabilityStatus
 import com.mojealterego.newgpt.domain.cognitive.ToolExecutionGateway
 import com.mojealterego.newgpt.domain.cognitive.ToolExecutionRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,7 +58,8 @@ class WorkspaceMcpStudioViewModel @Inject constructor(
     private val toolExecutionGateway: ToolExecutionGateway
 ) : ViewModel() {
     val state = gateway.state
-    private val mutableExecutionState = MutableStateFlow<McpToolExecutionUiState>(McpToolExecutionUiState.Idle)
+    private val mutableExecutionState =
+        MutableStateFlow<McpToolExecutionUiState>(McpToolExecutionUiState.Idle)
     val executionState: StateFlow<McpToolExecutionUiState> = mutableExecutionState.asStateFlow()
 
     fun saveBearerToken(token: String) {
@@ -97,51 +100,13 @@ class WorkspaceMcpStudioViewModel @Inject constructor(
                 } else {
                     McpToolExecutionUiState.Error(result.reason)
                 }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                mutableExecutionState.value = McpToolExecutionUiState.Error("MCP tool execution failed.")
-            }
-            when (val execution = executionState) {
-                McpToolExecutionUiState.Idle -> Unit
-                McpToolExecutionUiState.Loading -> item { CircularProgressIndicator() }
-                is McpToolExecutionUiState.Success -> item {
-                    Text("Wynik narzędzia", style = MaterialTheme.typography.titleMedium)
-                    Text(execution.output, style = MaterialTheme.typography.bodySmall)
-                }
-                is McpToolExecutionUiState.Error -> item {
-                    Text(execution.message, color = MaterialTheme.colorScheme.error)
-                }
+                mutableExecutionState.value =
+                    McpToolExecutionUiState.Error("MCP tool execution failed.")
             }
         }
-    }
-    if (showApproval) {
-        AlertDialog(
-            onDismissRequest = { showApproval = false },
-            title = { Text("Potwierdź wywołanie MCP") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Narzędzie: $pendingTool")
-                    Text("Wszystkie wywołania wymagają jawnego potwierdzenia. Sprawdź argumenty przed wykonaniem.")
-                    OutlinedTextField(
-                        value = argumentsJson,
-                        onValueChange = { if (it.length <= McpProtocol.MAX_AGENT_ARGUMENT_BYTES) argumentsJson = it },
-                        label = { Text("Argumenty JSON") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 3
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showApproval = false
-                    viewModel.invokeTool(pendingTool, argumentsJson)
-                }) { Text("Potwierdź i wykonaj") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showApproval = false }) { Text("Anuluj") }
-            }
-        )
     }
 }
 
@@ -160,13 +125,13 @@ fun WorkspaceMcpStudioScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val executionState by viewModel.executionState.collectAsStateWithLifecycle()
-    var pendingTool by rememberSaveable { mutableStateOf("") }
-    var argumentsJson by rememberSaveable { mutableStateOf("{}") }
-    var showApproval by rememberSaveable { mutableStateOf(false) }
     var endpoint by rememberSaveable { mutableStateOf("") }
     var bearerToken by rememberSaveable { mutableStateOf("") }
     var credentialMessage by remember { mutableStateOf("") }
     var credentialError by remember { mutableStateOf(false) }
+    var pendingTool by rememberSaveable { mutableStateOf("") }
+    var argumentsJson by rememberSaveable { mutableStateOf("{}") }
+    var showApproval by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -186,8 +151,11 @@ fun WorkspaceMcpStudioScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text("REMOTE MCP CONNECTION", style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary)
+                Text(
+                    "REMOTE MCP CONNECTION",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 Text(
                     "Połącz NewGPT z zaufanym serwerem MCP przez HTTPS. Wykryte narzędzia pozostają nieaktywne do czasu jawnej zgody na wywołanie.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -252,7 +220,8 @@ fun WorkspaceMcpStudioScreen(
                         onClick = { viewModel.connect(endpoint) }
                     ) { Text("Połącz i wykryj narzędzia") }
                     OutlinedButton(
-                        enabled = state !is McpConnectionState.Idle && state !is McpConnectionState.Loading,
+                        enabled = state !is McpConnectionState.Idle &&
+                            state !is McpConnectionState.Loading,
                         onClick = { viewModel.disconnect() }
                     ) { Text("Rozłącz") }
                 }
@@ -271,7 +240,10 @@ fun WorkspaceMcpStudioScreen(
                     Text("Połączenie działa, ale serwer nie udostępnił narzędzi.")
                 }
                 is McpConnectionState.Error -> item {
-                    Text("Błąd [${current.code}]: ${current.message}", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        "Błąd [${current.code}]: ${current.message}",
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
                 is McpConnectionState.Success -> {
                     item {
@@ -290,13 +262,18 @@ fun WorkspaceMcpStudioScreen(
                         ) {
                             Text(tool.name, style = MaterialTheme.typography.titleSmall)
                             if (tool.description.isNotBlank()) {
-                                Text(tool.description, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    tool.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text("Wykryto · brak automatycznego uprawnienia",
+                            Text(
+                                "Wykryto · brak automatycznego uprawnienia",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary)
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
                             OutlinedButton(onClick = {
                                 pendingTool = tool.name
                                 argumentsJson = "{}"
@@ -306,6 +283,48 @@ fun WorkspaceMcpStudioScreen(
                     }
                 }
             }
+            when (val execution = executionState) {
+                McpToolExecutionUiState.Idle -> Unit
+                McpToolExecutionUiState.Loading -> item { CircularProgressIndicator() }
+                is McpToolExecutionUiState.Success -> item {
+                    Text("Wynik narzędzia", style = MaterialTheme.typography.titleMedium)
+                    Text(execution.output, style = MaterialTheme.typography.bodySmall)
+                }
+                is McpToolExecutionUiState.Error -> item {
+                    Text(execution.message, color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
+    }
+
+    if (showApproval) {
+        AlertDialog(
+            onDismissRequest = { showApproval = false },
+            title = { Text("Potwierdź wywołanie MCP") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Narzędzie: $pendingTool")
+                    Text("Wszystkie wywołania wymagają jawnego potwierdzenia. Sprawdź argumenty przed wykonaniem.")
+                    OutlinedTextField(
+                        value = argumentsJson,
+                        onValueChange = {
+                            if (it.length <= McpProtocol.MAX_AGENT_ARGUMENT_BYTES) argumentsJson = it
+                        },
+                        label = { Text("Argumenty JSON") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showApproval = false
+                    viewModel.invokeTool(pendingTool, argumentsJson)
+                }) { Text("Potwierdź i wykonaj") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showApproval = false }) { Text("Anuluj") }
+            }
+        )
     }
 }
