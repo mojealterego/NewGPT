@@ -126,3 +126,9 @@ The catalog is intentionally manifest-driven so additional providers can be load
 Current connected-app systems are constrained by provider availability, account authorization, workspace controls and per-app capabilities. NewGPT therefore separates discovery from execution instead of pretending that a large directory automatically means thousands of working integrations. OpenAI's current documentation likewise distinguishes apps as connections to external services and notes that availability and actions depend on the app, account, workspace and permissions. [Source: OpenAI Help Center, Connected apps in ChatGPT.]
 
 OpenAI also documents app-directory discovery, @-invocation/tool-menu invocation and action approval controls. NewGPT's fabric is designed to expose those same concepts while adding a provider-neutral routing layer across AppFunctions, APIs, MCP and Android-native transports. [Source: OpenAI, Developers can now submit apps to ChatGPT; OpenAI Help Center, admin controls for apps.]
+
+## Google Workspace MCP adapter status
+
+Workspace MCP is registered as an external MCP integration target, not as twelve independently verified native adapters. The Android Streamable HTTP client/gateway foundation is under `app/src/main/java/com/mojealterego/newgpt/data/remote/mcp`. It discovers tools per authenticated session and requires an explicit approval flag before every invocation. Server-provided annotations are metadata only and never grant execution permission.
+
+The integration is not yet production-ready: OAuth 2.1 browser/PKCE, refresh/revocation, MCP Studio UI, per-tool risk policy and approval audit, live Google Workspace smoke tests and full Gradle verification remain open. See `docs/integrations/GOOGLE_WORKSPACE_MCP.md`.
