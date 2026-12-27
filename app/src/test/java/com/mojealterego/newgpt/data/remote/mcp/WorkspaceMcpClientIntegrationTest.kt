@@ -99,6 +99,37 @@ data: {"jsonrpc":"2.0","id":999,"result":{"ignored":true}}
         }
     }
 
+
+    @Test
+    fun expiresSessionOnServerNotFoundAndRequiresReinitialization() = runBlocking {
+        var requestIndex = 0
+        val engine = MockEngine {
+            when (requestIndex++) {
+                0 -> respond(
+                    """{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{},"serverInfo":{"name":"fixture","version":"1"}}}""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf("Mcp-Session-Id", "expired-session")
+                )
+                1 -> respond("", status = HttpStatusCode.Accepted)
+                else -> respond("", status = HttpStatusCode.NotFound)
+            }
+        }
+        val http = HttpClient(engine)
+        try {
+            val client = WorkspaceMcpClient(
+                http = http,
+                endpoint = "https://workspace.example.com/mcp"
+            ) { null }
+            client.initialize()
+            val error = runCatching { client.listTools() }.exceptionOrNull()
+            assertTrue(error is McpSessionExpiredException)
+            val secondError = runCatching { client.listTools() }.exceptionOrNull()
+            assertTrue(secondError is McpProtocolException)
+        } finally {
+            http.close()
+        }
+    }
+
     @Test
     fun mapsUnauthorizedServerResponseToAuthenticationFailure() = runBlocking {
         val engine = MockEngine {
