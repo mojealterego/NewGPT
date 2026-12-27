@@ -114,9 +114,13 @@ Tool invocation must be mediated by the NewGPT capability/policy layer. A tool d
 
 ## Local validation
 
-The contract tests live under:
+The tests live under:
 
-`app/src/test/java/com/mojealterego/newgpt/data/remote/mcp/WorkspaceMcpClientContractTest.kt`
+- `app/src/test/java/com/mojealterego/newgpt/data/remote/mcp/WorkspaceMcpClientContractTest.kt`
+- `app/src/test/java/com/mojealterego/newgpt/data/remote/mcp/WorkspaceMcpClientIntegrationTest.kt` (Ktor MockEngine)
+- `app/src/test/java/com/mojealterego/newgpt/data/local/SecureSettingsWorkspaceMcpTest.kt` (Robolectric)
+
+Sequential acceptance gates: `docs/roadmap/WORKSPACE_MCP_INTEGRATION.md`.
 
 Run in a configured Android checkout:
 
