@@ -167,14 +167,17 @@ class WorkspaceMcpClient(
             setBody(json.encodeToString(JsonObject.serializer(), request))
         }
         if (response.status.value == 401 || response.status.value == 403) {
+            response.bodyAsChannel().cancel()
             throw McpAuthenticationException("MCP server requires authorization or denied access.")
         }
         if (response.status.value == 404 && sessionId != null) {
             sessionId = null
             initialized = false
+            response.bodyAsChannel().cancel()
             throw McpSessionExpiredException("MCP session expired; initialize again.")
         }
         if (response.status.value !in 200..299) {
+            response.bodyAsChannel().cancel()
             throw McpProtocolException("MCP server returned HTTP ${response.status.value}.")
         }
         response.headers["Mcp-Session-Id"]?.let { candidate ->
@@ -183,6 +186,7 @@ class WorkspaceMcpClient(
         }
         response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { length ->
             if (length > McpProtocol.MAX_RESPONSE_BYTES) {
+                response.bodyAsChannel().cancel()
                 throw McpProtocolException("MCP response exceeded the configured limit.")
             }
         }
