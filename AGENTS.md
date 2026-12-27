@@ -77,6 +77,16 @@ Room schema v6 stores validated workload requests with a composite scope/epoch/i
 ## Stable pipeline retry IDs
 AgentRuntime.runPipeline(..., operationId = null) accepts a caller-owned stable ID for retries; omitted IDs create a new UUID run. The planner validates the ID and derives a fixed 64-character SHA-256 node operation key for checkpoint/chat/memory side effects. A caller must reuse the same operation ID only for the same logical inputs; changed prompt/provider/agent content is rejected by the downstream idempotency fingerprint.
 
+## Remote MCP integration foundation
+
+The first Workspace MCP client slice is implemented under `data/remote/mcp`:
+- `WorkspaceMcpClient` implements MCP initialization, protocol negotiation, session headers, JSON-RPC tool discovery/calls and JSON/SSE response decoding.
+- `WorkspaceMcpClientFactory` exposes the app's shared Ktor HTTP client through an injectable factory.
+- `WorkspaceMcpGateway` publishes Idle/Loading/Success/Empty/Error connection states and rejects tool calls unless the tool was discovered in the active session and explicit approval was supplied.
+- `SecureSettings` stores the MCP bearer token in the existing encrypted preferences store.
+
+This is a transport/gateway foundation, not a complete production connector. NewGPT still needs an OAuth 2.1 browser/PKCE flow, token refresh/revocation, endpoint persistence and validation UI, per-tool risk policy, approval UI/audit records, deterministic MCP integration tests and a live read-only Workspace smoke test. Never treat server-provided tool annotations as authorization. See `docs/integrations/GOOGLE_WORKSPACE_MCP.md` for setup and acceptance gates.
+
 ## Tool Catalog
 NewGPT contains a declarative AgentToolCatalog with explicit capability classes:
 - READ_ONLY
