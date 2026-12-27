@@ -272,7 +272,11 @@ object McpEndpointValidator {
         require(raw.length in 1..2_048 && raw.none(Char::isISOControl)) {
             "MCP endpoint is empty, malformed or too long."
         }
-        val uri = URI(raw.trim())
+        val uri = try {
+            URI(raw.trim())
+        } catch (error: Exception) {
+            throw IllegalArgumentException("MCP endpoint URI is malformed.", error)
+        }
         val host = uri.host?.lowercase()
             ?: throw IllegalArgumentException("MCP endpoint must contain a DNS hostname.")
         val validHost = host.length <= 253 && host.contains('.') && !host.endsWith('.') &&
