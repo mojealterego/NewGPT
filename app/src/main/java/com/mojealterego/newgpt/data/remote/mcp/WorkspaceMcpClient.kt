@@ -260,6 +260,7 @@ object McpProtocol {
     const val MAX_TOOL_NAME_CHARS = 128
     const val MAX_TOOL_DESCRIPTION_CHARS = 2_048
     const val MAX_ARGUMENT_BYTES = 64 * 1024
+    const val MAX_AGENT_ARGUMENT_BYTES = 16 * 1024
     const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     const val READ_BUFFER_BYTES = 8 * 1024
     const val MAX_SSE_LINE_CHARS = 2 * 1024 * 1024
